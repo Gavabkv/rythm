@@ -1,0 +1,537 @@
+package com.example.pulse.settings
+
+import android.content.Context
+import com.example.pulse.voice.VoiceCoachConfig
+import com.example.pulse.voice.KilometerAnnouncementConfig
+import com.example.pulse.workout.HrZone
+import com.example.pulse.workout.HrZones
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+class AppSettings(context: Context) {
+
+    private val prefs = context.getSharedPreferences("pulse_settings", Context.MODE_PRIVATE)
+
+    private val _keepScreenOn = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
+    val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
+
+    private val _voiceEnabled = MutableStateFlow(prefs.getBoolean(KEY_VOICE_ENABLED, true))
+    val voiceEnabled: StateFlow<Boolean> = _voiceEnabled.asStateFlow()
+
+    private val _voiceGuidanceVolumePercent = MutableStateFlow(prefs.getInt(KEY_VOICE_GUIDANCE_VOLUME_PERCENT, 100).coerceIn(0, 100))
+    val voiceGuidanceVolumePercent: StateFlow<Int> = _voiceGuidanceVolumePercent.asStateFlow()
+
+    private val _voiceKilometerVolumePercent = MutableStateFlow(prefs.getInt(KEY_VOICE_KILOMETER_VOLUME_PERCENT, 100).coerceIn(0, 100))
+    val voiceKilometerVolumePercent: StateFlow<Int> = _voiceKilometerVolumePercent.asStateFlow()
+
+    private val _voiceOtherVolumePercent = MutableStateFlow(prefs.getInt(KEY_VOICE_OTHER_VOLUME_PERCENT, 100).coerceIn(0, 100))
+    val voiceOtherVolumePercent: StateFlow<Int> = _voiceOtherVolumePercent.asStateFlow()
+
+    private val _metronomeVolumePercent = MutableStateFlow(prefs.getInt(KEY_METRONOME_VOLUME_PERCENT, 100).coerceIn(0, 100))
+    val metronomeVolumePercent: StateFlow<Int> = _metronomeVolumePercent.asStateFlow()
+
+    private val _voiceFasterWord = MutableStateFlow(prefs.getString(KEY_VOICE_FASTER_WORD, "быстрее")!!)
+    val voiceFasterWord: StateFlow<String> = _voiceFasterWord.asStateFlow()
+
+    private val _voiceSlowerWord = MutableStateFlow(prefs.getString(KEY_VOICE_SLOWER_WORD, "тише")!!)
+    val voiceSlowerWord: StateFlow<String> = _voiceSlowerWord.asStateFlow()
+
+    private val _voicePraiseWord = MutableStateFlow(prefs.getString(KEY_VOICE_PRAISE_WORD, "вы молодец")!!)
+    val voicePraiseWord: StateFlow<String> = _voicePraiseWord.asStateFlow()
+
+    private val _voiceStartDelaySec = MutableStateFlow(prefs.getInt(KEY_VOICE_START_DELAY_SEC, 20))
+    val voiceStartDelaySec: StateFlow<Int> = _voiceStartDelaySec.asStateFlow()
+
+    private val _voiceRepeatSec = MutableStateFlow(prefs.getInt(KEY_VOICE_REPEAT_SEC, 10))
+    val voiceRepeatSec: StateFlow<Int> = _voiceRepeatSec.asStateFlow()
+
+    private val _voiceValueDelaySec = MutableStateFlow(prefs.getInt(KEY_VOICE_VALUE_DELAY_SEC, 30))
+    val voiceValueDelaySec: StateFlow<Int> = _voiceValueDelaySec.asStateFlow()
+
+    private val _voiceTargetDelaySec = MutableStateFlow(prefs.getInt(KEY_VOICE_TARGET_DELAY_SEC, 120))
+    val voiceTargetDelaySec: StateFlow<Int> = _voiceTargetDelaySec.asStateFlow()
+
+    private val _kilometerAnnouncementConfig = MutableStateFlow(
+        KilometerAnnouncementConfig(
+            paceEnabled = prefs.getBoolean(KEY_KM_PACE_ENABLED, true),
+            hrEnabled = prefs.getBoolean(KEY_KM_HR_ENABLED, false),
+            distanceEnabled = prefs.getBoolean(KEY_KM_DISTANCE_ENABLED, false),
+            recordsEnabled = prefs.getBoolean(KEY_KM_RECORDS_ENABLED, false)
+        )
+    )
+    val kilometerAnnouncementConfig: StateFlow<KilometerAnnouncementConfig> = _kilometerAnnouncementConfig.asStateFlow()
+
+    fun voiceCoachConfig() = VoiceCoachConfig(
+        fasterWord = _voiceFasterWord.value,
+        slowerWord = _voiceSlowerWord.value,
+        praiseWords = _voicePraiseWord.value,
+        startDelaySec = _voiceStartDelaySec.value,
+        repeatSec = _voiceRepeatSec.value,
+        valueDelaySec = _voiceValueDelaySec.value,
+        targetDelaySec = _voiceTargetDelaySec.value
+    )
+
+    private val _age = MutableStateFlow(prefs.getInt(KEY_AGE, 0))
+    val age: StateFlow<Int> = _age.asStateFlow()
+
+    private val _hrZonesManual = MutableStateFlow(prefs.getString(KEY_HR_ZONES_MANUAL, null))
+    val hrZonesManual: StateFlow<String?> = _hrZonesManual.asStateFlow()
+
+    fun hrZones(): List<HrZone> =
+        HrZones.parseManual(_hrZonesManual.value)
+            ?: _age.value.takeIf { it > 0 }?.let { HrZones.fromAge(it) }
+            ?: emptyList()
+
+    private val _showHr = MutableStateFlow(prefs.getBoolean(KEY_SHOW_HR, true))
+    val showHr: StateFlow<Boolean> = _showHr.asStateFlow()
+
+    private val _showCadence = MutableStateFlow(prefs.getBoolean(KEY_SHOW_CADENCE, true))
+    val showCadence: StateFlow<Boolean> = _showCadence.asStateFlow()
+
+    private val _showSpeed = MutableStateFlow(prefs.getBoolean(KEY_SHOW_SPEED, true))
+    val showSpeed: StateFlow<Boolean> = _showSpeed.asStateFlow()
+
+    private val _showPace = MutableStateFlow(prefs.getBoolean(KEY_SHOW_PACE, true))
+    val showPace: StateFlow<Boolean> = _showPace.asStateFlow()
+
+    private val _showGraphs = MutableStateFlow(prefs.getBoolean(KEY_SHOW_GRAPHS, true))
+    val showGraphs: StateFlow<Boolean> = _showGraphs.asStateFlow()
+
+    private val _trackStyle = MutableStateFlow(
+        TrackStyle(
+            widthPx = prefs.getInt(KEY_TRACK_WIDTH_PX, 8).coerceIn(TrackStyle.MIN_WIDTH_PX, TrackStyle.MAX_WIDTH_PX),
+            transparencyPercent = prefs.getInt(KEY_TRACK_TRANSPARENCY_PERCENT, 0).coerceIn(0, 100),
+            color = prefs.getInt(KEY_TRACK_COLOR, 0xFFE5484D.toInt()) or 0xFF000000.toInt()
+        )
+    )
+    val trackStyle: StateFlow<TrackStyle> = _trackStyle.asStateFlow()
+
+    private val _cadenceSmoothingSec = MutableStateFlow(prefs.getInt(KEY_CADENCE_SMOOTHING_SEC, 0))
+    val cadenceSmoothingSec: StateFlow<Int> = _cadenceSmoothingSec.asStateFlow()
+
+    private val _speedSmoothingSec = MutableStateFlow(prefs.getInt(KEY_SPEED_SMOOTHING_SEC, 10))
+    val speedSmoothingSec: StateFlow<Int> = _speedSmoothingSec.asStateFlow()
+
+    private val _demoUnlocked = MutableStateFlow(prefs.getBoolean(KEY_DEMO_UNLOCKED, false))
+    val demoUnlocked: StateFlow<Boolean> = _demoUnlocked.asStateFlow()
+
+    private val _sensorPeriodMs = MutableStateFlow(prefs.getLong(KEY_SENSOR_PERIOD_MS, 1000L))
+    val sensorPeriodMs: StateFlow<Long> = _sensorPeriodMs.asStateFlow()
+
+    private val _metronomeEnabled = MutableStateFlow(prefs.getBoolean(KEY_METRONOME_ENABLED, true))
+    val metronomeEnabled: StateFlow<Boolean> = _metronomeEnabled.asStateFlow()
+
+    private val _metronomeStepPercent = MutableStateFlow(prefs.getInt(KEY_METRONOME_STEP_PERCENT, 5))
+    val metronomeStepPercent: StateFlow<Int> = _metronomeStepPercent.asStateFlow()
+
+    private val _autoPauseEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTO_PAUSE_ENABLED, true))
+    val autoPauseEnabled: StateFlow<Boolean> = _autoPauseEnabled.asStateFlow()
+
+    private val _voiceCountdownEnabled = MutableStateFlow(prefs.getBoolean(KEY_VOICE_COUNTDOWN_ENABLED, true))
+    val voiceCountdownEnabled: StateFlow<Boolean> = _voiceCountdownEnabled.asStateFlow()
+
+    val lastDeviceAddress: String?
+        get() = prefs.getString(KEY_DEVICE_ADDRESS, null)
+
+    val lastDeviceName: String?
+        get() = prefs.getString(KEY_DEVICE_NAME, null)
+
+    fun setKeepScreenOn(value: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+        _keepScreenOn.value = value
+    }
+
+    fun setVoiceEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_VOICE_ENABLED, value).apply()
+        _voiceEnabled.value = value
+    }
+
+    fun setVoiceGuidanceVolumePercent(value: Int) {
+        val volume = value.coerceIn(0, 100)
+        prefs.edit().putInt(KEY_VOICE_GUIDANCE_VOLUME_PERCENT, volume).apply()
+        _voiceGuidanceVolumePercent.value = volume
+    }
+
+    fun setVoiceKilometerVolumePercent(value: Int) {
+        val volume = value.coerceIn(0, 100)
+        prefs.edit().putInt(KEY_VOICE_KILOMETER_VOLUME_PERCENT, volume).apply()
+        _voiceKilometerVolumePercent.value = volume
+    }
+
+    fun setVoiceOtherVolumePercent(value: Int) {
+        val volume = value.coerceIn(0, 100)
+        prefs.edit().putInt(KEY_VOICE_OTHER_VOLUME_PERCENT, volume).apply()
+        _voiceOtherVolumePercent.value = volume
+    }
+
+    fun setMetronomeVolumePercent(value: Int) {
+        val volume = value.coerceIn(0, 100)
+        prefs.edit().putInt(KEY_METRONOME_VOLUME_PERCENT, volume).apply()
+        _metronomeVolumePercent.value = volume
+    }
+
+    fun setVoiceFasterWord(value: String) {
+        prefs.edit().putString(KEY_VOICE_FASTER_WORD, value).apply()
+        _voiceFasterWord.value = value
+    }
+
+    fun setVoiceSlowerWord(value: String) {
+        prefs.edit().putString(KEY_VOICE_SLOWER_WORD, value).apply()
+        _voiceSlowerWord.value = value
+    }
+
+    fun setVoicePraiseWord(value: String) {
+        prefs.edit().putString(KEY_VOICE_PRAISE_WORD, value).apply()
+        _voicePraiseWord.value = value
+    }
+
+    fun setAge(value: Int) {
+        prefs.edit().putInt(KEY_AGE, value).apply()
+        _age.value = value
+    }
+
+    fun setHrZonesManual(value: String?) {
+        prefs.edit().putString(KEY_HR_ZONES_MANUAL, value).apply()
+        _hrZonesManual.value = value
+    }
+
+    fun setVoiceStartDelaySec(value: Int) {
+        prefs.edit().putInt(KEY_VOICE_START_DELAY_SEC, value).apply()
+        _voiceStartDelaySec.value = value
+    }
+
+    fun setVoiceRepeatSec(value: Int) {
+        prefs.edit().putInt(KEY_VOICE_REPEAT_SEC, value).apply()
+        _voiceRepeatSec.value = value
+    }
+
+    fun setVoiceValueDelaySec(value: Int) {
+        prefs.edit().putInt(KEY_VOICE_VALUE_DELAY_SEC, value).apply()
+        _voiceValueDelaySec.value = value
+    }
+
+    fun setVoiceTargetDelaySec(value: Int) {
+        prefs.edit().putInt(KEY_VOICE_TARGET_DELAY_SEC, value).apply()
+        _voiceTargetDelaySec.value = value
+    }
+
+    fun setKmPaceEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_KM_PACE_ENABLED, value).apply()
+        _kilometerAnnouncementConfig.update { it.copy(paceEnabled = value) }
+    }
+
+    fun setKmHrEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_KM_HR_ENABLED, value).apply()
+        _kilometerAnnouncementConfig.update { it.copy(hrEnabled = value) }
+    }
+
+    fun setKmDistanceEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_KM_DISTANCE_ENABLED, value).apply()
+        _kilometerAnnouncementConfig.update { it.copy(distanceEnabled = value) }
+    }
+
+    fun setKmRecordsEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_KM_RECORDS_ENABLED, value).apply()
+        _kilometerAnnouncementConfig.update { it.copy(recordsEnabled = value) }
+    }
+
+    fun setShowHr(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_HR, value).apply()
+        _showHr.value = value
+    }
+
+    fun setShowCadence(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_CADENCE, value).apply()
+        _showCadence.value = value
+    }
+
+    fun setShowSpeed(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_SPEED, value).apply()
+        _showSpeed.value = value
+    }
+
+    fun setShowPace(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_PACE, value).apply()
+        _showPace.value = value
+    }
+
+    fun setShowGraphs(value: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_GRAPHS, value).apply()
+        _showGraphs.value = value
+    }
+
+    fun setTrackWidthPx(value: Int) {
+        val width = value.coerceIn(TrackStyle.MIN_WIDTH_PX, TrackStyle.MAX_WIDTH_PX)
+        prefs.edit().putInt(KEY_TRACK_WIDTH_PX, width).apply()
+        _trackStyle.update { it.copy(widthPx = width) }
+    }
+
+    fun setTrackTransparencyPercent(value: Int) {
+        val transparency = value.coerceIn(0, 100)
+        prefs.edit().putInt(KEY_TRACK_TRANSPARENCY_PERCENT, transparency).apply()
+        _trackStyle.update { it.copy(transparencyPercent = transparency) }
+    }
+
+    fun setTrackColor(value: Int) {
+        val color = value or 0xFF000000.toInt()
+        prefs.edit().putInt(KEY_TRACK_COLOR, color).apply()
+        _trackStyle.update { it.copy(color = color) }
+    }
+
+    fun setCadenceSmoothingSec(value: Int) {
+        prefs.edit().putInt(KEY_CADENCE_SMOOTHING_SEC, value).apply()
+        _cadenceSmoothingSec.value = value
+    }
+
+    fun setSpeedSmoothingSec(value: Int) {
+        prefs.edit().putInt(KEY_SPEED_SMOOTHING_SEC, value).apply()
+        _speedSmoothingSec.value = value
+    }
+
+    fun setDemoUnlocked(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DEMO_UNLOCKED, value).apply()
+        _demoUnlocked.value = value
+    }
+
+    fun setSensorPeriodMs(value: Long) {
+        prefs.edit().putLong(KEY_SENSOR_PERIOD_MS, value).apply()
+        _sensorPeriodMs.value = value
+    }
+
+    fun setMetronomeEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_METRONOME_ENABLED, value).apply()
+        _metronomeEnabled.value = value
+    }
+
+    fun setMetronomeStepPercent(value: Int) {
+        prefs.edit().putInt(KEY_METRONOME_STEP_PERCENT, value).apply()
+        _metronomeStepPercent.value = value
+    }
+
+    fun setAutoPauseEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_PAUSE_ENABLED, value).apply()
+        _autoPauseEnabled.value = value
+    }
+
+    fun setVoiceCountdownEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_VOICE_COUNTDOWN_ENABLED, value).apply()
+        _voiceCountdownEnabled.value = value
+    }
+
+    fun rememberDevice(address: String, name: String) {
+        prefs.edit()
+            .putString(KEY_DEVICE_ADDRESS, address)
+            .putString(KEY_DEVICE_NAME, name)
+            .apply()
+    }
+
+    fun forgetDevice() {
+        prefs.edit()
+            .remove(KEY_DEVICE_ADDRESS)
+            .remove(KEY_DEVICE_NAME)
+            .apply()
+    }
+
+    fun exportJson(): JSONObject {
+        val kilometerConfig = _kilometerAnnouncementConfig.value
+        val style = _trackStyle.value
+        return JSONObject()
+            .put(KEY_KEEP_SCREEN_ON, _keepScreenOn.value)
+            .put(KEY_VOICE_ENABLED, _voiceEnabled.value)
+            .put(KEY_VOICE_GUIDANCE_VOLUME_PERCENT, _voiceGuidanceVolumePercent.value)
+            .put(KEY_VOICE_KILOMETER_VOLUME_PERCENT, _voiceKilometerVolumePercent.value)
+            .put(KEY_VOICE_OTHER_VOLUME_PERCENT, _voiceOtherVolumePercent.value)
+            .put(KEY_METRONOME_VOLUME_PERCENT, _metronomeVolumePercent.value)
+            .put(KEY_VOICE_FASTER_WORD, _voiceFasterWord.value)
+            .put(KEY_VOICE_SLOWER_WORD, _voiceSlowerWord.value)
+            .put(KEY_VOICE_PRAISE_WORD, _voicePraiseWord.value)
+            .put(KEY_VOICE_START_DELAY_SEC, _voiceStartDelaySec.value)
+            .put(KEY_VOICE_REPEAT_SEC, _voiceRepeatSec.value)
+            .put(KEY_VOICE_VALUE_DELAY_SEC, _voiceValueDelaySec.value)
+            .put(KEY_VOICE_TARGET_DELAY_SEC, _voiceTargetDelaySec.value)
+            .put(KEY_VOICE_COUNTDOWN_ENABLED, _voiceCountdownEnabled.value)
+            .put(KEY_KM_PACE_ENABLED, kilometerConfig.paceEnabled)
+            .put(KEY_KM_HR_ENABLED, kilometerConfig.hrEnabled)
+            .put(KEY_KM_DISTANCE_ENABLED, kilometerConfig.distanceEnabled)
+            .put(KEY_KM_RECORDS_ENABLED, kilometerConfig.recordsEnabled)
+            .put(KEY_SHOW_HR, _showHr.value)
+            .put(KEY_SHOW_CADENCE, _showCadence.value)
+            .put(KEY_SHOW_SPEED, _showSpeed.value)
+            .put(KEY_SHOW_PACE, _showPace.value)
+            .put(KEY_SHOW_GRAPHS, _showGraphs.value)
+            .put(KEY_TRACK_WIDTH_PX, style.widthPx)
+            .put(KEY_TRACK_TRANSPARENCY_PERCENT, style.transparencyPercent)
+            .put(KEY_TRACK_COLOR, style.color)
+            .put(KEY_CADENCE_SMOOTHING_SEC, _cadenceSmoothingSec.value)
+            .put(KEY_SPEED_SMOOTHING_SEC, _speedSmoothingSec.value)
+            .put(KEY_DEMO_UNLOCKED, _demoUnlocked.value)
+            .put(KEY_SENSOR_PERIOD_MS, _sensorPeriodMs.value)
+            .put(KEY_METRONOME_ENABLED, _metronomeEnabled.value)
+            .put(KEY_METRONOME_STEP_PERCENT, _metronomeStepPercent.value)
+            .put(KEY_AUTO_PAUSE_ENABLED, _autoPauseEnabled.value)
+            .put(KEY_AGE, _age.value)
+            .apply {
+                _hrZonesManual.value?.let { put(KEY_HR_ZONES_MANUAL, it) }
+                lastDeviceAddress?.let { put(KEY_DEVICE_ADDRESS, it) }
+                lastDeviceName?.let { put(KEY_DEVICE_NAME, it) }
+            }
+    }
+
+    fun validateJson(obj: JSONObject): Boolean = runCatching { validatedImport(obj) }.isSuccess
+
+    private fun validatedImport(obj: JSONObject): JSONObject {
+        val values = exportJson()
+        for (key in values.keys().asSequence().toList()) {
+            if (!obj.has(key)) continue
+            val value = when (values.get(key)) {
+                is Boolean -> obj.getBoolean(key)
+                is Int -> obj.getInt(key)
+                is Long -> obj.getLong(key)
+                else -> obj.getString(key)
+            }
+            values.put(key, value)
+        }
+        values.remove(KEY_HR_ZONES_MANUAL)
+        values.remove(KEY_DEVICE_ADDRESS)
+        values.remove(KEY_DEVICE_NAME)
+        if (obj.has(KEY_HR_ZONES_MANUAL)) values.put(KEY_HR_ZONES_MANUAL, obj.getString(KEY_HR_ZONES_MANUAL))
+        if (obj.has(KEY_DEVICE_ADDRESS) && obj.has(KEY_DEVICE_NAME)) {
+            values.put(KEY_DEVICE_ADDRESS, obj.getString(KEY_DEVICE_ADDRESS))
+            values.put(KEY_DEVICE_NAME, obj.getString(KEY_DEVICE_NAME))
+        }
+        values.put(KEY_TRACK_WIDTH_PX, values.getInt(KEY_TRACK_WIDTH_PX).coerceIn(TrackStyle.MIN_WIDTH_PX, TrackStyle.MAX_WIDTH_PX))
+        values.put(KEY_TRACK_TRANSPARENCY_PERCENT, values.getInt(KEY_TRACK_TRANSPARENCY_PERCENT).coerceIn(0, 100))
+        values.put(KEY_TRACK_COLOR, values.getInt(KEY_TRACK_COLOR) or 0xFF000000.toInt())
+        for (key in listOf(KEY_VOICE_GUIDANCE_VOLUME_PERCENT, KEY_VOICE_KILOMETER_VOLUME_PERCENT, KEY_VOICE_OTHER_VOLUME_PERCENT, KEY_METRONOME_VOLUME_PERCENT)) {
+            values.put(key, values.getInt(key).coerceIn(0, 100))
+        }
+        require(values.getLong(KEY_SENSOR_PERIOD_MS) > 0)
+        require(values.getInt(KEY_CADENCE_SMOOTHING_SEC) >= 0 && values.getInt(KEY_SPEED_SMOOTHING_SEC) >= 0)
+        require(values.getInt(KEY_VOICE_START_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_REPEAT_SEC) >= 0)
+        require(values.getInt(KEY_VOICE_VALUE_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_TARGET_DELAY_SEC) >= 0)
+        return values
+    }
+
+    fun importJson(obj: JSONObject) {
+        val values = validatedImport(obj)
+        val previous = prefs.all
+        val editor = prefs.edit()
+        for (key in values.keys()) {
+            when (val value = values.get(key)) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is String -> editor.putString(key, value)
+            }
+        }
+        for (key in listOf(KEY_HR_ZONES_MANUAL, KEY_DEVICE_ADDRESS, KEY_DEVICE_NAME)) {
+            if (!values.has(key)) editor.remove(key)
+        }
+        if (!editor.commit()) {
+            val rollback = prefs.edit().clear()
+            for ((key, value) in previous) {
+                when (value) {
+                    is Boolean -> rollback.putBoolean(key, value)
+                    is Int -> rollback.putInt(key, value)
+                    is Long -> rollback.putLong(key, value)
+                    is Float -> rollback.putFloat(key, value)
+                    is String -> rollback.putString(key, value)
+                }
+            }
+            val error = java.io.IOException("Не удалось сохранить настройки")
+            if (!rollback.commit()) error.addSuppressed(java.io.IOException("Не удалось сохранить исходные настройки"))
+            throw error
+        }
+        _keepScreenOn.value = values.getBoolean(KEY_KEEP_SCREEN_ON)
+        _voiceEnabled.value = values.getBoolean(KEY_VOICE_ENABLED)
+        _voiceGuidanceVolumePercent.value = values.getInt(KEY_VOICE_GUIDANCE_VOLUME_PERCENT)
+        _voiceKilometerVolumePercent.value = values.getInt(KEY_VOICE_KILOMETER_VOLUME_PERCENT)
+        _voiceOtherVolumePercent.value = values.getInt(KEY_VOICE_OTHER_VOLUME_PERCENT)
+        _metronomeVolumePercent.value = values.getInt(KEY_METRONOME_VOLUME_PERCENT)
+        _voiceFasterWord.value = values.getString(KEY_VOICE_FASTER_WORD)
+        _voiceSlowerWord.value = values.getString(KEY_VOICE_SLOWER_WORD)
+        _voicePraiseWord.value = values.getString(KEY_VOICE_PRAISE_WORD)
+        _voiceStartDelaySec.value = values.getInt(KEY_VOICE_START_DELAY_SEC)
+        _voiceRepeatSec.value = values.getInt(KEY_VOICE_REPEAT_SEC)
+        _voiceValueDelaySec.value = values.getInt(KEY_VOICE_VALUE_DELAY_SEC)
+        _voiceTargetDelaySec.value = values.getInt(KEY_VOICE_TARGET_DELAY_SEC)
+        _voiceCountdownEnabled.value = values.getBoolean(KEY_VOICE_COUNTDOWN_ENABLED)
+        _kilometerAnnouncementConfig.value = KilometerAnnouncementConfig(
+            values.getBoolean(KEY_KM_PACE_ENABLED), values.getBoolean(KEY_KM_HR_ENABLED),
+            values.getBoolean(KEY_KM_DISTANCE_ENABLED), values.getBoolean(KEY_KM_RECORDS_ENABLED)
+        )
+        _showHr.value = values.getBoolean(KEY_SHOW_HR)
+        _showCadence.value = values.getBoolean(KEY_SHOW_CADENCE)
+        _showSpeed.value = values.getBoolean(KEY_SHOW_SPEED)
+        _showPace.value = values.getBoolean(KEY_SHOW_PACE)
+        _showGraphs.value = values.getBoolean(KEY_SHOW_GRAPHS)
+        _trackStyle.value = TrackStyle(values.getInt(KEY_TRACK_WIDTH_PX), values.getInt(KEY_TRACK_TRANSPARENCY_PERCENT), values.getInt(KEY_TRACK_COLOR))
+        _cadenceSmoothingSec.value = values.getInt(KEY_CADENCE_SMOOTHING_SEC)
+        _speedSmoothingSec.value = values.getInt(KEY_SPEED_SMOOTHING_SEC)
+        _demoUnlocked.value = values.getBoolean(KEY_DEMO_UNLOCKED)
+        _sensorPeriodMs.value = values.getLong(KEY_SENSOR_PERIOD_MS)
+        _metronomeEnabled.value = values.getBoolean(KEY_METRONOME_ENABLED)
+        _metronomeStepPercent.value = values.getInt(KEY_METRONOME_STEP_PERCENT)
+        _autoPauseEnabled.value = values.getBoolean(KEY_AUTO_PAUSE_ENABLED)
+        _age.value = values.getInt(KEY_AGE)
+        _hrZonesManual.value = if (values.has(KEY_HR_ZONES_MANUAL)) values.getString(KEY_HR_ZONES_MANUAL) else null
+    }
+
+    private companion object {
+        const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_VOICE_ENABLED = "voice_enabled"
+        const val KEY_VOICE_GUIDANCE_VOLUME_PERCENT = "voice_guidance_volume_percent"
+        const val KEY_VOICE_KILOMETER_VOLUME_PERCENT = "voice_kilometer_volume_percent"
+        const val KEY_VOICE_OTHER_VOLUME_PERCENT = "voice_other_volume_percent"
+        const val KEY_METRONOME_VOLUME_PERCENT = "metronome_volume_percent"
+        const val KEY_VOICE_FASTER_WORD = "voice_faster_word"
+        const val KEY_VOICE_SLOWER_WORD = "voice_slower_word"
+        const val KEY_VOICE_PRAISE_WORD = "voice_praise_word"
+        const val KEY_VOICE_START_DELAY_SEC = "voice_start_delay_sec"
+        const val KEY_VOICE_REPEAT_SEC = "voice_repeat_sec"
+        const val KEY_VOICE_VALUE_DELAY_SEC = "voice_value_delay_sec"
+        const val KEY_VOICE_TARGET_DELAY_SEC = "voice_target_delay_sec"
+        const val KEY_SHOW_HR = "show_hr"
+        const val KEY_SHOW_CADENCE = "show_cadence"
+        const val KEY_SHOW_SPEED = "show_speed"
+        const val KEY_SHOW_PACE = "show_pace"
+        const val KEY_SHOW_GRAPHS = "show_graphs"
+        const val KEY_TRACK_WIDTH_PX = "track_width_px"
+        const val KEY_TRACK_TRANSPARENCY_PERCENT = "track_transparency_percent"
+        const val KEY_TRACK_COLOR = "track_color"
+        const val KEY_CADENCE_SMOOTHING_SEC = "cadence_smoothing_sec"
+        const val KEY_SPEED_SMOOTHING_SEC = "speed_smoothing_sec"
+        const val KEY_DEMO_UNLOCKED = "demo_unlocked"
+        const val KEY_SENSOR_PERIOD_MS = "sensor_period_ms"
+        const val KEY_METRONOME_ENABLED = "metronome_enabled"
+        const val KEY_METRONOME_STEP_PERCENT = "metronome_step_percent"
+        const val KEY_AUTO_PAUSE_ENABLED = "auto_pause_enabled"
+        const val KEY_VOICE_COUNTDOWN_ENABLED = "voice_countdown_enabled"
+        const val KEY_KM_PACE_ENABLED = "km_pace_enabled"
+        const val KEY_KM_HR_ENABLED = "km_hr_enabled"
+        const val KEY_KM_DISTANCE_ENABLED = "km_distance_enabled"
+        const val KEY_KM_RECORDS_ENABLED = "km_records_enabled"
+        const val KEY_DEVICE_ADDRESS = "device_address"
+        const val KEY_DEVICE_NAME = "device_name"
+        const val KEY_AGE = "age"
+        const val KEY_HR_ZONES_MANUAL = "hr_zones_manual"
+    }
+}
+
+data class TrackStyle(
+    val widthPx: Int = 8,
+    val transparencyPercent: Int = 0,
+    val color: Int = 0xFFE5484D.toInt()
+) {
+    val lineColorArgb: Int
+        get() = (((100 - transparencyPercent) * 255f / 100).roundToInt() shl 24) or (color and 0x00FFFFFF)
+
+    companion object {
+        const val MIN_WIDTH_PX = 1
+        const val MAX_WIDTH_PX = 20
+    }
+}

@@ -1,0 +1,214 @@
+package com.example.pulse.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.SegmentView
+import com.example.pulse.workout.WorkoutStatsSnapshot
+import com.example.pulse.workout.ZoneTime
+
+@Composable
+fun AverageMetrics(label: String, segment: SegmentView) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(4.dp))
+    Row {
+        MiniMetric(Modifier.weight(1f), "Пульс", segment.avgHr?.toString() ?: "—")
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(Modifier.weight(1f), "Каденс", segment.avgCadence?.toString() ?: "—")
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(segment.avgPaceSecPerKm), "мин/км")
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(segment.avgSpeedKmh), "км/ч")
+    }
+}
+
+@Composable
+fun SplitsTable(stats: WorkoutStatsSnapshot, live: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Километры",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.weight(1f))
+        if (live) {
+            Text(
+                "км ${stats.currentKmNumber}: ${stats.currentKm.distanceMeters.toInt()} м",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(8.dp)) {
+            SplitRow("Км", "Время", "Пульс", "Каденс", "Темп", "Скорость", header = true)
+            val current = stats.currentKm
+            if (current.elapsedMs > 0 || current.distanceMeters > 0) {
+                SplitRow(
+                    stats.currentKmNumber.toString(),
+                    PaceFormat.format((current.elapsedMs / 1000).toInt()),
+                    current.avgHr?.toString() ?: "—",
+                    current.avgCadence?.toString() ?: "—",
+                    PaceFormat.paceValue(current.avgPaceSecPerKm),
+                    PaceFormat.speedValue(current.avgSpeedKmh),
+                    highlight = live
+                )
+            }
+            for (split in stats.splits.asReversed()) {
+                SplitRow(
+                    split.number.toString(),
+                    PaceFormat.format((split.stats.elapsedMs / 1000).toInt()),
+                    split.stats.avgHr?.toString() ?: "—",
+                    split.stats.avgCadence?.toString() ?: "—",
+                    PaceFormat.paceValue(split.stats.avgPaceSecPerKm),
+                    PaceFormat.speedValue(split.stats.avgSpeedKmh)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SplitRow(
+    km: String,
+    time: String,
+    hr: String,
+    cadence: String,
+    pace: String,
+    speed: String,
+    header: Boolean = false,
+    highlight: Boolean = false
+) {
+    val style = if (header) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall
+    val color = when {
+        header -> MaterialTheme.colorScheme.onSurfaceVariant
+        highlight -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (highlight) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                else Modifier
+            )
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(km, Modifier.width(36.dp), style = style, color = color)
+        Text(time, Modifier.width(56.dp), style = style, color = color)
+        Text(hr, Modifier.width(48.dp), style = style, color = color)
+        Text(cadence, Modifier.width(56.dp), style = style, color = color)
+        Text(pace, Modifier.width(56.dp), style = style, color = color)
+        Text(speed, Modifier.width(56.dp), style = style, color = color)
+    }
+}
+
+@Composable
+fun MiniMetric(modifier: Modifier = Modifier, label: String, value: String, unit: String? = null) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                value,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            if (unit != null) {
+                Text(
+                    unit,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+fun formatDistance(meters: Double): String = "${PaceFormat.decimal(meters / 1000.0, 2)} км"
+
+@Composable
+fun ZoneTimesCard(zoneTimes: List<ZoneTime>) {
+    val max = zoneTimes.maxOf { it.seconds }.coerceAtLeast(1L)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Время в пульсовых зонах", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            zoneTimes.forEach { zt ->
+                Column(Modifier.padding(vertical = 3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${zt.zone.number} — ${zt.zone.name} (${zt.zone.minBpm}-${zt.zone.maxBpm})",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            PaceFormat.format(zt.seconds.toInt()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth((zt.seconds.toFloat() / max).coerceIn(0.02f, 1f))
+                            .height(10.dp)
+                            .background(zoneColor(zt.zone.number), RoundedCornerShape(3.dp))
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun zoneColor(number: Int): Color = when (number) {
+    1 -> Color(0xFF4FC3F7)
+    2 -> Color(0xFF81C784)
+    3 -> Color(0xFFFFD54F)
+    4 -> Color(0xFFFFB74D)
+    else -> Color(0xFFE57373)
+}

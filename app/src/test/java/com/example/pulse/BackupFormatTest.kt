@@ -1,0 +1,96 @@
+package com.example.pulse
+
+import com.example.pulse.backup.BackupFormat
+import com.example.pulse.backup.BackupRecording
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class BackupFormatTest {
+
+    private fun zip(vararg entries: Pair<String, String>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            for ((name, text) in entries) {
+                z.putNextEntry(ZipEntry(name))
+                z.write(text.toByteArray(Charsets.UTF_8))
+                z.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun manifest(app: String = "ritm", version: Int = 1): Pair<String, String> =
+        "manifest.json" to JSONObject().put("app", app).put("version", version).toString()
+
+    private fun read(bytes: ByteArray) = BackupFormat.read(ByteArrayInputStream(bytes))
+
+    @Test
+    fun roundTrip() {
+        val settings = JSONObject().put("voice_enabled", false).put("sensor_period_ms", 500L)
+        val workouts = """[{"id":"w1","name":"Тест","blocks":[]}]"""
+        val recordings = listOf(
+            BackupRecording("workout_20260101_120000_000.json", """{"workout":"A"}"""),
+            BackupRecording("workout_20260102_120000_000.json", """{"workout":"B"}""")
+        )
+        val out = ByteArrayOutputStream()
+        BackupFormat.write(out, settings, workouts, recordings)
+
+        val content = read(out.toByteArray())!!
+        assertEquals(false, content.settings!!.getBoolean("voice_enabled"))
+        assertEquals(500L, content.settings!!.getLong("sensor_period_ms"))
+        assertEquals(workouts, content.workouts)
+        assertEquals(recordings, content.recordings)
+    }
+
+    @Test
+    fun rejectsForeignZip() {
+        assertNull(read(zip("hello.txt" to "world")))
+    }
+
+    @Test
+    fun rejectsWrongApp() {
+        assertNull(read(zip(manifest(app = "other"), "workouts.json" to "[]")))
+    }
+
+    @Test
+    fun rejectsFutureVersion() {
+        assertNull(read(zip(manifest(version = 2), "workouts.json" to "[]")))
+    }
+
+    @Test
+    fun rejectsZipSlip() {
+        assertNull(read(zip(manifest(), "workouts.json" to "[]", "recordings/../evil.json" to "{}")))
+        assertNull(read(zip(manifest(), "workouts.json" to "[]", "/evil.json" to "{}")))
+    }
+
+    @Test
+    fun rejectsCorruptSettings() {
+        assertNull(read(zip(manifest(), "workouts.json" to "[]", "settings.json" to "{broken")))
+    }
+
+    @Test
+    fun requiresWorkouts() {
+        assertNull(read(zip(manifest())))
+    }
+
+    @Test
+    fun settingsAreOptional() {
+        val content = read(zip(manifest(), "workouts.json" to "[]"))!!
+        assertNull(content.settings)
+        assertTrue(content.recordings.isEmpty())
+    }
+
+    @Test
+    fun ignoresUnknownEntries() {
+        val content = read(zip(manifest(), "workouts.json" to "[]", "extra/readme.txt" to "hi"))!!
+        assertEquals("[]", content.workouts)
+        assertTrue(content.recordings.isEmpty())
+    }
+}

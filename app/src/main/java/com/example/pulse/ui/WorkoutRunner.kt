@@ -1,0 +1,443 @@
+package com.example.pulse.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pulse.PulseViewModel
+import com.example.pulse.RecordingState
+import com.example.pulse.WorkoutsViewModel
+import com.example.pulse.workout.Guidance
+import com.example.pulse.workout.GuidanceKind
+import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.WorkoutGuidance
+import com.example.pulse.workout.describe
+import com.example.pulse.workout.durationDescription
+
+@Composable
+fun WorkoutRunner(
+    pulseViewModel: PulseViewModel,
+    workoutsViewModel: WorkoutsViewModel,
+    onExit: () -> Unit
+) {
+    val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
+    val now by workoutsViewModel.now.collectAsStateWithLifecycle()
+    val recording by workoutsViewModel.recording.collectAsStateWithLifecycle()
+    val saving by workoutsViewModel.saving.collectAsStateWithLifecycle()
+    val recordingError by workoutsViewModel.recordingError.collectAsStateWithLifecycle()
+    val stats by workoutsViewModel.stats.collectAsStateWithLifecycle()
+    val zoneTimes by workoutsViewModel.zoneTimes.collectAsStateWithLifecycle()
+    val bpm by pulseViewModel.bpm.collectAsStateWithLifecycle()
+    val cadence by pulseViewModel.cadence.collectAsStateWithLifecycle()
+    val speed by pulseViewModel.speed.collectAsStateWithLifecycle()
+
+    var showFinishDialog by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        pulseViewModel.setRunnerVisible(true)
+        onDispose { pulseViewModel.setRunnerVisible(false) }
+    }
+
+    val state = runner ?: return
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(vertical = 8.dp)
+    ) {
+        if (state.finished) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "Тренировка завершена",
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            val finishedAt = state.finishedAt ?: now
+            Text(
+                "Общее время: ${PaceFormat.format(((finishedAt - state.startedAt - state.pausedMs) / 1000).toInt())}",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Дистанция: ${formatDistance(stats.total.distanceMeters)}",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(16.dp))
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                AverageMetrics("Средние за тренировку", stats.total)
+                Spacer(Modifier.height(12.dp))
+                SplitsTable(stats, live = false)
+                if (zoneTimes.any { it.seconds > 0 }) {
+                    Spacer(Modifier.height(16.dp))
+                    ZoneTimesCard(zoneTimes)
+                }
+                Spacer(Modifier.height(16.dp))
+                when (val rec = recording) {
+                    is RecordingState.Prompt -> Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Сохранить тренировку?", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Данные пульса и GPS: ${rec.samples} точек.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row {
+                                Button(
+                                    onClick = workoutsViewModel::saveRecording,
+                                    enabled = !saving,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Сохранить") }
+                                Spacer(Modifier.width(8.dp))
+                                OutlinedButton(
+                                    onClick = workoutsViewModel::discardRecording,
+                                    enabled = !saving,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Не сохранять") }
+                            }
+                        }
+                    }
+                    RecordingState.Saved -> Text(
+                        "Тренировка сохранена",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    RecordingState.Discarded -> Text(
+                        "Запись не сохранена",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    RecordingState.Idle -> {}
+                }
+                if (saving) {
+                    Text("Сохранение тренировки…", style = MaterialTheme.typography.bodyMedium)
+                }
+                recordingError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    if (recording is RecordingState.Prompt) showExitDialog = true else onExit()
+                },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("К списку тренировок")
+            }
+        } else {
+            val interval = state.workout.intervals[state.index]
+            val elapsedSec = ((now - state.intervalStartedAt) / 1000).toInt().coerceAtLeast(0)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            state.workout.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val repeat = state.workout.repeatInfo(state.index)
+                        Text(
+                            if (repeat != null) {
+                                "Повтор ${repeat.first}/${repeat.second} · ${state.index + 1}/${state.workout.intervals.size}"
+                            } else {
+                                "Интервал ${state.index + 1} из ${state.workout.intervals.size}"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(interval.name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        listOfNotNull(interval.goal?.describe(), interval.durationDescription())
+                            .joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row {
+                        HeaderTimer(Modifier.weight(1f), "Прошло", PaceFormat.format(elapsedSec))
+                        val duration = interval.durationSeconds
+                        if (duration != null) {
+                            Spacer(Modifier.width(8.dp))
+                            HeaderTimer(
+                                Modifier.weight(1f),
+                                "Осталось",
+                                PaceFormat.format((duration - elapsedSec).coerceAtLeast(0))
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            val freshSpeed = speed
+                ?.takeIf { now - it.timestampMs <= WorkoutsViewModel.SPEED_MAX_AGE_MS }
+            val freshPace = freshSpeed?.paceSecPerKm
+            if (state.paused) {
+                PauseBanner(auto = state.autoPaused)
+            } else {
+                GuidanceCard(WorkoutGuidance.forGoal(interval.goal, bpm, freshPace, freshSpeed?.speedKmh))
+            }
+            Spacer(Modifier.height(12.dp))
+
+            Row {
+                RowMetric(Modifier.weight(1f), "Пульс", bpm?.toString() ?: "—", "уд/мин")
+                Spacer(Modifier.width(4.dp))
+                RowMetric(Modifier.weight(1f), "Каденс", cadence?.toString() ?: "—", "шаг/мин")
+                Spacer(Modifier.width(4.dp))
+                RowMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
+                Spacer(Modifier.width(4.dp))
+                RowMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
+                Spacer(Modifier.width(4.dp))
+                RowMetric(
+                    Modifier.weight(1f),
+                    "Время",
+                    PaceFormat.format((stats.total.elapsedMs / 1000).toInt()),
+                    "мин:сс"
+                )
+                Spacer(Modifier.width(4.dp))
+                RowMetric(
+                    Modifier.weight(1f),
+                    "Дист.",
+                    PaceFormat.decimal(stats.total.distanceMeters / 1000.0, 2),
+                    "км"
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                AverageMetrics("Средние за тренировку", stats.total)
+                Spacer(Modifier.height(12.dp))
+                SplitsTable(stats, live = true)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row {
+                OutlinedButton(
+                    onClick = workoutsViewModel::togglePause,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (state.paused) "Продолжить" else "Пауза")
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        if (state.index + 1 == state.workout.intervals.size) showFinishDialog = true
+                        else workoutsViewModel.advance()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        if (state.index + 1 == state.workout.intervals.size) "Завершить тренировку"
+                        else "Завершить интервал"
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { showFinishDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Прервать тренировку")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+
+    if (showFinishDialog) {
+        AlertDialog(
+            onDismissRequest = { showFinishDialog = false },
+            title = { Text("Завершить тренировку?") },
+            text = { Text("Тренировка будет остановлена, и откроется итоговая сводка.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFinishDialog = false
+                    workoutsViewModel.finish()
+                }) { Text("Завершить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinishDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text("Сохранить тренировку?") },
+            text = { Text("Запись ещё не сохранена. Сохранить её перед выходом?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitDialog = false
+                    workoutsViewModel.saveRecording()
+                    onExit()
+                }) { Text("Сохранить и выйти") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showExitDialog = false
+                        workoutsViewModel.discardRecording()
+                        onExit()
+                    }) { Text("Выйти без сохранения") }
+                    TextButton(onClick = { showExitDialog = false }) { Text("Отмена") }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun HeaderTimer(modifier: Modifier = Modifier, label: String, value: String) {
+    Column(modifier) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            value,
+            fontSize = 30.sp,
+            lineHeight = 34.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun GuidanceCard(guidance: Guidance) {
+    val accent = when (guidance.kind) {
+        GuidanceKind.IN_ZONE -> MaterialTheme.colorScheme.tertiary
+        GuidanceKind.TOO_FAST -> MaterialTheme.colorScheme.primary
+        GuidanceKind.TOO_SLOW -> Color(0xFFFFA657)
+        GuidanceKind.NO_DATA, GuidanceKind.INFO -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.15f))
+    ) {
+        Text(
+            guidance.text,
+            modifier = Modifier.padding(16.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = accent
+        )
+    }
+}
+
+@Composable
+private fun PauseBanner(auto: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.15f))
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                if (auto) "Автопауза" else "Пауза",
+                style = MaterialTheme.typography.titleMedium,
+                color = accent
+            )
+            Text(
+                if (auto) "Вы остановились. Начните движение, чтобы продолжить автоматически."
+                else "Тренировка приостановлена. Нажмите «Продолжить», чтобы возобновить.",
+                style = MaterialTheme.typography.bodySmall,
+                color = accent
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowMetric(modifier: Modifier = Modifier, label: String, value: String, unit: String) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                value,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Text(
+                unit,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}

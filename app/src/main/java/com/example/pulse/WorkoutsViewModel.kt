@@ -1,0 +1,117 @@
+package com.example.pulse
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.pulse.backup.BackupManager
+import com.example.pulse.workout.Workout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+
+data class RunnerState(
+    val workout: Workout,
+    val index: Int,
+    val intervalStartedAt: Long,
+    val startedAt: Long,
+    val finished: Boolean,
+    val finishedAt: Long? = null,
+    val paused: Boolean = false,
+    val autoPaused: Boolean = false,
+    val pausedMs: Long = 0L,
+    val pausedAt: Long? = null
+)
+
+sealed interface RecordingState {
+    data object Idle : RecordingState
+    data class Prompt(val samples: Int) : RecordingState
+    data object Saved : RecordingState
+    data object Discarded : RecordingState
+}
+
+/** Тонкая обёртка над [WorkoutEngine]: вся логика живёт в скоупе приложения. */
+class WorkoutsViewModel(
+    app: Application,
+    pulse: PulseViewModel
+) : AndroidViewModel(app) {
+
+    private val engine = (app as PulseApplication).workoutEngine
+
+    val workouts get() = engine.workouts
+    val runner get() = engine.runner
+    val now get() = engine.now
+    val stats get() = engine.stats
+    val track get() = engine.track
+    val recording get() = engine.recording
+    val saving get() = engine.saving
+    val recordingError get() = engine.recordingError
+    val plansSaveError get() = engine.plansSaveError
+    val savedFile get() = engine.savedFile
+    val zoneTimes get() = engine.zoneTimes
+    val ttsStatus get() = engine.ttsStatus
+
+    fun save(workout: Workout) = engine.save(workout)
+
+    fun delete(id: String) = engine.delete(id)
+
+    fun start(workout: Workout) = engine.start(workout)
+
+    fun togglePause() = engine.togglePause()
+
+    fun saveRecording() = engine.saveRecording()
+
+    fun discardRecording() = engine.discardRecording()
+
+    fun advance() = engine.advance()
+
+    fun finish() = engine.finish()
+
+    fun exit() = engine.exit()
+
+    private val _backupBusy = MutableStateFlow(false)
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
+
+    fun createBackup(out: OutputStream, onDone: (Boolean) -> Unit) {
+        if (_backupBusy.value) return
+        _backupBusy.value = true
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { out.use { engine.createBackup(it) } }.isSuccess
+            }
+            _backupBusy.value = false
+            onDone(ok)
+        }
+    }
+
+    fun restoreBackup(input: InputStream, onDone: (BackupManager.RestoreResult) -> Unit) {
+        if (_backupBusy.value) return
+        _backupBusy.value = true
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { input.use { engine.restoreBackup(it) } }
+                    .getOrElse { BackupManager.RestoreResult(false, 0, "Не удалось восстановить копию: файл повреждён") }
+            }
+            _backupBusy.value = false
+            onDone(result)
+        }
+    }
+
+    companion object {
+        const val SPEED_MAX_AGE_MS = WorkoutEngine.SPEED_MAX_AGE_MS
+
+        fun factory(app: Application, pulse: PulseViewModel): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    WorkoutsViewModel(app, pulse) as T
+            }
+    }
+}

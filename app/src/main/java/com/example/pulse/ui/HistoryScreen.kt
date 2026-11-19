@@ -1,0 +1,606 @@
+package com.example.pulse.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pulse.HistoryEntry
+import com.example.pulse.HistoryViewModel
+import com.example.pulse.SeriesPoint
+import com.example.pulse.location.LocationFix
+import com.example.pulse.settings.TrackStyle
+import com.example.pulse.workout.HrZone
+import com.example.pulse.workout.HrZones
+import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.SavedRecording
+import com.example.pulse.workout.ZoneTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.osmdroid.views.MapView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun HistoryScreen(
+    viewModel: HistoryViewModel,
+    hrZones: List<HrZone>,
+    trackStyle: TrackStyle,
+    openFileName: String? = null,
+    onOpened: () -> Unit = {}
+) {
+    val entries by viewModel.entries.collectAsStateWithLifecycle()
+    var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = entries.firstOrNull { it.file.name == selectedName }
+
+    BackHandler(enabled = selectedName != null) { selectedName = null }
+
+    LaunchedEffect(selectedName) {
+        if (selectedName == null) viewModel.refresh()
+    }
+
+    LaunchedEffect(openFileName, entries) {
+        if (openFileName != null) {
+            entries.firstOrNull { it.file.name == openFileName }?.let {
+                selectedName = it.file.name
+                onOpened()
+            }
+        }
+    }
+
+    val entry = selected
+    if (entry == null) {
+        HistoryList(entries = entries, onOpen = { selectedName = it.file.name })
+    } else {
+        HistoryDetail(
+            entry = entry,
+            viewModel = viewModel,
+            hrZones = hrZones,
+            trackStyle = trackStyle,
+            onBack = { selectedName = null }
+        )
+    }
+}
+
+@Composable
+private fun HistoryList(entries: List<HistoryEntry>, onOpen: (HistoryEntry) -> Unit) {
+    if (entries.isEmpty()) {
+        Column(Modifier.fillMaxSize()) {
+            Text(
+                "Сохранённых тренировок пока нет. Завершите тренировку и нажмите «Сохранить».",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(entries, key = { it.file.name }) { entry ->
+            Card(
+                onClick = { onOpen(entry) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    EntryTitleRow(entry)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        metricsSummary(entry),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryTitleRow(entry: HistoryEntry) {
+    val name = entry.workoutName
+    val nameStyle = MaterialTheme.typography.titleMedium
+    val dateStyle = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val variants = remember(entry.startedAt) {
+        val date = Date(entry.startedAt)
+        listOf("dd.MM.yyyy HH:mm", "dd.MM.yyyy", "dd.MM").map {
+            SimpleDateFormat(it, Locale.getDefault()).format(date)
+        }
+    }
+    BoxWithConstraints {
+        val maxWidthPx = constraints.maxWidth.toFloat()
+        val gapPx = with(density) { 8.dp.toPx() }
+        val minDatePx = measurer.measure(variants.last(), dateStyle, softWrap = false, maxLines = 1)
+            .size.width.toFloat()
+        val nameWidthPx = measurer.measure(name, nameStyle, softWrap = false, maxLines = 1)
+            .size.width.toFloat()
+        // Название ужимаем ровно настолько, чтобы влезла хотя бы короткая дата.
+        val nameMaxPx = (maxWidthPx - gapPx - minDatePx).coerceAtLeast(0f)
+        val dateSpacePx = (maxWidthPx - gapPx - nameWidthPx.coerceAtMost(nameMaxPx)).coerceAtLeast(0f)
+        val dateText = remember(variants, dateSpacePx) {
+            pickDateVariant(variants, dateSpacePx, measurer, dateStyle)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name,
+                style = nameStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(max = with(density) { nameMaxPx.toDp() })
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                dateText,
+                style = dateStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = with(density) { dateSpacePx.toDp() })
+            )
+        }
+    }
+}
+
+private fun pickDateVariant(
+    variants: List<String>,
+    availablePx: Float,
+    measurer: TextMeasurer,
+    style: TextStyle
+): String = variants.firstOrNull {
+    measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= availablePx
+} ?: variants.last()
+
+private fun metricsSummary(entry: HistoryEntry): String {
+    val total = entry.stats.total
+    return listOf(
+        formatDistance(total.distanceMeters),
+        "${PaceFormat.format((total.elapsedMs / 1000).toInt())} мин",
+        PaceFormat.paceText(total.avgPaceSecPerKm),
+        PaceFormat.speedText(total.avgSpeedKmh),
+        total.avgHr?.let { "$it уд/мин" } ?: "—"
+    ).joinToString(" ")
+}
+
+@Composable
+private fun HistoryDetail(
+    entry: HistoryEntry,
+    viewModel: HistoryViewModel,
+    hrZones: List<HrZone>,
+    trackStyle: TrackStyle,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+
+    var recording by remember(entry.file) { mutableStateOf<SavedRecording?>(null) }
+    var loadFailed by remember(entry.file) { mutableStateOf(false) }
+    LaunchedEffect(entry.file) {
+        recording = viewModel.loadRecording(entry)
+        loadFailed = recording == null
+    }
+
+    val rec = recording
+    if (rec == null) {
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(entry.workoutName, style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.height(24.dp))
+            if (loadFailed) {
+                Text(
+                    "Не удалось открыть запись: файл повреждён или удалён.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            }
+        }
+        return
+    }
+
+    var exportError by remember(rec) { mutableStateOf<String?>(null) }
+    var capturing by remember(rec) { mutableStateOf(false) }
+    var showDeleteDialog by remember(rec) { mutableStateOf(false) }
+    var mapView by remember(rec) { mutableStateOf<MapView?>(null) }
+    var contentWidthPx by remember(rec) { mutableStateOf(0) }
+
+    val track = remember(rec) {
+        rec.samples.mapNotNull { sample ->
+            val lat = sample.latitude ?: return@mapNotNull null
+            val lon = sample.longitude ?: return@mapNotNull null
+            LocationFix(lat, lon)
+        }
+    }
+    val zoneTimes = remember(rec, hrZones) {
+        HrZones.zoneTimes(rec.samples, hrZones, rec.periodMs)
+    }
+    val hrPoints = remember(rec) {
+        rec.samples.mapNotNull { s -> s.hr?.let { SeriesPoint(s.elapsedMs, it.toFloat()) } }
+    }
+    val cadencePoints = remember(rec) {
+        rec.samples.mapNotNull { s -> s.cadence?.let { SeriesPoint(s.elapsedMs, it.toFloat()) } }
+    }
+    val speedPoints = remember(rec) {
+        rec.samples.mapNotNull { s -> s.speedKmh?.let { SeriesPoint(s.elapsedMs, it) } }
+    }
+    val graphEndMs = rec.samples.lastOrNull()?.elapsedMs ?: 0L
+    val hasGraphData = hrPoints.isNotEmpty() || cadencePoints.isNotEmpty() || speedPoints.isNotEmpty()
+    var graphState by rememberSaveable(rec.file.name, stateSaver = historyGraphSaver) {
+        mutableStateOf(HistoryGraphState(GraphViewport(0L, graphEndMs.coerceAtLeast(1L))))
+    }
+
+    fun takeScreenshot() {
+        val act = activity ?: return
+        if (capturing || contentWidthPx <= 0) return
+        capturing = true
+        scope.launch {
+            try {
+                // Даём карте дорисовать тайлы перед снимком.
+                delay(600)
+                val mapBitmap = mapView?.let { snapshotView(it) }?.asImageBitmap()
+                val pageWidthPx = contentWidthPx + with(density) { 32.dp.roundToPx() }
+                val bitmap = renderDetailPage(act, pageWidthPx) {
+                    Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                        DetailContent(
+                            entry = entry,
+                            zoneTimes = zoneTimes,
+                            hrPoints = hrPoints,
+                            cadencePoints = cadencePoints,
+                            speedPoints = speedPoints,
+                            graphEndMs = graphEndMs,
+                            graphState = graphState,
+                            onGraphChange = {},
+                            hasGraphData = hasGraphData,
+                            track = track,
+                            trackStyle = trackStyle,
+                            mapBitmap = mapBitmap,
+                            exportError = null,
+                            capturing = false,
+                            exporting = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            onMapView = {},
+                            onBack = {},
+                            onExportGpx = {},
+                            onExportFit = {},
+                            onScreenshot = {},
+                            onDelete = {}
+                        )
+                    }
+                }
+                val ok = savePngToGallery(
+                    context,
+                    bitmap,
+                    screenshotFileName(entry.workoutName, entry.startedAt)
+                )
+                Toast.makeText(
+                    context,
+                    if (ok) "Скриншот сохранён в галерею" else "Не удалось сохранить скриншот",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (e: Exception) {
+                Log.e("HistoryDetail", "screenshot failed", e)
+                Toast.makeText(context, "Не удалось сделать скриншот", Toast.LENGTH_SHORT).show()
+            } finally {
+                capturing = false
+            }
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            takeScreenshot()
+        } else {
+            Toast.makeText(context, "Без разрешения на запись скриншот не сохранить", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    DetailContent(
+        entry = entry,
+        zoneTimes = zoneTimes,
+        hrPoints = hrPoints,
+        cadencePoints = cadencePoints,
+        speedPoints = speedPoints,
+        graphEndMs = graphEndMs,
+        graphState = graphState,
+        onGraphChange = { graphState = it },
+        hasGraphData = hasGraphData,
+        track = track,
+        trackStyle = trackStyle,
+        mapBitmap = null,
+        exportError = exportError,
+        capturing = capturing,
+        exporting = exporting,
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .onGloballyPositioned { contentWidthPx = it.size.width },
+        onMapView = { mapView = it },
+        onBack = onBack,
+        onExportGpx = {
+            viewModel.exportGpx(entry) { intent ->
+                if (intent == null) {
+                    exportError = "Нет GPS-данных для экспорта."
+                } else {
+                    exportError = null
+                    context.startActivity(Intent.createChooser(intent, "Экспорт GPX"))
+                }
+            }
+        },
+        onExportFit = {
+            viewModel.exportFit(entry) { intent ->
+                if (intent == null) {
+                    exportError = "Нет данных для экспорта."
+                } else {
+                    exportError = null
+                    context.startActivity(Intent.createChooser(intent, "Экспорт FIT"))
+                }
+            }
+        },
+        onScreenshot = {
+            if (Build.VERSION.SDK_INT < 29 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                takeScreenshot()
+            }
+        },
+        onDelete = { showDeleteDialog = true }
+    )
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Удалить тренировку?") },
+            text = { Text("Запись «${entry.workoutName}» будет удалена безвозвратно.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        viewModel.delete(entry)
+                        onBack()
+                    }
+                ) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DetailContent(
+    entry: HistoryEntry,
+    zoneTimes: List<ZoneTime>,
+    hrPoints: List<SeriesPoint>,
+    cadencePoints: List<SeriesPoint>,
+    speedPoints: List<SeriesPoint>,
+    graphEndMs: Long,
+    graphState: HistoryGraphState,
+    onGraphChange: (HistoryGraphState) -> Unit,
+    hasGraphData: Boolean,
+    track: List<LocationFix>,
+    trackStyle: TrackStyle,
+    mapBitmap: ImageBitmap?,
+    exportError: String?,
+    capturing: Boolean,
+    exporting: Boolean,
+    modifier: Modifier = Modifier,
+    onMapView: (MapView) -> Unit,
+    onBack: () -> Unit,
+    onExportGpx: () -> Unit,
+    onExportFit: () -> Unit,
+    onScreenshot: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(entry.workoutName, style = MaterialTheme.typography.titleLarge)
+        }
+        Text(
+            formatDate(entry.startedAt),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(12.dp))
+
+        if (track.size >= 2) {
+            if (mapBitmap != null) {
+                Image(
+                    bitmap = mapBitmap,
+                    contentDescription = "Маршрут",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            } else {
+                OsmMap(
+                    location = null,
+                    track = track,
+                    trackStyle = trackStyle,
+                    fitTrack = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    onMapView = onMapView
+                )
+            }
+        } else {
+            Text(
+                "Маршрут не записан: нет данных GPS.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Row {
+            MiniMetric(
+                Modifier.weight(1f),
+                "Время",
+                PaceFormat.format((entry.stats.total.elapsedMs / 1000).toInt())
+            )
+            Spacer(Modifier.width(8.dp))
+            MiniMetric(
+                Modifier.weight(1f),
+                "Дистанция",
+                formatDistance(entry.stats.total.distanceMeters)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        AverageMetrics("Средние за тренировку", entry.stats.total)
+        Spacer(Modifier.height(12.dp))
+        SplitsTable(entry.stats, live = false)
+
+        if (zoneTimes.any { it.seconds > 0 }) {
+            Spacer(Modifier.height(12.dp))
+            ZoneTimesCard(zoneTimes)
+        }
+
+        if (graphEndMs > 0 && hasGraphData) {
+            Spacer(Modifier.height(12.dp))
+            HistoryGraph(
+                hrPoints = hrPoints,
+                cadencePoints = cadencePoints,
+                speedPoints = speedPoints,
+                fullEndMs = graphEndMs,
+                state = graphState,
+                onChange = onGraphChange
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onExportGpx,
+                enabled = !exporting,
+                modifier = Modifier.weight(1f)
+            ) { Text("Экспорт GPX") }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(
+                onClick = onExportFit,
+                enabled = !exporting,
+                modifier = Modifier.weight(1f)
+            ) { Text("Экспорт FIT") }
+        }
+        exportError?.let { message ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onScreenshot,
+            enabled = !capturing,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (capturing) "Готовим скриншот…" else "Сделать скриншот") }
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = onDelete,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+        ) { Text("Удалить тренировку") }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+private fun screenshotFileName(workoutName: String, startedAt: Long): String {
+    val name = workoutName
+        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        .ifBlank { "Тренировка" }
+    val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date(startedAt))
+    return "Ритм $name $stamp.png"
+}
+
+private fun formatDate(timestampMs: Long): String =
+    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(timestampMs))

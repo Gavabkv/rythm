@@ -1,0 +1,181 @@
+package com.example.pulse.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.pulse.R
+import com.example.pulse.location.LocationFix
+import com.example.pulse.settings.TrackStyle
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.CopyrightOverlay
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+
+// The standard tile.openstreetmap.org server blocks this network's IP range,
+// so tiles come from the OpenStreetMap France mirror (same OSM data).
+private object OsmTileSource : OnlineTileSourceBase(
+    "OpenStreetMap",
+    0, 19, 256, ".png",
+    arrayOf(
+        "https://a.tile.openstreetmap.fr/osmfr/",
+        "https://b.tile.openstreetmap.fr/osmfr/",
+        "https://c.tile.openstreetmap.fr/osmfr/"
+    ),
+    "© OpenStreetMap contributors"
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String =
+        baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
+            MapTileIndex.getX(pMapTileIndex) + "/" +
+            MapTileIndex.getY(pMapTileIndex) + mImageFilenameEnding
+}
+
+private class AppliedTrack {
+    var count = 0
+    var last: LocationFix? = null
+}
+
+@Composable
+fun OsmMap(
+    location: LocationFix?,
+    modifier: Modifier = Modifier,
+    track: List<LocationFix> = emptyList(),
+    fitTrack: Boolean = false,
+    gpsEnabled: Boolean = true,
+    trackStyle: TrackStyle = TrackStyle(),
+    onMapView: ((MapView) -> Unit)? = null
+) {
+    var mapView by remember { mutableStateOf<MapView?>(null) }
+    var trackFitted by remember(track) { mutableStateOf(false) }
+    val applied = remember { AppliedTrack() }
+    val trackColor = trackStyle.lineColorArgb
+
+    Box(modifier.clip(RoundedCornerShape(12.dp))) {
+        AndroidView(
+            factory = { ctx ->
+                MapView(ctx).apply {
+                    setTileSource(OsmTileSource)
+                    setMultiTouchControls(true)
+                    controller.setZoom(17.0)
+                    controller.setCenter(GeoPoint(55.751244, 37.618423))
+                    val line = Polyline(this)
+                    line.outlinePaint.color = trackColor
+                    line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
+                    overlays.add(line)
+                    val marker = Marker(this)
+                    marker.icon = ContextCompat.getDrawable(ctx, R.drawable.ic_location_dot)
+                    marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    marker.isEnabled = false
+                    overlays.add(marker)
+                    overlays.add(CopyrightOverlay(ctx))
+                    mapView = this
+                    onMapView?.invoke(this)
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+            update = { view ->
+                val line = view.overlays.filterIsInstance<Polyline>().firstOrNull()
+                if (line != null) {
+                    // Трек только растёт — добавляем новые точки вместо полной пересборки.
+                    val appendable = applied.count <= track.size &&
+                        (applied.count == 0 || track[applied.count - 1] == applied.last)
+                    if (appendable) {
+                        for (i in applied.count until track.size) {
+                            line.addPoint(GeoPoint(track[i].latitude, track[i].longitude))
+                        }
+                    } else {
+                        line.setPoints(track.map { GeoPoint(it.latitude, it.longitude) })
+                    }
+                    applied.count = track.size
+                    applied.last = track.lastOrNull()
+                    line.outlinePaint.color = trackColor
+                    line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
+                }
+                if (fitTrack && !trackFitted && track.size >= 2) {
+                    trackFitted = true
+                    fun fit() {
+                        if (view.width == 0 || view.height == 0) {
+                            view.post { fit() }
+                            return
+                        }
+                        var box = BoundingBox.fromGeoPoints(track.map { GeoPoint(it.latitude, it.longitude) })
+                        val minSpan = 0.0015
+                        if (box.latNorth - box.latSouth < minSpan) {
+                            val c = (box.latNorth + box.latSouth) / 2
+                            box = BoundingBox(c + minSpan / 2, box.lonEast, c - minSpan / 2, box.lonWest)
+                        }
+                        if (box.lonEast - box.lonWest < minSpan) {
+                            val c = (box.lonEast + box.lonWest) / 2
+                            box = BoundingBox(box.latNorth, c + minSpan / 2, box.latSouth, c - minSpan / 2)
+                        }
+                        view.zoomToBoundingBox(box.increaseByScale(1.3f), false)
+                        view.invalidate()
+                    }
+                    view.post { fit() }
+                }
+                val marker = view.overlays.filterIsInstance<Marker>().firstOrNull()
+                if (location != null && marker != null) {
+                    val point = GeoPoint(location.latitude, location.longitude)
+                    marker.position = point
+                    marker.isEnabled = true
+                    if (!fitTrack) view.controller.setCenter(point)
+                }
+                view.invalidate()
+            }
+        )
+        if (location == null && track.isEmpty()) {
+            Text(
+                if (gpsEnabled) "Ожидание GPS…" else "GPS выключен — включите геолокацию",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView?.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView?.onDetach()
+            mapView = null
+        }
+    }
+}

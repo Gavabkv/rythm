@@ -1,0 +1,195 @@
+package com.example.pulse.workout
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
+
+class WorkoutRepository(context: Context) {
+
+    private val file = File(context.filesDir, "workouts.json")
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _workouts = MutableStateFlow(load())
+    val workouts: StateFlow<List<Workout>> = _workouts.asStateFlow()
+
+    private val _saveError = MutableStateFlow<String?>(null)
+    val saveError: StateFlow<String?> = _saveError.asStateFlow()
+
+    @Synchronized
+    fun save(workout: Workout) {
+        _workouts.update { list -> list.filterNot { it.id == workout.id } + workout }
+        persist()
+    }
+
+    @Synchronized
+    fun delete(id: String) {
+        _workouts.update { list -> list.filterNot { it.id == id } }
+        persist()
+    }
+
+    @Synchronized
+    fun exportJson(): String = encode(_workouts.value)
+
+    fun validateJson(text: String): Boolean = runCatching { decode(text) }.isSuccess
+
+    @Synchronized
+    fun importJson(text: String, applySettings: () -> Unit = {}): Boolean {
+        val decoded = runCatching { decode(text) }.getOrNull() ?: return false
+        var rollback: File? = null
+        var replaced = false
+        var keepRollback = false
+        return try {
+            if (file.exists()) {
+                rollback = File.createTempFile("workouts-rollback.", ".json", file.parentFile)
+                file.copyTo(rollback, overwrite = true)
+            }
+            atomicWrite(file, encode(decoded))
+            replaced = true
+            applySettings()
+            _workouts.value = decoded
+            _saveError.value = null
+            true
+        } catch (error: Exception) {
+            if (replaced) {
+                try {
+                    val previous = rollback
+                    if (previous != null) {
+                        Files.move(previous.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    } else {
+                        check(file.delete()) { "Не удалось отменить восстановление планов" }
+                    }
+                } catch (rollbackError: Exception) {
+                    keepRollback = true
+                    error.addSuppressed(rollbackError)
+                    throw error
+                }
+            }
+            _saveError.value = "Не удалось сохранить планы тренировок. Проверьте свободное место."
+            if (error.suppressed.isNotEmpty()) throw error
+            false
+        } finally {
+            if (!keepRollback) rollback?.delete()
+        }
+    }
+
+    private fun persist() {
+        ioScope.launch {
+            synchronized(this@WorkoutRepository) {
+                _saveError.value = runCatching { atomicWrite(file, encode(_workouts.value)) }
+                    .exceptionOrNull()?.let { "Не удалось сохранить планы тренировок. Проверьте свободное место." }
+            }
+        }
+    }
+
+    private fun load(): List<Workout> {
+        if (file.exists()) {
+            val text = runCatching { file.readText() }.getOrNull()
+            if (text != null) {
+                runCatching { decode(text) }.getOrNull()?.let { return it }
+                // Повреждённый файл откладываем, а не затираем: данные можно восстановить вручную.
+                runCatching { file.copyTo(File(file.parentFile, "workouts.json.bak"), overwrite = true) }
+            }
+        }
+        val sample = listOf(sampleWorkout())
+        runCatching { atomicWrite(file, encode(sample)) }
+        return sample
+    }
+
+    private fun encode(workouts: List<Workout>): String {
+        val array = JSONArray()
+        for (workout in workouts) {
+            val blocks = JSONArray()
+            for (block in workout.blocks) {
+                val intervals = JSONArray()
+                for (interval in block.intervals) {
+                    val obj = JSONObject()
+                        .put("id", interval.id)
+                        .put("name", interval.name)
+                    interval.durationSeconds?.let { obj.put("durationSeconds", it) }
+                    interval.goal?.let { obj.put("goal", encodeGoal(it)) }
+                    intervals.put(obj)
+                }
+                blocks.put(JSONObject().put("repeat", block.repeat).put("intervals", intervals))
+            }
+            array.put(
+                JSONObject()
+                    .put("id", workout.id)
+                    .put("name", workout.name)
+                    .put("blocks", blocks)
+            )
+        }
+        return array.toString()
+    }
+
+    private fun encodeGoal(goal: Goal): JSONObject = when (goal) {
+        is Goal.HeartRate -> JSONObject().put("type", "hr").put("min", goal.minBpm).put("max", goal.maxBpm)
+        is Goal.Pace -> JSONObject().put("type", "pace").put("min", goal.minSecPerKm).put("max", goal.maxSecPerKm)
+        is Goal.Speed -> JSONObject().put("type", "speed").put("min", goal.minKmh.toDouble()).put("max", goal.maxKmh.toDouble())
+    }
+
+    private fun decode(text: String): List<Workout> {
+        val array = JSONArray(text)
+        return (0 until array.length()).map { i ->
+            val obj = array.getJSONObject(i)
+            val blocks = if (obj.has("blocks")) {
+                val blocksJson = obj.getJSONArray("blocks")
+                (0 until blocksJson.length()).map { j ->
+                    val blockObj = blocksJson.getJSONObject(j)
+                    WorkoutBlock(
+                        repeat = blockObj.optInt("repeat", 1).coerceAtLeast(1),
+                        intervals = decodeIntervals(blockObj.getJSONArray("intervals"))
+                    )
+                }
+            } else {
+                listOf(WorkoutBlock(1, decodeIntervals(obj.getJSONArray("intervals"))))
+            }
+            Workout(obj.getString("id"), obj.getString("name"), blocks)
+        }
+    }
+
+    private fun decodeIntervals(intervalsJson: JSONArray): List<Interval> =
+        (0 until intervalsJson.length()).map { j ->
+            val intervalObj = intervalsJson.getJSONObject(j)
+            Interval(
+                id = intervalObj.getString("id"),
+                name = intervalObj.getString("name"),
+                durationSeconds = if (intervalObj.has("durationSeconds")) intervalObj.getInt("durationSeconds") else null,
+                goal = if (intervalObj.has("goal")) decodeGoal(intervalObj.getJSONObject("goal")) else null
+            )
+        }
+
+    private fun decodeGoal(obj: JSONObject): Goal = when (obj.getString("type")) {
+        "hr" -> Goal.HeartRate(obj.getInt("min"), obj.getInt("max"))
+        "pace" -> Goal.Pace(obj.getInt("min"), obj.getInt("max"))
+        "speed" -> Goal.Speed(obj.getDouble("min").toFloat(), obj.getDouble("max").toFloat())
+        else -> throw IllegalArgumentException("Unknown goal type")
+    }
+
+    private fun sampleWorkout(): Workout = Workout(
+        id = UUID.randomUUID().toString(),
+        name = "Интервальная тренировка",
+        blocks = listOf(
+            WorkoutBlock(
+                repeat = 1,
+                intervals = listOf(
+                    Interval(UUID.randomUUID().toString(), "Разминка", 60, null),
+                    Interval(UUID.randomUUID().toString(), "Темповый отрезок", null, Goal.Pace(300, 360)),
+                    Interval(UUID.randomUUID().toString(), "Пульсовая зона", null, Goal.HeartRate(130, 150)),
+                    Interval(UUID.randomUUID().toString(), "Заминка", null, null)
+                )
+            )
+        )
+    )
+}

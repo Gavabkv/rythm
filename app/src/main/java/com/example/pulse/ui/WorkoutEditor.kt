@@ -1,0 +1,604 @@
+package com.example.pulse.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.pulse.workout.Goal
+import com.example.pulse.workout.Interval
+import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.Workout
+import com.example.pulse.workout.WorkoutBlock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+private data class Draft(
+    val id: String,
+    val name: String,
+    val timed: Boolean,
+    val duration: String,
+    val goalType: Int,
+    val hrMin: String,
+    val hrMax: String,
+    val paceFrom: String,
+    val paceTo: String,
+    val speedFrom: String,
+    val speedTo: String
+)
+
+private data class BlockDraft(
+    val id: String,
+    val repeat: String,
+    val intervals: List<Draft>
+)
+
+private val durationTypes = listOf("Время", "Кнопка")
+private val goalTypes = listOf("Пульс", "Темп", "Скорость", "Без цели")
+
+internal fun capitalizeFirst(value: String): String = value.replaceFirstChar { it.uppercaseChar() }
+
+private fun newBlockDraft() = BlockDraft(
+    id = UUID.randomUUID().toString(),
+    repeat = "1",
+    intervals = listOf(newDraft(1))
+)
+
+private fun newDraft(index: Int) = Draft(
+    id = UUID.randomUUID().toString(),
+    name = "Интервал $index",
+    timed = true,
+    duration = "3:00",
+    goalType = 3,
+    hrMin = "120",
+    hrMax = "150",
+    paceFrom = "5:00",
+    paceTo = "6:00",
+    speedFrom = "8,0",
+    speedTo = "10,0"
+)
+
+private fun draftFrom(interval: Interval): Draft = Draft(
+    id = interval.id,
+    name = interval.name,
+    timed = interval.durationSeconds != null,
+    duration = interval.durationSeconds?.let { PaceFormat.format(it) } ?: "3:00",
+    goalType = when (interval.goal) {
+        is Goal.HeartRate -> 0
+        is Goal.Pace -> 1
+        is Goal.Speed -> 2
+        null -> 3
+    },
+    hrMin = (interval.goal as? Goal.HeartRate)?.minBpm?.toString() ?: "120",
+    hrMax = (interval.goal as? Goal.HeartRate)?.maxBpm?.toString() ?: "150",
+    paceFrom = (interval.goal as? Goal.Pace)?.let { PaceFormat.format(it.minSecPerKm) } ?: "5:00",
+    paceTo = (interval.goal as? Goal.Pace)?.let { PaceFormat.format(it.maxSecPerKm) } ?: "6:00",
+    speedFrom = (interval.goal as? Goal.Speed)?.let { PaceFormat.decimal(it.minKmh, 1) } ?: "8,0",
+    speedTo = (interval.goal as? Goal.Speed)?.let { PaceFormat.decimal(it.maxKmh, 1) } ?: "10,0"
+)
+
+private fun encodeBlocks(blocks: List<BlockDraft>): String {
+    val array = JSONArray()
+    for (block in blocks) {
+        val intervals = JSONArray()
+        for (d in block.intervals) {
+            intervals.put(
+                JSONObject()
+                    .put("id", d.id)
+                    .put("name", d.name)
+                    .put("timed", d.timed)
+                    .put("duration", d.duration)
+                    .put("goalType", d.goalType)
+                    .put("hrMin", d.hrMin)
+                    .put("hrMax", d.hrMax)
+                    .put("paceFrom", d.paceFrom)
+                    .put("paceTo", d.paceTo)
+                    .put("speedFrom", d.speedFrom)
+                    .put("speedTo", d.speedTo)
+            )
+        }
+        array.put(
+            JSONObject()
+                .put("id", block.id)
+                .put("repeat", block.repeat)
+                .put("intervals", intervals)
+        )
+    }
+    return array.toString()
+}
+
+private fun decodeBlocks(text: String): SnapshotStateList<BlockDraft>? = runCatching {
+    val array = JSONArray(text)
+    val result = mutableStateListOf<BlockDraft>()
+    for (i in 0 until array.length()) {
+        val block = array.getJSONObject(i)
+        val intervals = block.getJSONArray("intervals")
+        val drafts = ArrayList<Draft>(intervals.length())
+        for (j in 0 until intervals.length()) {
+            val d = intervals.getJSONObject(j)
+            drafts.add(
+                Draft(
+                    id = d.getString("id"),
+                    name = d.getString("name"),
+                    timed = d.getBoolean("timed"),
+                    duration = d.getString("duration"),
+                    goalType = d.getInt("goalType"),
+                    hrMin = d.getString("hrMin"),
+                    hrMax = d.getString("hrMax"),
+                    paceFrom = d.getString("paceFrom"),
+                    paceTo = d.getString("paceTo"),
+                    speedFrom = d.getString("speedFrom"),
+                    speedTo = d.getString("speedTo")
+                )
+            )
+        }
+        result.add(BlockDraft(block.getString("id"), block.getString("repeat"), drafts))
+    }
+    result
+}.getOrNull()
+
+private val blocksSaver = Saver<SnapshotStateList<BlockDraft>, String>(
+    save = { encodeBlocks(it) },
+    restore = { decodeBlocks(it) }
+)
+
+@Composable
+fun WorkoutEditor(
+    workout: Workout?,
+    onSave: (Workout) -> Unit,
+    onCancel: () -> Unit
+) {
+    var name by rememberSaveable { mutableStateOf(workout?.name ?: "") }
+    val blocks = rememberSaveable(saver = blocksSaver) {
+        mutableStateListOf<BlockDraft>().apply {
+            if (workout != null) {
+                addAll(workout.blocks.map { block ->
+                    BlockDraft(
+                        id = UUID.randomUUID().toString(),
+                        repeat = block.repeat.toString(),
+                        intervals = block.intervals.map { draftFrom(it) }
+                    )
+                })
+            } else {
+                add(newBlockDraft())
+            }
+        }
+    }
+    var error by remember { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = capitalizeFirst(it) },
+                label = { Text("Название тренировки") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+
+            blocks.forEachIndexed { blockIndex, block ->
+                key(block.id) {
+                    val repeatInteraction = remember { MutableInteractionSource() }
+                    val repeatFocused by repeatInteraction.collectIsFocusedAsState()
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(Modifier.padding(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Блок ${blockIndex + 1}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "Повторы",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                                BasicTextField(
+                                    value = block.repeat,
+                                    onValueChange = { blocks[blockIndex] = block.copy(repeat = it) },
+                                    singleLine = true,
+                                    interactionSource = repeatInteraction,
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    modifier = Modifier.width(48.dp).heightIn(min = 48.dp).semantics {
+                                        contentDescription = "Количество повторов блока ${blockIndex + 1}"
+                                    },
+                                    decorationBox = { innerTextField ->
+                                        Box(
+                                            Modifier.border(
+                                                width = if (repeatFocused) 2.dp else 1.dp,
+                                                color = if (repeatFocused) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.outline,
+                                                shape = RoundedCornerShape(8.dp)
+                                            ).padding(horizontal = 8.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) { innerTextField() }
+                                    }
+                                )
+                                IconButton(onClick = { blocks.add(blockIndex, newBlockDraft()) }) {
+                                    Icon(Icons.Filled.Add, contentDescription = "Вставить блок перед блоком ${blockIndex + 1}")
+                                }
+                                IconButton(onClick = { blocks.removeAt(blockIndex) }) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "Удалить блок ${blockIndex + 1}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            block.intervals.forEachIndexed { index, draft ->
+                                key(draft.id) {
+                                    IntervalDraftCard(
+                                        draft = draft,
+                                        onChange = { updated ->
+                                            blocks[blockIndex] = block.copy(
+                                                intervals = block.intervals.toMutableList().also { it[index] = updated }
+                                            )
+                                        },
+                                        onDelete = {
+                                            blocks[blockIndex] = block.copy(
+                                                intervals = block.intervals.toMutableList().also { it.removeAt(index) }
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    blocks[blockIndex] = block.copy(
+                                        intervals = block.intervals + newDraft(block.intervals.size + 1)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Добавить интервал в блок") }
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = { blocks.add(newBlockDraft()) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Добавить блок повторов") }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        HorizontalDivider()
+        error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    val result = buildWorkout(workout?.id, name, blocks)
+                    if (result.first != null) {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        onSave(result.first!!)
+                    } else {
+                        error = result.second
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Сохранить") }
+            OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    onCancel()
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Отмена") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IntervalDraftCard(
+    draft: Draft,
+    onChange: (Draft) -> Unit,
+    onDelete: () -> Unit
+) {
+    var goalMenuExpanded by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = draft.name,
+                    onValueChange = { onChange(draft.copy(name = capitalizeFirst(it))) },
+                    label = { Text("Название интервала") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Удалить интервал",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                durationTypes.forEachIndexed { typeIndex, label ->
+                    FilterChip(
+                        selected = draft.timed == (typeIndex == 0),
+                        onClick = { onChange(draft.copy(timed = typeIndex == 0)) },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+                if (draft.timed) {
+                    OutlinedTextField(
+                        value = draft.duration,
+                        onValueChange = { onChange(draft.copy(duration = it)) },
+                        label = { Text("м:сс") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Next
+                        ),
+                        modifier = Modifier.weight(1f).semantics {
+                            contentDescription = "Длительность интервала, минуты и секунды"
+                        }
+                    )
+                } else {
+                    Text(
+                        "До нажатия кнопки",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            ExposedDropdownMenuBox(
+                expanded = goalMenuExpanded,
+                onExpandedChange = { goalMenuExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = goalTypes[draft.goalType],
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Цель") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = goalMenuExpanded) },
+                    modifier = Modifier
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = goalMenuExpanded,
+                    onDismissRequest = { goalMenuExpanded = false }
+                ) {
+                    goalTypes.forEachIndexed { typeIndex, label ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = {
+                                onChange(draft.copy(goalType = typeIndex))
+                                goalMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+            when (draft.goalType) {
+                0 -> Row {
+                    OutlinedTextField(
+                        value = draft.hrMin,
+                        onValueChange = { onChange(draft.copy(hrMin = it)) },
+                        label = { Text("от, уд/мин") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = draft.hrMax,
+                        onValueChange = { onChange(draft.copy(hrMax = it)) },
+                        label = { Text("до, уд/мин") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                1 -> Row {
+                    OutlinedTextField(
+                        value = draft.paceFrom,
+                        onValueChange = { onChange(draft.copy(paceFrom = it)) },
+                        label = { Text("темп от, м:сс") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = draft.paceTo,
+                        onValueChange = { onChange(draft.copy(paceTo = it)) },
+                        label = { Text("до, м:сс") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                2 -> Row {
+                    OutlinedTextField(
+                        value = draft.speedFrom,
+                        onValueChange = { onChange(draft.copy(speedFrom = it)) },
+                        label = { Text("от, км/ч") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = draft.speedTo,
+                        onValueChange = { onChange(draft.copy(speedTo = it)) },
+                        label = { Text("до, км/ч") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun buildWorkout(
+    id: String?,
+    name: String,
+    blocks: List<BlockDraft>
+): Pair<Workout?, String?> {
+    if (name.isBlank()) return null to "Укажите название тренировки."
+    if (blocks.isEmpty()) return null to "Добавьте хотя бы один блок интервалов."
+
+    val resultBlocks = mutableListOf<WorkoutBlock>()
+    blocks.forEachIndexed { blockIndex, block ->
+        val blockNumber = blockIndex + 1
+        val repeat = block.repeat.toIntOrNull()
+        if (repeat == null || repeat < 1 || repeat > 99) {
+            return null to "Блок $blockNumber: повторы — целое число от 1 до 99."
+        }
+        if (block.intervals.isEmpty()) {
+            return null to "Блок $blockNumber: добавьте хотя бы один интервал."
+        }
+        val intervals = mutableListOf<Interval>()
+        block.intervals.forEachIndexed { index, draft ->
+            val label = "Блок $blockNumber, интервал ${index + 1}"
+            if (draft.name.isBlank()) return null to "$label: нет названия."
+            val durationSeconds = if (draft.timed) {
+                val seconds = PaceFormat.parse(draft.duration)
+                if (seconds == null || seconds <= 0) {
+                    return null to "$label: некорректная длительность (формат м:сс)."
+                }
+                seconds
+            } else {
+                null
+            }
+            val goal: Goal? = when (draft.goalType) {
+                0 -> {
+                    val min = draft.hrMin.toIntOrNull()
+                    val max = draft.hrMax.toIntOrNull()
+                    if (min == null || max == null || min < 30 || max > 230 || min > max) {
+                        return null to "$label: некорректный диапазон пульса."
+                    }
+                    Goal.HeartRate(min, max)
+                }
+                1 -> {
+                    val min = PaceFormat.parse(draft.paceFrom)
+                    val max = PaceFormat.parse(draft.paceTo)
+                    if (min == null || max == null || min > max) {
+                        return null to "$label: некорректный темп (формат м:сс, от ≤ до)."
+                    }
+                    Goal.Pace(min, max)
+                }
+                2 -> {
+                    val min = draft.speedFrom.replace(',', '.').toFloatOrNull()
+                    val max = draft.speedTo.replace(',', '.').toFloatOrNull()
+                    if (min == null || max == null || min <= 0f || max > 60f || min > max) {
+                        return null to "$label: некорректный диапазон скорости (км/ч, от ≤ до)."
+                    }
+                    Goal.Speed(min, max)
+                }
+                else -> null
+            }
+            intervals.add(Interval(draft.id, draft.name.trim(), durationSeconds, goal))
+        }
+        resultBlocks.add(WorkoutBlock(repeat, intervals))
+    }
+
+    return Workout(id ?: UUID.randomUUID().toString(), name.trim(), resultBlocks) to null
+}

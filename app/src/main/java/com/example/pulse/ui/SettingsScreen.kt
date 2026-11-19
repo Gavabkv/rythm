@@ -1,0 +1,1175 @@
+package com.example.pulse.ui
+
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pulse.PulseViewModel
+import com.example.pulse.WorkoutsViewModel
+import com.example.pulse.ble.ConnectionState
+import com.example.pulse.ble.HrDevice
+import com.example.pulse.settings.TrackStyle
+import com.example.pulse.voice.TtsStatus
+import com.example.pulse.workout.HrZones
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private const val DEMO_TAPS_REQUIRED = 10
+private const val DEMO_TAP_GAP_MS = 1000L
+
+internal enum class SettingsPage(val title: String, val description: String, val parent: SettingsPage?) {
+    ROOT("Настройки", "Выберите раздел, который хотите настроить", null),
+    VOICE("Голосовой помощник", "Голос, анонсы интервалов и подсказки", ROOT),
+    VOICE_WORDS("Фразы помощника", "Слова для ускорения, замедления и похвалы", VOICE),
+    VOICE_TIMING("Частота и детали подсказок", "Когда говорить и какие значения произносить", VOICE),
+    VOICE_KILOMETERS("Каждый километр", "Расстояние, средний темп, пульс и лучшие результаты", VOICE),
+    VOLUME("Громкость", "Подсказки, километры, остальные сообщения и метроном", ROOT),
+    METRONOME("Метроном каденса", "Ритм шагов для достижения цели интервала", ROOT),
+    TRAINING("Тренировка и фон", "Автопауза и работа с выключенным экраном", ROOT),
+    SENSORS("Датчики и GPS", "Подключение датчика и обработка показателей", ROOT),
+    HEART_RATE_SENSOR("Датчик пульса", "Bluetooth, разрешения и поиск устройств", SENSORS),
+    MEASUREMENTS("Измерения и сглаживание", "Частота записи, каденс, скорость и темп", SENSORS),
+    HR_ZONES("Пульсовые зоны", "Расчёт по возрасту или ручные границы", ROOT),
+    DISPLAY("Экран", "Графики, линия трека и постоянная подсветка", ROOT),
+    TRACK("Линия трека", "Толщина, прозрачность и цвет на карте монитора и сохранённой тренировки", DISPLAY),
+    BACKUP("Резервная копия", "Сохранение и восстановление тренировок и настроек", ROOT),
+    ABOUT("О приложении", "Версия приложения и демо-режим", ROOT);
+
+    val children: List<SettingsPage>
+        get() = entries.filter { it.parent == this }
+}
+
+@Composable
+fun SettingsScreen(
+    viewModel: PulseViewModel,
+    workoutsViewModel: WorkoutsViewModel,
+    onRestored: () -> Unit
+) {
+    var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
+    val pageStates = rememberSaveableStateHolder()
+    val focusManager = LocalFocusManager.current
+    fun navigate(destination: SettingsPage) {
+        focusManager.clearFocus()
+        page = destination
+    }
+    BackHandler(enabled = page.parent != null) {
+        page.parent?.let { navigate(it) }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            page.parent?.let { parent ->
+                IconButton(onClick = { navigate(parent) }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад: ${parent.title}")
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                page.parent?.let { parent ->
+                    Text(parent.title, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(page.title, style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+        pageStates.SaveableStateProvider(page.name) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    page.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                when (page) {
+                    SettingsPage.ROOT, SettingsPage.SENSORS -> Unit
+                    SettingsPage.VOICE -> VoiceSettings(viewModel, workoutsViewModel)
+                    SettingsPage.VOICE_WORDS -> VoiceWordsSettings(viewModel)
+                    SettingsPage.VOICE_TIMING -> VoiceTimingSettings(viewModel)
+                    SettingsPage.VOICE_KILOMETERS -> KilometerVoiceSettings(viewModel)
+                    SettingsPage.VOLUME -> VolumeSettings(viewModel)
+                    SettingsPage.METRONOME -> MetronomeSettings(viewModel)
+                    SettingsPage.TRAINING -> TrainingSettings(viewModel)
+                    SettingsPage.HEART_RATE_SENSOR -> HeartRateSensorSettings(viewModel)
+                    SettingsPage.MEASUREMENTS -> MeasurementSettings(viewModel)
+                    SettingsPage.HR_ZONES -> HrZonesSection(viewModel)
+                    SettingsPage.DISPLAY -> DisplaySettings(viewModel)
+                    SettingsPage.TRACK -> TrackSettings(viewModel)
+                    SettingsPage.BACKUP -> BackupSettings(workoutsViewModel, onRestored)
+                    SettingsPage.ABOUT -> AboutSettings(viewModel)
+                }
+                page.children.forEach { child ->
+                    SettingsCategoryCard(child, onClick = { navigate(child) })
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCategoryCard(page: SettingsPage, onClick: () -> Unit) {
+    val icon = when (page) {
+        SettingsPage.ROOT -> Icons.Filled.Settings
+        SettingsPage.VOICE -> Icons.AutoMirrored.Filled.VolumeUp
+        SettingsPage.VOICE_WORDS -> Icons.Filled.FormatQuote
+        SettingsPage.VOICE_TIMING -> Icons.Filled.Timer
+        SettingsPage.VOICE_KILOMETERS -> Icons.Filled.Route
+        SettingsPage.VOLUME -> Icons.AutoMirrored.Filled.VolumeUp
+        SettingsPage.METRONOME -> Icons.Filled.MusicNote
+        SettingsPage.TRAINING -> Icons.AutoMirrored.Filled.DirectionsRun
+        SettingsPage.SENSORS -> Icons.Filled.Tune
+        SettingsPage.HEART_RATE_SENSOR -> Icons.Filled.Bluetooth
+        SettingsPage.MEASUREMENTS -> Icons.Filled.Speed
+        SettingsPage.HR_ZONES -> Icons.Filled.Favorite
+        SettingsPage.DISPLAY -> Icons.Filled.PhoneAndroid
+        SettingsPage.TRACK -> Icons.Filled.Route
+        SettingsPage.BACKUP -> Icons.Filled.Backup
+        SettingsPage.ABOUT -> Icons.Filled.Info
+    }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(page.title, style = MaterialTheme.typography.titleSmall)
+                Text(page.description, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Filled.ChevronRight, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
+    val context = LocalContext.current
+    val devices by viewModel.devices.collectAsStateWithLifecycle()
+    val scanning by viewModel.scanning.collectAsStateWithLifecycle()
+    val connection by viewModel.connection.collectAsStateWithLifecycle()
+    val corePermissions = remember {
+        buildList {
+            if (Build.VERSION.SDK_INT >= 31) {
+                add(Manifest.permission.BLUETOOTH_SCAN)
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }.toTypedArray()
+    }
+    val allPermissions = remember {
+        if (Build.VERSION.SDK_INT >= 33) corePermissions + Manifest.permission.POST_NOTIFICATIONS
+        else corePermissions
+    }
+    fun checkGranted() = corePermissions.all {
+        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    }
+    var granted by remember { mutableStateOf(checkGranted()) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        granted = checkGranted()
+        viewModel.tryAutoConnect()
+    }
+    val bluetoothManager = remember {
+        context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+    }
+    val locationManager = remember {
+        context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    }
+    fun bluetoothEnabled() = runCatching { bluetoothManager.adapter?.isEnabled == true }.getOrDefault(false)
+    var btEnabled by remember { mutableStateOf(bluetoothEnabled()) }
+    var locationEnabled by remember { mutableStateOf(LocationManagerCompat.isLocationEnabled(locationManager)) }
+    val enableBtLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        btEnabled = bluetoothEnabled()
+        viewModel.tryAutoConnect()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted = checkGranted()
+                btEnabled = bluetoothEnabled()
+                locationEnabled = LocationManagerCompat.isLocationEnabled(locationManager)
+                viewModel.tryAutoConnect()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    when (val state = connection) {
+        is ConnectionState.Connected -> {
+            InfoCard("Подключён: ${state.deviceName}")
+            OutlinedButton(onClick = viewModel::disconnect, modifier = Modifier.fillMaxWidth()) {
+                Text("Отключиться")
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        is ConnectionState.Connecting -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text("Подключение к ${state.deviceName}…")
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        is ConnectionState.Failed -> InfoCard(state.message, isError = true)
+        ConnectionState.Disconnected -> {
+            val remembered = viewModel.settings.lastDeviceAddress
+            if (remembered != null) {
+                InfoCard(
+                    "Запомнен датчик «${viewModel.settings.lastDeviceName ?: remembered}». " +
+                        "Приложение подключается к нему автоматически."
+                )
+            }
+        }
+    }
+    if (connection !is ConnectionState.Connected) {
+        when {
+            !granted -> {
+                InfoCard("Для поиска датчиков и GPS нужны разрешения Bluetooth и геолокации. Уведомления — только для фонового режима тренировки.")
+                Button(onClick = { permissionLauncher.launch(allPermissions) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Разрешить")
+                }
+            }
+            bluetoothManager.adapter == null -> InfoCard("Bluetooth не поддерживается на этом устройстве. Доступен демо-режим.")
+            !btEnabled -> {
+                InfoCard("Bluetooth выключен.")
+                Button(
+                    onClick = { enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Включить Bluetooth") }
+            }
+            !locationEnabled -> {
+                InfoCard("Для поиска BLE-устройств и работы GPS нужно включить геолокацию.")
+                Button(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Включить геолокацию") }
+            }
+            else -> {
+                Button(
+                    onClick = { if (scanning) viewModel.stopScan() else viewModel.startScan() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (scanning) "Остановить поиск" else "Искать датчики") }
+                Spacer(Modifier.height(8.dp))
+                if (scanning) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Ищем устройства с профилем Heart Rate…", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                devices.forEach { device ->
+                    DeviceCard(device = device, onClick = { viewModel.connect(device.address) })
+                }
+                if (!scanning && devices.isEmpty()) {
+                    Text(
+                        "Датчики не найдены. Включите датчик и переведите его в режим сопряжения, затем повторите поиск.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun MeasurementSettings(viewModel: PulseViewModel) {
+    val sensorPeriodMs by viewModel.settings.sensorPeriodMs.collectAsStateWithLifecycle()
+    val cadenceSmoothingSec by viewModel.settings.cadenceSmoothingSec.collectAsStateWithLifecycle()
+    val speedSmoothingSec by viewModel.settings.speedSmoothingSec.collectAsStateWithLifecycle()
+    ChipSetting(
+        title = "Частота обновления датчиков",
+        description = "Как часто обновляются показатели; это же значение используется при записи тренировок",
+        options = listOf(1000L to "1 Гц", 500L to "2 Гц", 200L to "5 Гц"),
+        selected = sensorPeriodMs,
+        onSelect = viewModel.settings::setSensorPeriodMs
+    )
+    ChipSetting(
+        title = "Сглаживание каденса",
+        description = "Мгновенное значение или среднее за последние 10–20 секунд",
+        options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
+        selected = cadenceSmoothingSec,
+        onSelect = viewModel.settings::setCadenceSmoothingSec
+    )
+    ChipSetting(
+        title = "Сглаживание скорости и темпа",
+        description = "Темп считается из сглаженной скорости, поэтому выбросы GPS не дёргают подсказки и метроном",
+        options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
+        selected = speedSmoothingSec,
+        onSelect = viewModel.settings::setSpeedSmoothingSec
+    )
+}
+
+@Composable
+private fun VoiceSettings(viewModel: PulseViewModel, workoutsViewModel: WorkoutsViewModel) {
+    val context = LocalContext.current
+    val enabled by viewModel.settings.voiceEnabled.collectAsStateWithLifecycle()
+    val countdownEnabled by viewModel.settings.voiceCountdownEnabled.collectAsStateWithLifecycle()
+    val ttsStatus by workoutsViewModel.ttsStatus.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Голосовой помощник",
+        description = "Google TTS: анонсы интервалов и подсказки, когда вы вне цели интервала",
+        checked = enabled,
+        onCheckedChange = viewModel.settings::setVoiceEnabled
+    )
+    if (ttsStatus == TtsStatus.MISSING_RU_DATA) {
+        InfoCard("Для голосовых подсказок не установлены русские голосовые данные синтезатора речи.", isError = true)
+        Button(
+            onClick = {
+                try {
+                    context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, "Откройте настройки TTS и установите русский язык", Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Установить голосовые данные") }
+    } else if (ttsStatus == TtsStatus.FAILED) {
+        InfoCard("Не удалось инициализировать синтезатор речи. Голосовые подсказки недоступны.", isError = true)
+    }
+    SettingSwitch(
+        title = "Оповещать о конце интервала",
+        description = "Голосом за 1 час, 30, 10, 5, 2 минуты, 1 минуту и 30 секунд до конца интервала с таймером",
+        checked = countdownEnabled,
+        onCheckedChange = viewModel.settings::setVoiceCountdownEnabled
+    )
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun VolumeSettings(viewModel: PulseViewModel) {
+    val guidance by viewModel.settings.voiceGuidanceVolumePercent.collectAsStateWithLifecycle()
+    val kilometer by viewModel.settings.voiceKilometerVolumePercent.collectAsStateWithLifecycle()
+    val other by viewModel.settings.voiceOtherVolumePercent.collectAsStateWithLifecycle()
+    val metronome by viewModel.settings.metronomeVolumePercent.collectAsStateWithLifecycle()
+    Text(
+        "0% — без звука, 100% — полный уровень. Итоговая громкость также зависит от системной громкости телефона.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(16.dp))
+    VolumeSlider(
+        title = "Быстрее / медленнее",
+        description = "Подсказки вне цели, включая текущее значение и границу цели",
+        value = guidance,
+        onChange = viewModel.settings::setVoiceGuidanceVolumePercent
+    )
+    VolumeSlider(
+        title = "Километры и рекорды",
+        description = "Расстояние, средний темп, пульс за километр и сообщения о лучших результатах",
+        value = kilometer,
+        onChange = viewModel.settings::setVoiceKilometerVolumePercent
+    )
+    VolumeSlider(
+        title = "Остальные сообщения помощника",
+        description = "Начало и конец тренировки, интервалы, отсчёт, пауза и похвала за удержание цели",
+        value = other,
+        onChange = viewModel.settings::setVoiceOtherVolumePercent
+    )
+    VolumeSlider(
+        title = "Метроном",
+        description = "Громкость ритма шагов",
+        value = metronome,
+        onChange = viewModel.settings::setMetronomeVolumePercent
+    )
+}
+
+@Composable
+private fun VolumeSlider(title: String, description: String, value: Int, onChange: (Int) -> Unit) {
+    Text("$title: $value%", style = MaterialTheme.typography.titleSmall)
+    Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Slider(
+        value = value.toFloat(),
+        onValueChange = { onChange(it.roundToInt()) },
+        valueRange = 0f..100f,
+        steps = 99,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Громкость: $title" }
+    )
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun VoiceWordsSettings(viewModel: PulseViewModel) {
+    val faster by viewModel.settings.voiceFasterWord.collectAsStateWithLifecycle()
+    val slower by viewModel.settings.voiceSlowerWord.collectAsStateWithLifecycle()
+    val praise by viewModel.settings.voicePraiseWord.collectAsStateWithLifecycle()
+    Text("Слова подсказок", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Что произносить, когда нужно бежать быстрее или медленнее. Можно несколько слов через запятую — помощник каждый раз выбирает случайное",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = faster,
+        onValueChange = viewModel.settings::setVoiceFasterWord,
+        label = { Text("Быстрее") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = slower,
+        onValueChange = viewModel.settings::setVoiceSlowerWord,
+        label = { Text("Медленнее") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(12.dp))
+    Text("Слово похвалы", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Что говорить, когда вы долго держитесь в цели интервала. Можно несколько обращений через запятую — помощник каждый раз выбирает случайное",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = praise,
+        onValueChange = viewModel.settings::setVoicePraiseWord,
+        label = { Text("Похвала") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun VoiceTimingSettings(viewModel: PulseViewModel) {
+    val startDelay by viewModel.settings.voiceStartDelaySec.collectAsStateWithLifecycle()
+    val repeatDelay by viewModel.settings.voiceRepeatSec.collectAsStateWithLifecycle()
+    val valueDelay by viewModel.settings.voiceValueDelaySec.collectAsStateWithLifecycle()
+    val targetDelay by viewModel.settings.voiceTargetDelaySec.collectAsStateWithLifecycle()
+    SecondsSetting(
+        title = "Первая подсказка через, с",
+        description = "Сколько секунд вне цели должно пройти, чтобы помощник начал говорить",
+        value = startDelay,
+        onChange = viewModel.settings::setVoiceStartDelaySec
+    )
+    SecondsSetting(
+        title = "Повторять каждые, с",
+        description = "Интервал между подсказками, пока вы вне цели (не меньше 5 с)",
+        value = repeatDelay,
+        onChange = viewModel.settings::setVoiceRepeatSec,
+        minValue = 5
+    )
+    SecondsSetting(
+        title = "Текущее значение через, с",
+        description = "После этого времени к слову добавляется текущий пульс, темп или скорость — просто цифры, без единиц",
+        value = valueDelay,
+        onChange = viewModel.settings::setVoiceValueDelaySec
+    )
+    SecondsSetting(
+        title = "Граница цели через, с",
+        description = "После этого времени произносится текущее значение и ближайшая граница цели, к которой нужно стремиться",
+        value = targetDelay,
+        onChange = viewModel.settings::setVoiceTargetDelaySec
+    )
+}
+
+@Composable
+private fun KilometerVoiceSettings(viewModel: PulseViewModel) {
+    val config by viewModel.settings.kilometerAnnouncementConfig.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Общее расстояние",
+        description = "Объявлять пройденное расстояние по завершении каждого полного километра",
+        checked = config.distanceEnabled,
+        onCheckedChange = viewModel.settings::setKmDistanceEnabled
+    )
+    SettingSwitch(
+        title = "Средний темп за километр",
+        description = "Объявлять средний темп последнего полного километра",
+        checked = config.paceEnabled,
+        onCheckedChange = viewModel.settings::setKmPaceEnabled
+    )
+    SettingSwitch(
+        title = "Средний пульс за километр",
+        description = "Объявлять средний пульс последнего полного километра, если есть данные датчика",
+        checked = config.hrEnabled,
+        onCheckedChange = viewModel.settings::setKmHrEnabled
+    )
+    SettingSwitch(
+        title = "Отмечать лучшие результаты",
+        description = "Добавлять похвалу, если темп быстрее или пульс ниже, чем на всех предыдущих полных километрах. Сравниваются только включённые выше показатели",
+        checked = config.recordsEnabled,
+        onCheckedChange = viewModel.settings::setKmRecordsEnabled
+    )
+    if (config.recordsEnabled) {
+        InfoCard("На первом километре озвучиваются выбранные показатели без сообщения о рекорде. Сравнение начинается со второго полного километра. Если в предыдущих километрах нет данных показателя, рекорд для него не объявляется.")
+    }
+}
+
+@Composable
+private fun MetronomeSettings(viewModel: PulseViewModel) {
+    val enabled by viewModel.settings.metronomeEnabled.collectAsStateWithLifecycle()
+    val stepPercent by viewModel.settings.metronomeStepPercent.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Метроном каденса",
+        description = "Для всех целей — пульса, темпа и скорости: включается, если показатель вне цели больше минуты подряд, выключается после минуты подряд внутри цели. При пульсе ниже цели повышает каденс, выше — снижает; между коррекциями в одну сторону выдерживает 30 секунд",
+        checked = enabled,
+        onCheckedChange = viewModel.settings::setMetronomeEnabled
+    )
+    Spacer(Modifier.height(8.dp))
+    ChipSetting(
+        title = "Максимальный шаг изменения",
+        description = "Насколько целевой каденс может отличаться от текущего — чтобы бежать ровно, без рывков",
+        options = listOf(3 to "3%", 5 to "5%", 8 to "8%"),
+        selected = stepPercent,
+        onSelect = viewModel.settings::setMetronomeStepPercent
+    )
+}
+
+@Composable
+private fun TrainingSettings(viewModel: PulseViewModel) {
+    val context = LocalContext.current
+    val autoPause by viewModel.settings.autoPauseEnabled.collectAsStateWithLifecycle()
+    val powerManager = remember { context.getSystemService(PowerManager::class.java) }
+    var batteryExempt by remember {
+        mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName))
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                batteryExempt = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    SettingSwitch(
+        title = "Автопауза",
+        description = "Тренировка сама приостанавливается, когда вы стоите, и продолжается, когда вы снова двигаетесь",
+        checked = autoPause,
+        onCheckedChange = viewModel.settings::setAutoPauseEnabled
+    )
+    SectionTitle("Работа в фоне")
+    InfoCard(
+        if (batteryExempt) {
+            "Приложение уже в исключениях оптимизации батареи. Во время тренировки работает фоновый сервис, датчики продолжают писать данные с выключенным экраном."
+        } else {
+            "Чтобы приложение могло долго работать с выключенным экраном, добавьте его в исключения оптимизации батареи. Во время тренировки также запускается фоновый сервис."
+        }
+    )
+    if (!batteryExempt) {
+        Button(
+            onClick = {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${context.packageName}")
+                )
+                try {
+                    context.startActivity(intent)
+                } catch (e: ActivityNotFoundException) {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}")))
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Добавить в исключения батареи") }
+        Spacer(Modifier.height(8.dp))
+    }
+    Text(
+        "На устройствах Xiaomi, Huawei и других также разрешите автозапуск и фоновую работу в настройках производителя — система может ограничивать приложения помимо стандартной оптимизации батареи.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun DisplaySettings(viewModel: PulseViewModel) {
+    val showGraphs by viewModel.settings.showGraphs.collectAsStateWithLifecycle()
+    val keepScreenOn by viewModel.settings.keepScreenOn.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Показывать графики на главном экране",
+        description = "Если выключено, на главном экране только карта во всю высоту",
+        checked = showGraphs,
+        onCheckedChange = viewModel.settings::setShowGraphs
+    )
+    SettingSwitch(
+        title = "Не выключать экран",
+        description = "Экран остаётся включённым, пока приложение открыто",
+        checked = keepScreenOn,
+        onCheckedChange = viewModel.settings::setKeepScreenOn
+    )
+}
+
+private val trackColors = listOf(
+    "Красный" to 0xFFE5484D.toInt(),
+    "Синий" to 0xFF2878E0.toInt(),
+    "Зелёный" to 0xFF269E62.toInt(),
+    "Оранжевый" to 0xFFFF8A26.toInt(),
+    "Фиолетовый" to 0xFF9755D9.toInt(),
+    "Бирюзовый" to 0xFF00B8C8.toInt(),
+    "Жёлтый" to 0xFFFFD43B.toInt(),
+    "Белый" to 0xFFFFFFFF.toInt()
+)
+
+@Composable
+private fun TrackSettings(viewModel: PulseViewModel) {
+    val style by viewModel.settings.trackStyle.collectAsStateWithLifecycle()
+    Text("Предпросмотр", style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    Card(Modifier.fillMaxWidth()) {
+        Canvas(
+            Modifier.fillMaxWidth().height(88.dp).semantics {
+                contentDescription = "Пример линии трека"
+            }
+        ) {
+            val cell = 12.dp.toPx()
+            drawRect(Color(0xFFE3E6E9))
+            for (row in 0..(size.height / cell).toInt()) {
+                for (column in 0..(size.width / cell).toInt()) {
+                    if ((row + column) % 2 == 0) {
+                        drawRect(
+                            Color(0xFFF8F9FA),
+                            topLeft = Offset(column * cell, row * cell),
+                            size = Size(cell, cell)
+                        )
+                    }
+                }
+            }
+            val path = Path().apply {
+                moveTo(size.width * 0.08f, size.height * 0.72f)
+                lineTo(size.width * 0.3f, size.height * 0.3f)
+                lineTo(size.width * 0.65f, size.height * 0.65f)
+                lineTo(size.width * 0.92f, size.height * 0.22f)
+            }
+            drawPath(path, Color(style.lineColorArgb), style = Stroke(width = style.widthPx.toFloat()))
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Text("Толщина: ${style.widthPx} пикс.", style = MaterialTheme.typography.titleSmall)
+    Slider(
+        value = style.widthPx.toFloat(),
+        onValueChange = { viewModel.settings.setTrackWidthPx(it.roundToInt()) },
+        valueRange = TrackStyle.MIN_WIDTH_PX.toFloat()..TrackStyle.MAX_WIDTH_PX.toFloat(),
+        steps = TrackStyle.MAX_WIDTH_PX - TrackStyle.MIN_WIDTH_PX - 1,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Толщина линии трека" }
+    )
+    Text("Прозрачность: ${style.transparencyPercent}%", style = MaterialTheme.typography.titleSmall)
+    Slider(
+        value = style.transparencyPercent.toFloat(),
+        onValueChange = { viewModel.settings.setTrackTransparencyPercent(it.roundToInt()) },
+        valueRange = 0f..100f,
+        steps = 19,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Прозрачность линии трека" }
+    )
+    Text(
+        "0% — непрозрачная линия, 100% — полностью скрытая.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(16.dp))
+    val colorName = trackColors.firstOrNull { it.second == style.color }?.first
+        ?: String.format(Locale.US, "#%06X", style.color and 0x00FFFFFF)
+    Text("Цвет: $colorName", style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        trackColors.chunked(4).forEach { colors ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                colors.forEach { (name, argb) ->
+                    val selected = style.color == argb
+                    val color = Color(argb)
+                    Box(
+                        Modifier.size(48.dp)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { viewModel.settings.setTrackColor(argb) }
+                            )
+                            .semantics { contentDescription = "Цвет линии трека: $name" }
+                            .border(
+                                2.dp,
+                                if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                CircleShape
+                            )
+                            .padding(6.dp)
+                            .background(color, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () -> Unit) {
+    val context = LocalContext.current
+    val backupBusy by workoutsViewModel.backupBusy.collectAsStateWithLifecycle()
+    var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val out = runCatching { context.contentResolver.openOutputStream(uri) }.getOrNull()
+        if (out == null) {
+            Toast.makeText(context, "Не удалось открыть файл для записи", Toast.LENGTH_LONG).show()
+        } else {
+            workoutsViewModel.createBackup(out) { ok ->
+                Toast.makeText(context, if (ok) "Резервная копия сохранена" else "Не удалось сохранить копию",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) restoreUri = uri }
+    InfoCard(
+        "Копия содержит планы тренировок, всю историю записей и настройки. " +
+            "Восстановление заменяет планы и настройки данными из копии, а записи истории добавляет к существующим — ничего не удаляется."
+    )
+    Button(
+        onClick = {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            createBackupLauncher.launch("ritm_backup_$stamp.zip")
+        },
+        enabled = !backupBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text(if (backupBusy) "Подождите…" else "Создать резервную копию") }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = { restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+        enabled = !backupBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("Восстановить из копии") }
+    if (restoreUri != null) {
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Восстановить из копии?") },
+            text = {
+                Text("Планы тренировок и настройки будут заменены данными из копии. " +
+                    "Записи истории из копии будут добавлены к существующим.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = restoreUri
+                    restoreUri = null
+                    if (uri != null) {
+                        val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+                        if (input == null) {
+                            Toast.makeText(context, "Не удалось открыть файл", Toast.LENGTH_LONG).show()
+                        } else {
+                            workoutsViewModel.restoreBackup(input) { result ->
+                                val message = if (result.ok) {
+                                    "Восстановлено. Добавлено записей истории: ${result.recordingsAdded}"
+                                } else {
+                                    result.error ?: "Не удалось восстановить копию"
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                if (result.ok) onRestored()
+                            }
+                        }
+                    }
+                }) { Text("Восстановить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { restoreUri = null }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AboutSettings(viewModel: PulseViewModel) {
+    val context = LocalContext.current
+    val demoMode by viewModel.demoMode.collectAsStateWithLifecycle()
+    val demoUnlocked by viewModel.settings.demoUnlocked.collectAsStateWithLifecycle()
+    val versionName = remember {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+    }
+    var versionTaps by rememberSaveable { mutableStateOf(0) }
+    var lastVersionTapAt by rememberSaveable { mutableStateOf(0L) }
+    if (demoUnlocked) {
+        SettingSwitch(
+            title = "Демо-режим без датчика",
+            description = "Симуляция пульса и каденса для проверки приложения",
+            checked = demoMode,
+            onCheckedChange = { if (it) viewModel.startDemo() else viewModel.exitDemo() }
+        )
+    }
+    Card(
+        onClick = {
+            val now = System.currentTimeMillis()
+            versionTaps = if (now - lastVersionTapAt > DEMO_TAP_GAP_MS) 1 else versionTaps + 1
+            lastVersionTapAt = now
+            if (!demoUnlocked && versionTaps >= DEMO_TAPS_REQUIRED) {
+                versionTaps = 0
+                viewModel.settings.setDemoUnlocked(true)
+                Toast.makeText(context, "Демо-режим разблокирован", Toast.LENGTH_SHORT).show()
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Версия приложения", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    when {
+                        demoUnlocked -> "Демо-режим разблокирован"
+                        versionTaps > 0 -> "Ещё ${DEMO_TAPS_REQUIRED - versionTaps} нажатий до демо-режима"
+                        else -> "Ритм"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(versionName, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(description, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+@Composable
+private fun <T> ChipSetting(
+    title: String,
+    description: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit
+) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(description, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (value, label) ->
+            FilterChip(selected = selected == value, onClick = { onSelect(value) }, label = { Text(label) })
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun SecondsSetting(
+    title: String,
+    description: String,
+    value: Int,
+    onChange: (Int) -> Unit,
+    minValue: Int = 0
+) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(description, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(8.dp))
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            it.toIntOrNull()?.let { parsed -> if (parsed in minValue..3600) onChange(parsed) }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun InfoCard(text: String, isError: Boolean = false) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isError) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+            else MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Text(text = text, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun DeviceCard(device: HrDevice, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(device.name ?: "Неизвестное устройство", style = MaterialTheme.typography.titleMedium)
+                Text(device.address, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("${device.rssi} dBm", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun HrZonesSection(viewModel: PulseViewModel) {
+    val age by viewModel.settings.age.collectAsStateWithLifecycle()
+    val manual by viewModel.settings.hrZonesManual.collectAsStateWithLifecycle()
+    val manualZones = HrZones.parseManual(manual)
+    val isManual = manualZones != null
+    val zones = manualZones ?: if (age > 0) HrZones.fromAge(age) else emptyList()
+    Text("Возраст", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Максимальный пульс = 205.8 − 0.685 × возраст. Зоны — проценты от него: 50–60, 60–70, 70–80, 80–90, 90–100",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    var ageText by remember(age) { mutableStateOf(if (age > 0) age.toString() else "") }
+    OutlinedTextField(
+        value = ageText,
+        onValueChange = {
+            ageText = it
+            it.toIntOrNull()?.let { parsed -> if (parsed in 0..120) viewModel.settings.setAge(parsed) }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(12.dp))
+    if (!isManual && age > 0) {
+        Text("МАКСЧСС ≈ ${HrZones.maxHrForAge(age)} уд/мин", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+    }
+    SettingSwitch(
+        title = "Задать зоны вручную",
+        description = "Если вы знаете свои зоны лучше, чем по формуле — отредактируйте границы каждой зоны",
+        checked = isManual,
+        onCheckedChange = { on ->
+            if (on) {
+                val seed = zones.ifEmpty { HrZones.fromAge(if (age > 0) age else 30) }
+                viewModel.settings.setHrZonesManual(HrZones.encodeManual(seed))
+            } else {
+                viewModel.settings.setHrZonesManual(null)
+            }
+        }
+    )
+    if (zones.isEmpty()) {
+        Text("Введите возраст, чтобы рассчитать зоны, или задайте их вручную.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else if (isManual) {
+        fun applyZones(updated: List<com.example.pulse.workout.HrZone>) {
+            val fixed = updated.toMutableList()
+            for (j in 1 until fixed.size) {
+                val prev = fixed[j - 1]
+                val cur = fixed[j]
+                val min = maxOf(cur.minBpm, prev.minBpm).coerceAtMost(229)
+                val max = maxOf(cur.maxBpm, prev.maxBpm, min + 1).coerceAtMost(230)
+                fixed[j] = cur.copy(minBpm = min, maxBpm = max)
+            }
+            viewModel.settings.setHrZonesManual(HrZones.encodeManual(fixed))
+        }
+        zones.forEachIndexed { i, zone ->
+            var minText by remember(zone.minBpm) { mutableStateOf(zone.minBpm.toString()) }
+            var maxText by remember(zone.maxBpm) { mutableStateOf(zone.maxBpm.toString()) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(vertical = 2.dp)
+            ) {
+                Text("${zone.number}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(20.dp))
+                OutlinedTextField(
+                    value = minText,
+                    onValueChange = {
+                        minText = it
+                        it.toIntOrNull()?.let { parsed ->
+                            val lower = if (i > 0) zones[i - 1].minBpm else 30
+                            val v = parsed.coerceIn(30, 229).coerceAtLeast(lower)
+                            val updated = zones.toMutableList()
+                            updated[i] = zone.copy(minBpm = v, maxBpm = maxOf(zone.maxBpm, v + 1))
+                            applyZones(updated)
+                        }
+                    },
+                    label = { Text("от") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = maxText,
+                    onValueChange = {
+                        maxText = it
+                        it.toIntOrNull()?.let { parsed ->
+                            val v = parsed.coerceIn(31, 230).coerceAtLeast(zone.minBpm + 1)
+                            val updated = zones.toMutableList()
+                            updated[i] = zone.copy(maxBpm = v)
+                            applyZones(updated)
+                        }
+                    },
+                    label = { Text("до") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { viewModel.settings.setHrZonesManual(null) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Сбросить к формуле")
+        }
+    } else {
+        zones.forEach { zone ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                Text("${zone.number} · ${zone.name}", style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f))
+                Text("${zone.minBpm}–${zone.maxBpm}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+}

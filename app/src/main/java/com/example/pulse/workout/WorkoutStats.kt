@@ -1,0 +1,129 @@
+package com.example.pulse.workout
+
+import kotlin.math.roundToInt
+
+data class SegmentView(
+    val distanceMeters: Double,
+    val elapsedMs: Long,
+    val avgHr: Int?,
+    val avgCadence: Int?,
+    val avgPaceSecPerKm: Int?,
+    val avgSpeedKmh: Float?
+)
+
+data class KmSplit(val number: Int, val stats: SegmentView)
+
+data class WorkoutStatsSnapshot(
+    val total: SegmentView,
+    val currentKmNumber: Int,
+    val currentKm: SegmentView,
+    val splits: List<KmSplit>
+)
+
+class WorkoutStats {
+
+    private class Segment {
+        var distanceMeters = 0.0
+        var elapsedMs = 0L
+        private var hrSum = 0L
+        private var hrDurationMs = 0L
+        private var cadenceSum = 0L
+        private var cadenceDurationMs = 0L
+
+        fun add(dtMs: Long, meters: Double, hr: Int?, cadence: Int?) {
+            elapsedMs += dtMs
+            distanceMeters += meters
+            if (hr != null) {
+                hrSum += hr.toLong() * dtMs
+                hrDurationMs += dtMs
+            }
+            if (cadence != null) {
+                cadenceSum += cadence.toLong() * dtMs
+                cadenceDurationMs += dtMs
+            }
+        }
+
+        fun view(): SegmentView = SegmentView(
+            distanceMeters = distanceMeters,
+            elapsedMs = elapsedMs,
+            avgHr = if (hrDurationMs > 0) (hrSum / hrDurationMs).toInt() else null,
+            avgCadence = if (cadenceDurationMs > 0) (cadenceSum / cadenceDurationMs).toInt() else null,
+            avgPaceSecPerKm = if (distanceMeters >= MIN_PACE_DISTANCE_M) {
+                (elapsedMs / distanceMeters).roundToInt()
+            } else {
+                null
+            },
+            avgSpeedKmh = if (distanceMeters >= MIN_PACE_DISTANCE_M && elapsedMs > 0) {
+                (distanceMeters * 3600.0 / elapsedMs).toFloat()
+            } else {
+                null
+            }
+        )
+    }
+
+    private var total = Segment()
+    private var current = Segment()
+    private var kmNumber = 1
+    private val splits = mutableListOf<KmSplit>()
+    private var lastTickMs: Long? = null
+
+    fun reset() {
+        total = Segment()
+        current = Segment()
+        kmNumber = 1
+        splits.clear()
+        lastTickMs = null
+    }
+
+    fun markResume(nowMs: Long) {
+        lastTickMs = nowMs
+    }
+
+    fun onTick(nowMs: Long, hr: Int?, cadence: Int?, speedMps: Float?) {
+        val prev = lastTickMs
+        lastTickMs = nowMs
+        if (prev == null) return
+        val dtMs = nowMs - prev
+        if (dtMs <= 0) return
+        val meters = (speedMps ?: 0f).toDouble() * dtMs / 1000.0
+        total.add(dtMs, meters, hr, cadence)
+        var distLeft = meters
+        var timeLeft = dtMs
+        while (distLeft >= KM_METERS - current.distanceMeters) {
+            val room = KM_METERS - current.distanceMeters
+            val takeTime = if (distLeft == room) timeLeft else (timeLeft * room / distLeft).toLong()
+            current.add(takeTime, room, hr, cadence)
+            splits.add(KmSplit(kmNumber, current.view()))
+            kmNumber++
+            current = Segment()
+            distLeft -= room
+            timeLeft -= takeTime
+        }
+        current.add(timeLeft, distLeft, hr, cadence)
+    }
+
+    fun snapshot(): WorkoutStatsSnapshot = WorkoutStatsSnapshot(
+        total = total.view(),
+        currentKmNumber = kmNumber,
+        currentKm = current.view(),
+        splits = splits.toList()
+    )
+
+    companion object {
+        private const val KM_METERS = 1000.0
+        private const val MIN_PACE_DISTANCE_M = 50.0
+    }
+}
+
+fun recordingStats(recording: SavedRecording): WorkoutStatsSnapshot {
+    val stats = WorkoutStats()
+    for (sample in recording.samples) {
+        stats.onTick(
+            recording.startedAt + sample.elapsedMs,
+            sample.hr,
+            sample.cadence,
+            sample.speedKmh?.div(3.6f)
+        )
+    }
+    return stats.snapshot()
+}

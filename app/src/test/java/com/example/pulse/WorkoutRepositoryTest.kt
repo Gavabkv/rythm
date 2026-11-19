@@ -1,0 +1,106 @@
+package com.example.pulse
+
+import android.content.ContextWrapper
+import com.example.pulse.workout.Goal
+import com.example.pulse.workout.Interval
+import com.example.pulse.workout.Workout
+import com.example.pulse.workout.WorkoutBlock
+import com.example.pulse.workout.WorkoutRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class WorkoutRepositoryTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private fun repo(): WorkoutRepository {
+        val context = object : ContextWrapper(null) {
+            override fun getFilesDir(): File = tmp.root
+        }
+        return WorkoutRepository(context)
+    }
+
+    @Test
+    fun exportImportRoundTrip() {
+        val repo = repo()
+        val workout = Workout(
+            "id1",
+            "Моя тренировка",
+            listOf(WorkoutBlock(3, listOf(Interval("i1", "Бег", 60, Goal.Speed(8f, 10f)))))
+        )
+        repo.save(workout)
+        val text = repo.exportJson()
+
+        assertTrue(repo.importJson("[]"))
+        assertTrue(repo.workouts.value.isEmpty())
+
+        assertTrue(repo.importJson(text))
+        assertTrue(repo.workouts.value.contains(workout))
+    }
+
+    @Test
+    fun importRejectsInvalidJson() {
+        val repo = repo()
+        val before = repo.workouts.value
+        assertFalse(repo.importJson("{broken"))
+        assertFalse(repo.importJson("""[{"name":"без id"}]"""))
+        assertEquals(before, repo.workouts.value)
+    }
+
+    @Test
+    fun failedSettingsCommitRestoresPlansOnDiskAndInMemory() {
+        val repo = repo()
+        val before = repo.exportJson()
+        val diskBefore = File(tmp.root, "workouts.json").readText()
+        assertFalse(repo.importJson("[]") { throw IOException("settings failure") })
+        assertEquals(before, repo.exportJson())
+        assertEquals(diskBefore, File(tmp.root, "workouts.json").readText())
+        assertTrue(tmp.root.listFiles()!!.none { it.name.contains("rollback") || it.name.endsWith(".tmp") })
+    }
+
+    @Test
+    fun concurrentChangesCannotOverwriteLatestImportedState() {
+        val repo = repo()
+        val pool = Executors.newFixedThreadPool(8)
+        val done = CountDownLatch(100)
+        try {
+            for (i in 0 until 100) {
+                pool.execute {
+                    try {
+                        repo.save(Workout("id$i", "Тренировка $i", listOf(WorkoutBlock(1, listOf(Interval("i$i", "Бег", 60, null))))))
+                    } finally {
+                        done.countDown()
+                    }
+                }
+            }
+            assertTrue(done.await(10, TimeUnit.SECONDS))
+            val expected = repo.exportJson()
+            assertTrue(repo.importJson(expected))
+            assertEquals(101, repo().workouts.value.size)
+            assertEquals(repo.workouts.value, repo().workouts.value)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun failedDiskWriteDoesNotReplaceInMemoryPlans() {
+        val repo = repo()
+        val before = repo.workouts.value
+        val file = File(tmp.root, "workouts.json")
+        assertTrue(file.delete())
+        assertTrue(file.mkdir())
+        assertFalse(repo.importJson("[]"))
+        assertEquals(before, repo.workouts.value)
+    }
+}
