@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import com.example.pulse.backup.BackupManager
 import com.example.pulse.service.WorkoutService
+import com.example.pulse.location.DistanceAccumulator
 import com.example.pulse.location.LocationFix
 import com.example.pulse.voice.VoiceCoach
 import com.example.pulse.voice.VoiceCoachLogic
@@ -81,6 +82,10 @@ class WorkoutEngine(
     private val recordingStore = WorkoutRecordingStore(app)
     private val samples = mutableListOf<RecordedSample>()
     private val accumulator = WorkoutStats()
+    private val distance = DistanceAccumulator()
+
+    /** Был ли в тренировке хотя бы один GPS-фикс (иначе путь считаем по скорости). */
+    private var hasGps = false
 
     private val _stats = MutableStateFlow(accumulator.snapshot())
     val stats: StateFlow<WorkoutStatsSnapshot> = _stats.asStateFlow()
@@ -162,6 +167,8 @@ class WorkoutEngine(
         samples.clear()
         resetPraise()
         accumulator.reset()
+        distance.reset()
+        hasGps = false
         _stats.value = accumulator.snapshot()
         _track.value = emptyList()
         _recording.value = RecordingState.Idle
@@ -273,6 +280,9 @@ class WorkoutEngine(
 
     private fun pause(now: Long, auto: Boolean) {
         recordTick(now)
+        // Пока тренировка на паузе, GPS продолжает обновляться. Забываем якорь,
+        // иначе путь, пройденный за паузу, попадёт в дистанцию после продолжения.
+        distance.markBreak()
         _now.value = now
         _runner.update { it?.copy(paused = true, autoPaused = auto, pausedAt = now) }
         voiceLogic.reset()
@@ -301,6 +311,7 @@ class WorkoutEngine(
         }
         recordSample(now)
         accumulator.markResume(now)
+        distance.markBreak()
         _now.value = now
         voiceLogic.reset()
         praiseLogic.reset()
@@ -385,8 +396,23 @@ class WorkoutEngine(
 
     private fun recordTick(now: Long) {
         if (samples.lastOrNull()?.timestampMs == now) return
+        val fix = pulse.location.value?.takeIf { it.isFresh(now) }
+        if (fix != null) hasGps = true
         recordSample(now)
-        accumulator.onTick(now, pulse.bpm.value, pulse.cadence.value, freshSpeedMps(now))
+        // Путь считаем по смещению координат, а не по интегралу скорости:
+        // скорость между обновлениями GPS удерживается прежней и на остановках
+        // и разворотах добавляла «фантомные» метры.
+        val meters = fix?.let { distance.onFix(it.latitude, it.longitude, it.accuracyM, it.timestampMs) }
+        accumulator.onTick(
+            now,
+            pulse.bpm.value,
+            pulse.cadence.value,
+            // Если GPS в этой тренировке уже был, разрыв сигнала даёт 0 м, а не
+            // расчёт по скорости — иначе история и трек снова разойдутся.
+            if (hasGps) meters ?: 0.0 else null,
+            // Совсем без GPS (беговая дорожка) остаётся расчёт по скорости.
+            freshSpeedMps(now)
+        )
         _stats.value = accumulator.snapshot()
     }
 
@@ -600,6 +626,8 @@ class WorkoutEngine(
         samples.clear()
         resetPraise()
         accumulator.reset()
+        distance.reset()
+        hasGps = false
         _stats.value = accumulator.snapshot()
         _track.value = emptyList()
         _recording.value = RecordingState.Idle

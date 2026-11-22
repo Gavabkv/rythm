@@ -79,13 +79,20 @@ class WorkoutStats {
         lastTickMs = nowMs
     }
 
-    fun onTick(nowMs: Long, hr: Int?, cadence: Int?, speedMps: Float?) {
+    /**
+     * @param meters приращение пути за тик, м. Считается по координатам GPS
+     * (`DistanceAccumulator`), поэтому не зависит от сглаженной скорости.
+     * @param speedMps скорость для записей без GPS (беговая дорожка): путь
+     * интегрируется по ней, только если [meters] не задано.
+     */
+    fun onTick(nowMs: Long, hr: Int?, cadence: Int?, meters: Double?, speedMps: Float? = null) {
         val prev = lastTickMs
         lastTickMs = nowMs
         if (prev == null) return
         val dtMs = nowMs - prev
         if (dtMs <= 0) return
-        val meters = (speedMps ?: 0f).toDouble() * dtMs / 1000.0
+        val meters = meters?.coerceAtLeast(0.0)
+            ?: ((speedMps ?: 0f).toDouble() * dtMs / 1000.0)
         total.add(dtMs, meters, hr, cadence)
         var distLeft = meters
         var timeLeft = dtMs
@@ -117,11 +124,14 @@ class WorkoutStats {
 
 fun recordingStats(recording: SavedRecording): WorkoutStatsSnapshot {
     val stats = WorkoutStats()
+    val distance = RecordedDistance()
     for (sample in recording.samples) {
+        val timestampMs = sample.timestampMs ?: (recording.startedAt + sample.elapsedMs)
         stats.onTick(
             recording.startedAt + sample.elapsedMs,
             sample.hr,
             sample.cadence,
+            distance.delta(sample, timestampMs),
             sample.speedKmh?.div(3.6f)
         )
     }

@@ -54,7 +54,9 @@ class FitExportTest {
         assertEquals(2778L, records[0][6])
 
         assertEquals(1L, records[1][253]!! - records[0][253]!!)
-        assertEquals("distance integrates speed: 11 km/h over 1 s", 306L, records[1][5])
+        // Расстояние берётся из трека: между двумя точками 12.76 м, а не 3.06 м,
+        // которые дал бы интеграл скорости 11 км/ч за секунду.
+        assertEquals("distance follows the track: 12.76 m", 1276L, records[1][5])
         assertEquals(0xFFL, records[1][4])
 
         assertEquals(0x7FFFFFFFL, records[2][0])
@@ -75,7 +77,8 @@ class FitExportTest {
         assertEquals(2000L, lap[8])
         assertEquals(130L, lap[15])
         assertEquals(88L, lap[17])
-        assertEquals(1528L, lap[13])
+        // Средняя скорость — 12.76 м пути за 2 с работы таймера.
+        assertEquals(6382L, lap[13])
         assertEquals(1L, lap[25])
 
         val session = messages.first { it.first == 18 }.second

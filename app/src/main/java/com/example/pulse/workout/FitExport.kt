@@ -73,15 +73,17 @@ object FitExport {
         )
 
         var distanceM = 0.0
+        val distance = RecordedDistance()
         var prevElapsedMs: Long? = null
         for (sample in samples) {
-            val prev = prevElapsedMs
-            if (prev != null) {
-                // Дистанция интегрированием скорости — так же, как её считает приложение,
-                // чтобы цифры в FIT и в истории совпадали.
+            val sampleAtMs = sample.timestampMs ?: (recording.startedAt + sample.elapsedMs)
+            // Та же дистанция, что в истории и в GPX: по координатам трека,
+            // а без GPS — по сохранённой скорости.
+            val step = distance.delta(sample, sampleAtMs) ?: prevElapsedMs?.let { prev ->
                 val dtMs = (sample.elapsedMs - prev).coerceAtLeast(0L)
-                sample.speedKmh?.let { distanceM += it / 3.6f * dtMs / 1000.0 }
-            }
+                sample.speedKmh?.let { it / 3.6f * dtMs / 1000.0 } ?: 0.0
+            } ?: 0.0
+            distanceM += step
             prevElapsedMs = sample.elapsedMs
             val lat = sample.latitude
             val lon = sample.longitude

@@ -102,7 +102,14 @@ class PulseEngine(private val app: Application) {
             val pace = if (kmh >= SpeedTracker.STATIONARY_KMH) (3600f / kmh).roundToInt() else null
             _speed.value = raw.copy(speedKmh = kmh, paceSecPerKm = pace)
         },
-        onLocation = { _location.value = LocationFix(it.latitude, it.longitude, it.time) }
+        onLocation = {
+            _location.value = LocationFix(
+                it.latitude,
+                it.longitude,
+                it.time,
+                if (it.hasAccuracy()) it.accuracy else null
+            )
+        }
     )
 
     private var demoJob: Job? = null

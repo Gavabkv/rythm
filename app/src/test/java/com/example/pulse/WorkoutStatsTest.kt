@@ -1,5 +1,6 @@
 package com.example.pulse
 
+import com.example.pulse.location.DistanceAccumulator
 import com.example.pulse.workout.RecordedSample
 import com.example.pulse.workout.SavedRecording
 import com.example.pulse.workout.WorkoutStats
@@ -14,7 +15,7 @@ class WorkoutStatsTest {
     @Test
     fun firstTickOnlySetsBaseline() {
         val stats = WorkoutStats()
-        stats.onTick(0, 120, 170, 3f)
+        stats.onTick(0, 120, 170, 0.0)
         val snapshot = stats.snapshot()
         assertEquals(0L, snapshot.total.elapsedMs)
         assertEquals(0.0, snapshot.total.distanceMeters, 1e-9)
@@ -24,8 +25,8 @@ class WorkoutStatsTest {
     @Test
     fun constantSpeedAccumulatesDistanceTimeAndAverages() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        for (i in 1..10) stats.onTick(i * 1000L, 150, 170, 3f)
+        stats.onTick(0, null, null, 0.0)
+        for (i in 1..10) stats.onTick(i * 1000L, 150, 170, 3.0)
         val snapshot = stats.snapshot()
         assertEquals(10_000L, snapshot.total.elapsedMs)
         assertEquals(30.0, snapshot.total.distanceMeters, 1e-6)
@@ -38,8 +39,8 @@ class WorkoutStatsTest {
     @Test
     fun paceAppearsAfterMinDistance() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        for (i in 1..20) stats.onTick(i * 1000L, null, null, 3f)
+        stats.onTick(0, null, null, 0.0)
+        for (i in 1..20) stats.onTick(i * 1000L, null, null, 3.0)
         val snapshot = stats.snapshot()
         assertEquals(60.0, snapshot.total.distanceMeters, 1e-6)
         assertEquals(333, snapshot.total.avgPaceSecPerKm)
@@ -49,10 +50,10 @@ class WorkoutStatsTest {
     @Test
     fun nullSensorValuesAreExcludedFromAverages() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        stats.onTick(1000, 120, null, 0f)
-        stats.onTick(2000, null, 180, 0f)
-        stats.onTick(3000, 160, null, 0f)
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(1000, 120, null, 0.0)
+        stats.onTick(2000, null, 180, 0.0)
+        stats.onTick(3000, 160, null, 0.0)
         val snapshot = stats.snapshot()
         assertEquals(3000L, snapshot.total.elapsedMs)
         assertEquals(0.0, snapshot.total.distanceMeters, 1e-9)
@@ -64,8 +65,8 @@ class WorkoutStatsTest {
     @Test
     fun kilometerSplitFreezesAndNewKmStarts() {
         val stats = WorkoutStats()
-        stats.onTick(0, 140, 160, 5f)
-        for (i in 1..250) stats.onTick(i * 1000L, 140 + (i % 2) * 10, 160, 5f)
+        stats.onTick(0, 140, 160, 0.0)
+        for (i in 1..250) stats.onTick(i * 1000L, 140 + (i % 2) * 10, 160, 5.0)
         val snapshot = stats.snapshot()
         assertEquals(1, snapshot.splits.size)
         val split = snapshot.splits[0]
@@ -85,10 +86,10 @@ class WorkoutStatsTest {
     @Test
     fun splitValuesDoNotChangeAfterNewKmAccumulates() {
         val stats = WorkoutStats()
-        stats.onTick(0, 140, 160, 5f)
-        for (i in 1..210) stats.onTick(i * 1000L, 140, 160, 5f)
+        stats.onTick(0, 140, 160, 0.0)
+        for (i in 1..210) stats.onTick(i * 1000L, 140, 160, 5.0)
         val frozen = stats.snapshot().splits[0]
-        for (i in 211..300) stats.onTick(i * 1000L, 190, 200, 5f)
+        for (i in 211..300) stats.onTick(i * 1000L, 190, 200, 5.0)
         val later = stats.snapshot().splits[0]
         assertEquals(frozen, later)
         assertEquals(185, stats.snapshot().currentKm.avgHr)
@@ -97,8 +98,8 @@ class WorkoutStatsTest {
     @Test
     fun largeTickCrossesMultipleKilometers() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        stats.onTick(600_000, 150, 170, 5f)
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(600_000, 150, 170, 3000.0)
         var snapshot = stats.snapshot()
         assertEquals(3000.0, snapshot.total.distanceMeters, 1e-6)
         assertEquals(3, snapshot.splits.size)
@@ -110,7 +111,7 @@ class WorkoutStatsTest {
         assertEquals(150, snapshot.splits[2].stats.avgHr)
         assertEquals(4, snapshot.currentKmNumber)
         assertEquals(0.0, snapshot.currentKm.distanceMeters, 1e-6)
-        stats.onTick(601_000, null, null, 0f)
+        stats.onTick(601_000, null, null, 0.0)
         snapshot = stats.snapshot()
         assertEquals(3, snapshot.splits.size)
         assertEquals(4, snapshot.currentKmNumber)
@@ -120,8 +121,8 @@ class WorkoutStatsTest {
     @Test
     fun exactKilometerCompletesWithoutWaitingForNextTick() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        stats.onTick(200_000, 140, 170, 5f)
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(200_000, 140, 170, 1000.0)
         val snapshot = stats.snapshot()
         assertEquals(1, snapshot.splits.size)
         assertEquals(140, snapshot.splits.single().stats.avgHr)
@@ -133,9 +134,9 @@ class WorkoutStatsTest {
     @Test
     fun sensorAveragesUseDurationRatherThanSampleCount() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        stats.onTick(1_000, 100, 150, 0f)
-        stats.onTick(10_000, 160, 180, 0f)
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(1_000, 100, 150, 0.0)
+        stats.onTick(10_000, 160, 180, 0.0)
         val total = stats.snapshot().total
         assertEquals(154, total.avgHr)
         assertEquals(177, total.avgCadence)
@@ -144,9 +145,9 @@ class WorkoutStatsTest {
     @Test
     fun crossingTickContributesSensorDataToBothKilometers() {
         val stats = WorkoutStats()
-        stats.onTick(0, null, null, null)
-        stats.onTick(10_000, 120, 160, 99f)
-        stats.onTick(12_000, 180, 190, 10f)
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(10_000, 120, 160, 990.0)
+        stats.onTick(12_000, 180, 190, 20.0)
         val snapshot = stats.snapshot()
         assertEquals(1, snapshot.splits.size)
         assertEquals(125, snapshot.splits.single().stats.avgHr)
@@ -159,8 +160,8 @@ class WorkoutStatsTest {
     @Test
     fun stationaryAccumulatesTimeButNotDistance() {
         val stats = WorkoutStats()
-        stats.onTick(0, 100, 0, null)
-        for (i in 1..30) stats.onTick(i * 1000L, 100, 0, null)
+        stats.onTick(0, 100, 0, 0.0)
+        for (i in 1..30) stats.onTick(i * 1000L, 100, 0, 0.0)
         val snapshot = stats.snapshot()
         assertEquals(30_000L, snapshot.total.elapsedMs)
         assertEquals(0.0, snapshot.total.distanceMeters, 1e-9)
@@ -173,25 +174,25 @@ class WorkoutStatsTest {
     @Test
     fun resetClearsEverything() {
         val stats = WorkoutStats()
-        stats.onTick(0, 140, 160, 5f)
-        for (i in 1..250) stats.onTick(i * 1000L, 140, 160, 5f)
+        stats.onTick(0, 140, 160, 0.0)
+        for (i in 1..250) stats.onTick(i * 1000L, 140, 160, 5.0)
         stats.reset()
         val snapshot = stats.snapshot()
         assertEquals(0L, snapshot.total.elapsedMs)
         assertEquals(0.0, snapshot.total.distanceMeters, 1e-9)
         assertEquals(0, snapshot.splits.size)
         assertEquals(1, snapshot.currentKmNumber)
-        stats.onTick(1000, 120, 150, 2f)
+        stats.onTick(1000, 120, 150, 0.0)
         assertEquals(0L, stats.snapshot().total.elapsedMs)
     }
 
     @Test
     fun markResumeSkipsPausedGap() {
         val stats = WorkoutStats()
-        stats.onTick(0, 140, 160, 3f)
-        stats.onTick(10_000, 140, 160, 3f)
+        stats.onTick(0, 140, 160, 0.0)
+        stats.onTick(10_000, 140, 160, 30.0)
         stats.markResume(70_000)
-        stats.onTick(71_000, 140, 160, 3f)
+        stats.onTick(71_000, 140, 160, 3.0)
         val snapshot = stats.snapshot()
         assertEquals(11_000L, snapshot.total.elapsedMs)
         assertEquals(33.0, snapshot.total.distanceMeters, 1e-6)
@@ -199,20 +200,40 @@ class WorkoutStatsTest {
 
     @Test
     fun recordingStatsReplaysSamples() {
-        val samples = (0..250).map { i ->
-            RecordedSample(i * 1000L, 140, 55.7, 37.6, 18f, 160)
+        // Точки идут строго на север по 0.00005° в секунду — это 5.56 м за тик,
+        // так что счётчик пути принимает каждый шаг целиком.
+        val stepDeg = 0.00005
+        val samples = (0..400).map { i ->
+            RecordedSample(i * 1000L, 140, 55.7 + i * stepDeg, 37.6, 18f, 160, 10_000L + i * 1000L)
         }
-        val recording = SavedRecording(File("test.json"), "Тест", 10_000, 260_000, 1000, samples)
+        val recording = SavedRecording(File("test.json"), "Тест", 10_000, 410_000, 1000, samples)
         val snapshot = recordingStats(recording)
-        assertEquals(250_000L, snapshot.total.elapsedMs)
-        assertEquals(1250.0, snapshot.total.distanceMeters, 1e-6)
+        val expected = 400 * DistanceAccumulator.haversineMeters(55.7, 37.6, 55.7 + stepDeg, 37.6)
+        assertEquals(400_000L, snapshot.total.elapsedMs)
+        assertEquals(expected, snapshot.total.distanceMeters, 1e-6)
         assertEquals(140, snapshot.total.avgHr)
         assertEquals(160, snapshot.total.avgCadence)
-        assertEquals(18f, snapshot.total.avgSpeedKmh!!, 0.01f)
-        assertEquals(1, snapshot.splits.size)
-        assertEquals(200_000L, snapshot.splits[0].stats.elapsedMs)
-        assertEquals(2, snapshot.currentKmNumber)
-        assertEquals(250.0, snapshot.currentKm.distanceMeters, 1e-6)
+        // 2223.9 м за 400 с — это 20.0 км/ч, а не записанные 18 км/ч.
+        assertEquals((expected * 3.6 / 400).toFloat(), snapshot.total.avgSpeedKmh!!, 1e-4f)
+        assertEquals(2, snapshot.splits.size)
+        assertEquals(1000.0, snapshot.splits[0].stats.distanceMeters, 1e-6)
+        assertEquals(1000.0, snapshot.splits[1].stats.distanceMeters, 1e-6)
+        assertEquals(3, snapshot.currentKmNumber)
+    }
+
+    @Test
+    fun recordingStatsIgnoresSpeedWhileStandingStill() {
+        // Стоянка: координаты не меняются, но датчик скорости продолжал отдавать
+        // 18 км/ч. Раньше интеграл скорости превращал это в 180 м пути.
+        val samples = (0..60).map { i ->
+            RecordedSample(i * 1000L, 140, 55.7, 37.6, 18f, 160, 10_000L + i * 1000L)
+        }
+        val recording = SavedRecording(File("test.json"), "Стоянка", 10_000, 70_000, 1000, samples)
+        val snapshot = recordingStats(recording)
+        assertEquals(60_000L, snapshot.total.elapsedMs)
+        assertEquals(0.0, snapshot.total.distanceMeters, 1e-9)
+        assertEquals(0, snapshot.splits.size)
+        assertNull(snapshot.total.avgSpeedKmh)
     }
 
     @Test
@@ -233,11 +254,11 @@ class WorkoutStatsTest {
     @Test
     fun pauseBoundarySamplesMakeLiveAndHistoryStatisticsEqual() {
         val stats = WorkoutStats()
-        stats.onTick(0, 140, 170, 3f)
-        stats.onTick(2000, 150, 175, 3f)
-        stats.onTick(3000, 160, 180, 3f)
+        stats.onTick(0, 140, 170, 0.0)
+        stats.onTick(2000, 150, 175, 6.0)
+        stats.onTick(3000, 160, 180, 3.0)
         stats.markResume(103000)
-        stats.onTick(104000, 170, 185, 3f)
+        stats.onTick(104000, 170, 185, 3.0)
         val samples = listOf(
             RecordedSample(0, 140, null, null, 10.8f, 170, 0),
             RecordedSample(2000, 150, null, null, 10.8f, 175, 2000),

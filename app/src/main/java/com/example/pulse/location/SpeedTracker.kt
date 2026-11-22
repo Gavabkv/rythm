@@ -16,7 +16,13 @@ data class SpeedSample(
     val paceSecPerKm: Int?
 )
 
-data class LocationFix(val latitude: Double, val longitude: Double, val timestampMs: Long = 0L) {
+data class LocationFix(
+    val latitude: Double,
+    val longitude: Double,
+    val timestampMs: Long = 0L,
+    /** Заявленная точность приёмника, м. Нужна счётчику пути для отсева шума. */
+    val accuracyM: Float? = null
+) {
     fun isFresh(nowMs: Long): Boolean = nowMs - timestampMs in 0..MAX_AGE_MS
 
     companion object {
@@ -69,7 +75,13 @@ class SpeedTracker(
     }
 
     override fun onLocationChanged(location: Location) {
-        if (!LocationFix(location.latitude, location.longitude, location.time).isFresh(System.currentTimeMillis())) return
+        if (!LocationFix(
+                location.latitude,
+                location.longitude,
+                location.time,
+                if (location.hasAccuracy()) location.accuracy else null
+            ).isFresh(System.currentTimeMillis())
+        ) return
         onLocation(location)
         val anchor = lastLocation
         if (anchor == null) {
