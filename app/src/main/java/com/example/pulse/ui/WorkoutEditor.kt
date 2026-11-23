@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -255,7 +254,7 @@ fun WorkoutEditor(
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, -1) },
                                     enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Remove,
@@ -287,7 +286,7 @@ fun WorkoutEditor(
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, 1) },
                                     enabled = (block.repeat.toIntOrNull() ?: 1) < 99,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Add,
@@ -296,7 +295,7 @@ fun WorkoutEditor(
                                 }
                                 IconButton(
                                     onClick = { blocks.removeAt(blockIndex) },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Delete,
@@ -330,8 +329,8 @@ fun WorkoutEditor(
                                         intervals = block.intervals + newDraft(block.intervals.size + 1)
                                     )
                                 },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.fillMaxWidth().height(32.dp)
                             ) {
                                 Text("Добавить интервал в блок", style = MaterialTheme.typography.labelLarge)
                             }
@@ -367,7 +366,8 @@ fun WorkoutEditor(
                         error = result.second
                     }
                 },
-                modifier = Modifier.weight(1f)
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                modifier = Modifier.weight(1f).height(32.dp)
             ) { Text("Сохранить") }
             OutlinedButton(
                 onClick = {
@@ -375,7 +375,8 @@ fun WorkoutEditor(
                     keyboard?.hide()
                     onCancel()
                 },
-                modifier = Modifier.weight(1f)
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                modifier = Modifier.weight(1f).height(32.dp)
             ) { Text("Отмена") }
         }
     }
@@ -385,8 +386,8 @@ fun WorkoutEditor(
 private fun AddBlockButton(onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(vertical = 2.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).height(32.dp)
     ) {
         Text("Добавить блок повторов", style = MaterialTheme.typography.labelLarge)
     }
@@ -525,7 +526,7 @@ private fun IntervalDraftCard(
                     ),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Filled.Delete,
                         contentDescription = "Удалить интервал",

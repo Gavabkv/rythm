@@ -12,14 +12,11 @@ class SettingsNavigationTest {
     fun rootShowsOnlyMainCategoriesInOrder() {
         assertEquals(
             listOf(
-                SettingsPage.VOICE,
-                SettingsPage.VOLUME,
-                SettingsPage.METRONOME,
-                SettingsPage.TRAINING,
                 SettingsPage.SENSORS,
+                SettingsPage.VOICE,
                 SettingsPage.HR_ZONES,
+                SettingsPage.TRAINING,
                 SettingsPage.DISPLAY,
-                SettingsPage.BACKUP,
                 SettingsPage.ABOUT
             ),
             SettingsPage.ROOT.children
@@ -27,16 +24,32 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun volumeControlsHaveTheirOwnRootCategory() {
-        assertEquals(SettingsPage.ROOT, SettingsPage.VOLUME.parent)
+    fun volumeLivesInsideVoiceAssistant() {
+        assertEquals(SettingsPage.VOICE, SettingsPage.VOLUME.parent)
         assertEquals("Громкость", SettingsPage.VOLUME.title)
         assertTrue(SettingsPage.VOLUME.children.isEmpty())
     }
 
     @Test
-    fun voiceGroupsPhrasesAndTiming() {
+    fun trainingGroupsAutoPauseAndMetronome() {
+        assertEquals("Тренировка", SettingsPage.TRAINING.title)
+        assertEquals(listOf(SettingsPage.METRONOME), SettingsPage.TRAINING.children)
+        assertEquals(SettingsPage.TRAINING, SettingsPage.METRONOME.parent)
+    }
+
+    @Test
+    fun aboutGroupsVersionAndBackup() {
+        assertEquals(listOf(SettingsPage.BACKUP), SettingsPage.ABOUT.children)
+        assertEquals(SettingsPage.ABOUT, SettingsPage.BACKUP.parent)
+    }
+
+    @Test
+    fun voiceGroupsPhrasesTimingAndVolume() {
         assertEquals(
-            listOf(SettingsPage.VOICE_WORDS, SettingsPage.VOICE_TIMING, SettingsPage.VOICE_KILOMETERS),
+            listOf(
+                SettingsPage.VOICE_WORDS, SettingsPage.VOICE_TIMING,
+                SettingsPage.VOICE_KILOMETERS, SettingsPage.VOLUME
+            ),
             SettingsPage.VOICE.children
         )
         assertEquals(SettingsPage.VOICE, SettingsPage.VOICE_WORDS.parent)
@@ -82,7 +95,10 @@ class SettingsNavigationTest {
 
     @Test
     fun detailPagesDoNotContainUnrelatedCategories() {
-        val groups = setOf(SettingsPage.ROOT, SettingsPage.VOICE, SettingsPage.SENSORS, SettingsPage.DISPLAY)
+        val groups = setOf(
+            SettingsPage.ROOT, SettingsPage.VOICE, SettingsPage.SENSORS, SettingsPage.DISPLAY,
+            SettingsPage.TRAINING, SettingsPage.ABOUT
+        )
         for (page in SettingsPage.entries.filterNot { it in groups }) {
             assertTrue(page.children.isEmpty())
         }

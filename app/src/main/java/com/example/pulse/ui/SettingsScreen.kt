@@ -117,21 +117,21 @@ private const val DEMO_TAP_GAP_MS = 1000L
 
 internal enum class SettingsPage(val title: String, val description: String, val parent: SettingsPage?) {
     ROOT("Настройки", "Выберите раздел, который хотите настроить", null),
-    VOICE("Голосовой помощник", "Голос, анонсы интервалов и подсказки", ROOT),
-    VOICE_WORDS("Фразы помощника", "Слова для ускорения, замедления и похвалы", VOICE),
-    VOICE_TIMING("Частота и детали подсказок", "Когда говорить и какие значения произносить", VOICE),
-    VOICE_KILOMETERS("Каждый километр", "Расстояние, средний темп, пульс и лучшие результаты", VOICE),
-    VOLUME("Громкость", "Подсказки, километры, остальные сообщения и метроном", ROOT),
-    METRONOME("Метроном каденса", "Ритм шагов для достижения цели интервала", ROOT),
-    TRAINING("Тренировка и фон", "Автопауза и работа с выключенным экраном", ROOT),
     SENSORS("Датчики и GPS", "Подключение датчика и обработка показателей", ROOT),
     HEART_RATE_SENSOR("Датчик пульса", "Bluetooth, разрешения и поиск устройств", SENSORS),
     MEASUREMENTS("Измерения и сглаживание", "Частота записи, каденс, скорость и темп", SENSORS),
+    VOICE("Голосовой помощник", "Голос, громкость, анонсы интервалов и подсказки", ROOT),
+    VOICE_WORDS("Фразы помощника", "Слова для ускорения, замедления и похвалы", VOICE),
+    VOICE_TIMING("Частота и детали подсказок", "Когда говорить и какие значения произносить", VOICE),
+    VOICE_KILOMETERS("Каждый километр", "Расстояние, средний темп, пульс и лучшие результаты", VOICE),
+    VOLUME("Громкость", "Подсказки, километры, остальные сообщения и метроном", VOICE),
     HR_ZONES("Пульсовые зоны", "Расчёт по возрасту или ручные границы", ROOT),
+    TRAINING("Тренировка", "Автопауза и метроном каденса", ROOT),
+    METRONOME("Метроном каденса", "Ритм шагов для достижения цели интервала", TRAINING),
     DISPLAY("Экран", "Графики, линия трека и постоянная подсветка", ROOT),
     TRACK("Линия трека", "Толщина, прозрачность и цвет на карте монитора и сохранённой тренировки", DISPLAY),
-    BACKUP("Резервная копия", "Сохранение и восстановление тренировок и настроек", ROOT),
-    ABOUT("О приложении", "Версия приложения и демо-режим", ROOT);
+    ABOUT("О приложении", "Версия, работа в фоне и резервная копия", ROOT),
+    BACKUP("Резервная копия", "Сохранение и восстановление тренировок и настроек", ABOUT);
 
     val children: List<SettingsPage>
         get() = entries.filter { it.parent == this }
@@ -183,6 +183,13 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
+                val childrenFirst = page == SettingsPage.TRAINING ||
+                    page == SettingsPage.DISPLAY || page == SettingsPage.ABOUT
+                if (childrenFirst) {
+                    page.children.forEach { child ->
+                        SettingsCategoryCard(child, onClick = { navigate(child) })
+                    }
+                }
                 when (page) {
                     SettingsPage.ROOT, SettingsPage.SENSORS -> Unit
                     SettingsPage.VOICE -> VoiceSettings(viewModel, workoutsViewModel)
@@ -198,10 +205,15 @@ fun SettingsScreen(
                     SettingsPage.DISPLAY -> DisplaySettings(viewModel)
                     SettingsPage.TRACK -> TrackSettings(viewModel)
                     SettingsPage.BACKUP -> BackupSettings(workoutsViewModel, onRestored)
-                    SettingsPage.ABOUT -> AboutSettings(viewModel)
+                    SettingsPage.ABOUT -> {
+                        AboutSettings(viewModel)
+                        BackgroundWorkSettings()
+                    }
                 }
-                page.children.forEach { child ->
-                    SettingsCategoryCard(child, onClick = { navigate(child) })
+                if (!childrenFirst) {
+                    page.children.forEach { child ->
+                        SettingsCategoryCard(child, onClick = { navigate(child) })
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -636,8 +648,18 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
 
 @Composable
 private fun TrainingSettings(viewModel: PulseViewModel) {
-    val context = LocalContext.current
     val autoPause by viewModel.settings.autoPauseEnabled.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Автопауза",
+        description = "Тренировка сама приостанавливается, когда вы стоите, и продолжается, когда вы снова двигаетесь",
+        checked = autoPause,
+        onCheckedChange = viewModel.settings::setAutoPauseEnabled
+    )
+}
+
+@Composable
+private fun BackgroundWorkSettings() {
+    val context = LocalContext.current
     val powerManager = remember { context.getSystemService(PowerManager::class.java) }
     var batteryExempt by remember {
         mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName))
@@ -652,12 +674,6 @@ private fun TrainingSettings(viewModel: PulseViewModel) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    SettingSwitch(
-        title = "Автопауза",
-        description = "Тренировка сама приостанавливается, когда вы стоите, и продолжается, когда вы снова двигаетесь",
-        checked = autoPause,
-        onCheckedChange = viewModel.settings::setAutoPauseEnabled
-    )
     SectionTitle("Работа в фоне")
     InfoCard(
         if (batteryExempt) {
