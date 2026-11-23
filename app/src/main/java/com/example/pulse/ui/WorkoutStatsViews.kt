@@ -27,6 +27,38 @@ import com.example.pulse.workout.WorkoutStatsSnapshot
 import com.example.pulse.workout.ZoneTime
 
 @Composable
+fun TotalsRow(segment: SegmentView) {
+    Row {
+        MiniMetric(
+            Modifier.weight(1f),
+            "Время",
+            PaceFormat.format((segment.elapsedMs / 1000).toInt())
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Дистанция",
+            PaceFormat.decimal(segment.distanceMeters / 1000.0, 2),
+            "км"
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Темп",
+            PaceFormat.paceValue(segment.avgPaceSecPerKm),
+            "мин/км"
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Скорость",
+            PaceFormat.speedValue(segment.avgSpeedKmh),
+            "км/ч"
+        )
+    }
+}
+
+@Composable
 fun AverageMetrics(label: String, segment: SegmentView) {
     Text(
         label,
@@ -39,9 +71,9 @@ fun AverageMetrics(label: String, segment: SegmentView) {
         Spacer(Modifier.width(8.dp))
         MiniMetric(Modifier.weight(1f), "Каденс", segment.avgCadence?.toString() ?: "—")
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(segment.avgPaceSecPerKm), "мин/км")
+        MiniMetric(Modifier.weight(1f), "Макс", PaceFormat.speedValue(segment.maxSpeedKmh), "км/ч")
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(segment.avgSpeedKmh), "км/ч")
+        MiniMetric(Modifier.weight(1f), "ССД", PaceFormat.speedValue(segment.avgMovingSpeedKmh), "км/ч")
     }
 }
 

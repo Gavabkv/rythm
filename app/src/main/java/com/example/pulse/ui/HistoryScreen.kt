@@ -567,20 +567,7 @@ private fun DetailContent(
         }
         Spacer(Modifier.height(12.dp))
 
-        Row {
-            MiniMetric(
-                Modifier.weight(1f),
-                "Время",
-                PaceFormat.format((entry.stats.total.elapsedMs / 1000).toInt())
-            )
-            Spacer(Modifier.width(8.dp))
-            MiniMetric(
-                Modifier.weight(1f),
-                "Дистанция",
-                PaceFormat.decimal(entry.stats.total.distanceMeters / 1000.0, 2),
-                "км"
-            )
-        }
+        TotalsRow(entry.stats.total)
         Spacer(Modifier.height(12.dp))
 
         AverageMetrics("Средние за тренировку", entry.stats.total)

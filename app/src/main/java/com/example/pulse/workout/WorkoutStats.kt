@@ -10,7 +10,11 @@ data class SegmentView(
     val avgPaceSecPerKm: Int?,
     val avgSpeedKmh: Float?,
     /** Средняя длина шага, м: путь за время с каденсом, делённый на число шагов. */
-    val avgStrideMeters: Float? = null
+    val avgStrideMeters: Float? = null,
+    /** Максимальная зафиксированная скорость. */
+    val maxSpeedKmh: Float? = null,
+    /** Средняя скорость только за время движения (ССД), остановки не учитываются. */
+    val avgMovingSpeedKmh: Float? = null
 )
 
 data class KmSplit(val number: Int, val stats: SegmentView)
@@ -35,10 +39,22 @@ class WorkoutStats {
         private var cadenceDurationMs = 0L
         private var strideDistanceMeters = 0.0
         private var strideSteps = 0.0
+        private var maxSpeedMps: Float? = null
+        private var movingTimeMs = 0L
+        private var movingSpeedSum = 0.0
 
-        fun add(dtMs: Long, meters: Double, hr: Int?, cadence: Int?) {
+        fun add(dtMs: Long, meters: Double, hr: Int?, cadence: Int?, speedMps: Float? = null) {
             elapsedMs += dtMs
             distanceMeters += meters
+            // Скорость учитываем только на участках с реальным перемещением:
+            // на стоянке датчик может продолжать отдавать прошлое значение.
+            if (speedMps != null && meters > 0) {
+                if (maxSpeedMps == null || speedMps > maxSpeedMps!!) maxSpeedMps = speedMps
+                if (speedMps >= MIN_MOVING_SPEED_MPS) {
+                    movingTimeMs += dtMs
+                    movingSpeedSum += speedMps.toDouble() * dtMs
+                }
+            }
             if (hr != null) {
                 hrSum += hr.toLong() * dtMs
                 hrDurationMs += dtMs
@@ -74,6 +90,12 @@ class WorkoutStats {
                 (strideDistanceMeters / strideSteps).toFloat()
             } else {
                 null
+            },
+            maxSpeedKmh = maxSpeedMps?.times(3.6f),
+            avgMovingSpeedKmh = if (movingTimeMs > 0) {
+                (movingSpeedSum * 3.6 / movingTimeMs).toFloat()
+            } else {
+                null
             }
         )
     }
@@ -102,7 +124,13 @@ class WorkoutStats {
      * @param speedMps скорость для записей без GPS (беговая дорожка): путь
      * интегрируется по ней, только если [meters] не задано.
      */
-    fun onTick(nowMs: Long, hr: Int?, cadence: Int?, meters: Double?, speedMps: Float? = null) {
+    fun onTick(
+        nowMs: Long,
+        hr: Int?,
+        cadence: Int?,
+        meters: Double?,
+        speedMps: Float? = null
+    ) {
         val prev = lastTickMs
         lastTickMs = nowMs
         if (prev == null) return
@@ -110,20 +138,20 @@ class WorkoutStats {
         if (dtMs <= 0) return
         val meters = meters?.coerceAtLeast(0.0)
             ?: ((speedMps ?: 0f).toDouble() * dtMs / 1000.0)
-        total.add(dtMs, meters, hr, cadence)
+        total.add(dtMs, meters, hr, cadence, speedMps)
         var distLeft = meters
         var timeLeft = dtMs
         while (distLeft >= KM_METERS - current.distanceMeters) {
             val room = KM_METERS - current.distanceMeters
             val takeTime = if (distLeft == room) timeLeft else (timeLeft * room / distLeft).toLong()
-            current.add(takeTime, room, hr, cadence)
+            current.add(takeTime, room, hr, cadence, speedMps)
             splits.add(KmSplit(kmNumber, current.view()))
             kmNumber++
             current = Segment()
             distLeft -= room
             timeLeft -= takeTime
         }
-        current.add(timeLeft, distLeft, hr, cadence)
+        current.add(timeLeft, distLeft, hr, cadence, speedMps)
     }
 
     fun snapshot(): WorkoutStatsSnapshot = WorkoutStatsSnapshot(
@@ -138,6 +166,7 @@ class WorkoutStats {
         private const val MIN_PACE_DISTANCE_M = 50.0
         private const val MIN_STRIDE_STEPS = 20.0
         private const val MIN_STRIDE_DISTANCE_M = 20.0
+        private const val MIN_MOVING_SPEED_MPS = 0.5f
     }
 }
 

@@ -225,6 +225,32 @@ class WorkoutStatsTest {
     }
 
     @Test
+    fun maxSpeedAndMovingAverageIgnoreStops() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, null, 0.0, 0f)
+        for (i in 1..10) stats.onTick(i * 1000L, null, null, 2.0, 2f)
+        for (i in 11..20) stats.onTick(i * 1000L, null, null, 0.0, 0f)
+        for (i in 21..30) stats.onTick(i * 1000L, null, null, 3.0, 3f)
+        val snapshot = stats.snapshot()
+        assertEquals(10.8f, snapshot.total.maxSpeedKmh!!, 1e-4f)
+        assertEquals(9.0f, snapshot.total.avgMovingSpeedKmh!!, 1e-4f)
+        assertEquals(6.0f, snapshot.total.avgSpeedKmh!!, 1e-3f)
+    }
+
+    @Test
+    fun recordingStatsComputesMaxAndMovingSpeed() {
+        val samples = listOf(
+            RecordedSample(0, null, 55.7000, 37.6, 8f, null, 0),
+            RecordedSample(1000, null, 55.7001, 37.6, 12f, null, 1000),
+            RecordedSample(2000, null, 55.7002, 37.6, 0f, null, 2000),
+            RecordedSample(3000, null, 55.7003, 37.6, 4f, null, 3000)
+        )
+        val snapshot = recordingStats(SavedRecording(File("speed.json"), "Темп", 0, 3000, 1000, samples))
+        assertEquals(12f, snapshot.total.maxSpeedKmh!!, 1e-4f)
+        assertEquals(8f, snapshot.total.avgMovingSpeedKmh!!, 1e-4f)
+    }
+
+    @Test
     fun recordingStatsReplaysSamples() {
         // Точки идут строго на север по 0.00005° в секунду — это 5.56 м за тик,
         // так что счётчик пути принимает каждый шаг целиком.

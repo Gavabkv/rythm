@@ -83,22 +83,7 @@ fun WorkoutRunner(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            val finishedAt = state.finishedAt ?: now
-            Text(
-                "Общее время: ${PaceFormat.format(((finishedAt - state.startedAt - state.pausedMs) / 1000).toInt())}",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Дистанция: ${formatDistance(stats.total.distanceMeters)}",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            TotalsRow(stats.total)
             Spacer(Modifier.height(16.dp))
             Column(
                 Modifier
