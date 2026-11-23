@@ -1,6 +1,7 @@
 package com.example.pulse.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -9,17 +10,19 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -30,7 +33,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,39 +94,39 @@ internal fun HistoryGraph(
         paceColor, MaterialTheme.colorScheme.tertiary)
     val shown = listOf(state.showHr, state.showCadence, state.showPace, state.showSpeed)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in 0..1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (index in row * 2..row * 2 + 1) {
-                    FilterChip(
-                        selected = shown[index],
-                        onClick = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (index in 0..3) {
+                val selected = shown[index]
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .clickable {
                             onChange(when (index) {
                                 0 -> state.copy(showHr = !state.showHr)
                                 1 -> state.copy(showCadence = !state.showCadence)
                                 2 -> state.copy(showPace = !state.showPace)
                                 else -> state.copy(showSpeed = !state.showSpeed)
                             })
-                        },
-                        label = { Text(names[index]) },
-                        leadingIcon = { Box(Modifier.size(8.dp).background(colors[index], CircleShape)) },
-                        modifier = Modifier.weight(1f)
+                        }
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(8.dp).background(colors[index], CircleShape))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        names[index],
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
                     )
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = { onChange(state.copy(viewport = viewport.zoom(fullEndMs, 2.0))) },
-                enabled = viewport.durationMs > minOf(5_000L, fullEndMs)
-            ) { Icon(Icons.Filled.Add, contentDescription = "Увеличить график") }
-            IconButton(
-                onClick = { onChange(state.copy(viewport = viewport.zoom(fullEndMs, 0.5))) },
-                enabled = viewport.durationMs < fullEndMs
-            ) { Icon(Icons.Filled.Remove, contentDescription = "Уменьшить график") }
-            OutlinedButton(
-                onClick = { onChange(state.copy(viewport = GraphViewport(0L, fullEndMs))) },
-                modifier = Modifier.weight(1f)
-            ) { Text("Исходный масштаб") }
         }
         CombinedGraph(
             hrPoints = hrPoints,
@@ -157,6 +162,31 @@ internal fun HistoryGraph(
                 }
             }
         )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(32.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ZoomButton(
+                icon = Icons.Filled.Remove,
+                description = "Уменьшить график",
+                enabled = viewport.durationMs < fullEndMs,
+                onClick = { onChange(state.copy(viewport = viewport.zoom(fullEndMs, 0.5))) }
+            )
+            OutlinedButton(
+                onClick = { onChange(state.copy(viewport = GraphViewport(0L, fullEndMs))) },
+                modifier = Modifier.weight(1f).height(32.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) { Text("Исходный масштаб") }
+            ZoomButton(
+                icon = Icons.Filled.Add,
+                description = "Увеличить график",
+                enabled = viewport.durationMs > minOf(5_000L, fullEndMs),
+                onClick = { onChange(state.copy(viewport = viewport.zoom(fullEndMs, 2.0))) }
+            )
+        }
         Text(
             "${PaceFormat.format((viewport.startMs / 1000).toInt())} — ${PaceFormat.format((viewport.endMs / 1000).toInt())}",
             style = MaterialTheme.typography.bodySmall,
@@ -177,6 +207,30 @@ internal fun HistoryGraph(
             "Два пальца — масштаб и сдвиг. Один палец — прокрутка страницы.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ZoomButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f)
         )
     }
 }
