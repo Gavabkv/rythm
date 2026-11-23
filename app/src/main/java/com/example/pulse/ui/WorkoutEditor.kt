@@ -37,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -227,11 +226,10 @@ fun WorkoutEditor(
 
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            OutlinedTextField(
+            CompactField(
                 value = name,
                 onValueChange = { name = capitalizeFirst(it) },
-                label = { Text("Название тренировки") },
-                singleLine = true,
+                placeholder = "Название тренировки",
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next
@@ -243,8 +241,6 @@ fun WorkoutEditor(
             blocks.forEachIndexed { blockIndex, block ->
                 AddBlockButton(onClick = { blocks.add(blockIndex, newBlockDraft()) })
                 key(block.id) {
-                    val repeatInteraction = remember { MutableInteractionSource() }
-                    val repeatFocused by repeatInteraction.collectIsFocusedAsState()
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -266,7 +262,7 @@ fun WorkoutEditor(
                                         contentDescription = "Уменьшить повторы блока ${blockIndex + 1}"
                                     )
                                 }
-                                BasicTextField(
+                                CompactField(
                                     value = block.repeat,
                                     onValueChange = { entered ->
                                         val digits = entered.filter { it.isDigit() }.take(2)
@@ -274,31 +270,13 @@ fun WorkoutEditor(
                                             blocks[blockIndex] = current.copy(repeat = digits)
                                         }
                                     },
-                                    singleLine = true,
-                                    interactionSource = repeatInteraction,
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center
-                                    ),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    textAlign = TextAlign.Center,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Next
                                     ),
-                                    modifier = Modifier.width(40.dp).heightIn(min = 44.dp).semantics {
-                                        contentDescription = "Количество повторов блока ${blockIndex + 1}"
-                                    },
-                                    decorationBox = { innerTextField ->
-                                        Box(
-                                            Modifier.border(
-                                                width = if (repeatFocused) 2.dp else 1.dp,
-                                                color = if (repeatFocused) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.outline,
-                                                shape = RoundedCornerShape(8.dp)
-                                            ).padding(horizontal = 2.dp, vertical = 4.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) { innerTextField() }
-                                    }
+                                    contentDescription = "Количество повторов блока ${blockIndex + 1}",
+                                    modifier = Modifier.width(40.dp)
                                 )
                                 Text(
                                     repeatWord(block.repeat.toIntOrNull() ?: 1),
@@ -423,6 +401,74 @@ private fun repeatWord(value: Int): String {
     }
 }
 
+/** Компактное текстовое поле высотой с чип; подпись-единица рисуется внутри рамки. */
+@Composable
+private fun CompactField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    textAlign: TextAlign = TextAlign.Start,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    contentDescription: String? = null
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        interactionSource = interaction,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = textAlign
+        ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = keyboardOptions,
+        modifier = modifier
+            .heightIn(min = 32.dp)
+            .then(
+                if (contentDescription == null) Modifier
+                else Modifier.semantics { this.contentDescription = contentDescription }
+            ),
+        decorationBox = { innerTextField ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = if (focused) 2.dp else 1.dp,
+                        color = if (focused) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (label != null) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty() && placeholder != null) {
+                        Text(
+                            placeholder,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        }
+    )
+}
+
 private fun adjustRepeat(blocks: SnapshotStateList<BlockDraft>, index: Int, delta: Int) {
     val block = blocks.getOrNull(index) ?: return
     val value = block.repeat.toIntOrNull() ?: 1
@@ -440,20 +486,19 @@ private fun IntervalDraftCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(Modifier.padding(8.dp)) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                CompactField(
                     value = draft.name,
                     onValueChange = { onChange(draft.copy(name = capitalizeFirst(it))) },
-                    label = { Text("Название интервала") },
-                    singleLine = true,
+                    placeholder = "Название интервала",
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Next
                     ),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.Filled.Delete,
                         contentDescription = "Удалить интервал",
@@ -473,18 +518,16 @@ private fun IntervalDraftCard(
                     )
                 }
                 if (draft.timed) {
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.duration,
                         onValueChange = { onChange(draft.copy(duration = it)) },
-                        label = { Text("м:сс") },
-                        singleLine = true,
+                        label = "м:сс",
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Ascii,
                             imeAction = ImeAction.Next
                         ),
-                        modifier = Modifier.weight(1f).semantics {
-                            contentDescription = "Длительность интервала, минуты и секунды"
-                        }
+                        contentDescription = "Длительность интервала, минуты и секунды",
+                        modifier = Modifier.weight(1f)
                     )
                 } else {
                     Text(
@@ -509,58 +552,52 @@ private fun IntervalDraftCard(
             }
             when (draft.goalType) {
                 0 -> Row {
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.hrMin,
                         onValueChange = { onChange(draft.copy(hrMin = it)) },
-                        label = { Text("от, уд/мин") },
-                        singleLine = true,
+                        label = "от, уд/мин",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.hrMax,
                         onValueChange = { onChange(draft.copy(hrMax = it)) },
-                        label = { Text("до, уд/мин") },
-                        singleLine = true,
+                        label = "до, уд/мин",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 1 -> Row {
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.paceFrom,
                         onValueChange = { onChange(draft.copy(paceFrom = it)) },
-                        label = { Text("темп от, м:сс") },
-                        singleLine = true,
+                        label = "от, м:сс",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.paceTo,
                         onValueChange = { onChange(draft.copy(paceTo = it)) },
-                        label = { Text("до, м:сс") },
-                        singleLine = true,
+                        label = "до, м:сс",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 2 -> Row {
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.speedFrom,
                         onValueChange = { onChange(draft.copy(speedFrom = it)) },
-                        label = { Text("от, км/ч") },
-                        singleLine = true,
+                        label = "от, км/ч",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedTextField(
+                    CompactField(
                         value = draft.speedTo,
                         onValueChange = { onChange(draft.copy(speedTo = it)) },
-                        label = { Text("до, км/ч") },
-                        singleLine = true,
+                        label = "до, км/ч",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
