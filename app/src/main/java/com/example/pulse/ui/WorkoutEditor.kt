@@ -401,13 +401,12 @@ private fun repeatWord(value: Int): String {
     }
 }
 
-/** Компактное текстовое поле высотой с чип; подпись-единица рисуется внутри рамки. */
+/** Компактное текстовое поле высотой с чип (32 dp). */
 @Composable
 private fun CompactField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    label: String? = null,
     placeholder: String? = null,
     textAlign: TextAlign = TextAlign.Start,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -427,7 +426,7 @@ private fun CompactField(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = keyboardOptions,
         modifier = modifier
-            .heightIn(min = 32.dp)
+            .height(32.dp)
             .then(
                 if (contentDescription == null) Modifier
                 else Modifier.semantics { this.contentDescription = contentDescription }
@@ -445,14 +444,6 @@ private fun CompactField(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (label != null) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty() && placeholder != null) {
                         Text(
@@ -467,6 +458,42 @@ private fun CompactField(
             }
         }
     )
+}
+
+/** Поле с единицей измерения и необязательной подписью «от»/«до» за рамкой. */
+@Composable
+private fun UnitField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    unit: String,
+    modifier: Modifier = Modifier,
+    prefix: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    contentDescription: String? = null
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (prefix != null) {
+            Text(
+                prefix,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        CompactField(
+            value = value,
+            onValueChange = onValueChange,
+            keyboardOptions = keyboardOptions,
+            contentDescription = contentDescription,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            unit,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 private fun adjustRepeat(blocks: SnapshotStateList<BlockDraft>, index: Int, delta: Int) {
@@ -518,10 +545,10 @@ private fun IntervalDraftCard(
                     )
                 }
                 if (draft.timed) {
-                    CompactField(
+                    UnitField(
                         value = draft.duration,
                         onValueChange = { onChange(draft.copy(duration = it)) },
-                        label = "м:сс",
+                        unit = "м:сс",
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Ascii,
                             imeAction = ImeAction.Next
@@ -552,52 +579,58 @@ private fun IntervalDraftCard(
             }
             when (draft.goalType) {
                 0 -> Row {
-                    CompactField(
+                    UnitField(
                         value = draft.hrMin,
                         onValueChange = { onChange(draft.copy(hrMin = it)) },
-                        label = "от, уд/мин",
+                        prefix = "от",
+                        unit = "уд/мин",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    CompactField(
+                    UnitField(
                         value = draft.hrMax,
                         onValueChange = { onChange(draft.copy(hrMax = it)) },
-                        label = "до, уд/мин",
+                        prefix = "до",
+                        unit = "уд/мин",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 1 -> Row {
-                    CompactField(
+                    UnitField(
                         value = draft.paceFrom,
                         onValueChange = { onChange(draft.copy(paceFrom = it)) },
-                        label = "от, м:сс",
+                        prefix = "от",
+                        unit = "м:сс",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    CompactField(
+                    UnitField(
                         value = draft.paceTo,
                         onValueChange = { onChange(draft.copy(paceTo = it)) },
-                        label = "до, м:сс",
+                        prefix = "до",
+                        unit = "м:сс",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                 }
                 2 -> Row {
-                    CompactField(
+                    UnitField(
                         value = draft.speedFrom,
                         onValueChange = { onChange(draft.copy(speedFrom = it)) },
-                        label = "от, км/ч",
+                        prefix = "от",
+                        unit = "км/ч",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    CompactField(
+                    UnitField(
                         value = draft.speedTo,
                         onValueChange = { onChange(draft.copy(speedTo = it)) },
-                        label = "до, км/ч",
+                        prefix = "до",
+                        unit = "км/ч",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
