@@ -7,22 +7,17 @@ import android.graphics.Canvas
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.view.Choreographer
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Recomposer
-import androidx.compose.ui.platform.AndroidUiDispatcher
-import androidx.compose.ui.platform.AndroidUiFrameClock
 import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.pulse.ui.theme.PulseTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 fun snapshotView(view: View): Bitmap? {
@@ -37,14 +32,7 @@ suspend fun renderDetailPage(
     widthPx: Int,
     content: @Composable () -> Unit
 ): Bitmap = withContext(Dispatchers.Main) {
-    val recomposer = Recomposer(
-        AndroidUiDispatcher.Main + AndroidUiFrameClock(Choreographer.getInstance())
-    )
     val view = ComposeView(activity)
-    view.setViewTreeLifecycleOwner(activity)
-    view.setViewTreeViewModelStoreOwner(activity)
-    view.setViewTreeSavedStateRegistryOwner(activity)
-    view.setParentCompositionContext(recomposer)
     view.setContent {
         PulseTheme {
             Surface(color = MaterialTheme.colorScheme.background) {
@@ -52,14 +40,24 @@ suspend fun renderDetailPage(
             }
         }
     }
-    val runJob = launch { recomposer.runRecomposeAndApplyChanges() }
+    // Без окна ComposeView не компонуется и меряется нулевой высотой,
+    // поэтому временно вешаем его в контент активности с прозрачностью 0.
+    val host = FrameLayout(activity).apply { alpha = 0f }
+    val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        ?: error("Нет корневого контейнера активности")
+    root.addView(host, ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT))
+    host.addView(view, ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT))
     try {
-        view.createComposition()
-        view.measure(
-            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        var attempts = 0
+        while (true) {
+            view.measure(widthSpec, heightSpec)
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+            if (view.measuredHeight > 0 || attempts >= 100) break
+            attempts++
+            delay(10)
+        }
         val bitmap = Bitmap.createBitmap(
             view.measuredWidth,
             view.measuredHeight,
@@ -68,9 +66,7 @@ suspend fun renderDetailPage(
         view.draw(Canvas(bitmap))
         bitmap
     } finally {
-        view.disposeComposition()
-        recomposer.cancel()
-        runJob.cancel()
+        root.removeView(host)
     }
 }
 

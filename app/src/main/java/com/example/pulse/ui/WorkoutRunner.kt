@@ -90,7 +90,7 @@ fun WorkoutRunner(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                AverageMetrics("Средние за тренировку", stats.total)
+                AverageMetrics(stats.total)
                 Spacer(Modifier.height(12.dp))
                 SplitsTable(stats, live = false)
                 if (zoneTimes.any { it.seconds > 0 }) {
@@ -253,7 +253,7 @@ fun WorkoutRunner(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                AverageMetrics("Средние за тренировку", stats.total)
+                AverageMetrics(stats.total)
                 Spacer(Modifier.height(12.dp))
                 SplitsTable(stats, live = true)
             }

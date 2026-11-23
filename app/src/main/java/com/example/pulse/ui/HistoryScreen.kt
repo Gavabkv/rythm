@@ -523,40 +523,50 @@ private fun DetailContent(
             Spacer(Modifier.width(4.dp))
             Text(entry.workoutName, style = MaterialTheme.typography.titleLarge)
         }
-        Text(
-            formatDate(entry.startedAt),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                formatDate(entry.startedAt),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (track.size >= 2) {
+                speedTrack.minSpeedKmh?.let { min ->
+                    Spacer(Modifier.width(8.dp))
+                    SpeedTrackLegend(min, speedTrack.maxSpeedKmh ?: min)
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         if (track.size >= 2) {
-            if (mapBitmap != null) {
-                Image(
-                    bitmap = mapBitmap,
-                    contentDescription = "Маршрут",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
+            Box(Modifier.fillMaxWidth()) {
+                if (mapBitmap != null) {
+                    Image(
+                        bitmap = mapBitmap,
+                        contentDescription = "Маршрут",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                } else {
+                    OsmMap(
+                        location = null,
+                        track = track,
+                        trackStyle = trackStyle,
+                        coloredTrack = speedTrack.segments,
+                        fitTrack = true,
+                        fitViewportHeight = MAP_VISIBLE_HEIGHT,
+                        modifier = Modifier.matchParentSize(),
+                        onMapView = onMapView
+                    )
+                }
+                Column(
+                    Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
-            } else {
-                OsmMap(
-                    location = null,
-                    track = track,
-                    trackStyle = trackStyle,
-                    coloredTrack = speedTrack.segments,
-                    fitTrack = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp),
-                    onMapView = onMapView
-                )
-            }
-            speedTrack.minSpeedKmh?.let { min ->
-                Spacer(Modifier.height(6.dp))
-                SpeedTrackLegend(min, speedTrack.maxSpeedKmh ?: min)
+                        .padding(top = MAP_VISIBLE_HEIGHT)
+                ) {
+                    StatsTiles(entry, avgTempC)
+                }
             }
         } else {
             Text(
@@ -564,42 +574,8 @@ private fun DetailContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        Spacer(Modifier.height(12.dp))
-
-        TotalsRow(entry.stats.total)
-        Spacer(Modifier.height(12.dp))
-
-        AverageMetrics("Средние за тренировку", entry.stats.total)
-        Spacer(Modifier.height(12.dp))
-        Row {
-            MiniMetric(
-                Modifier.weight(1f),
-                "Шаг",
-                entry.stats.total.avgStrideMeters?.let { PaceFormat.decimal(it, 2) } ?: "—",
-                "м"
-            )
-            Spacer(Modifier.width(8.dp))
-            MiniMetric(
-                Modifier.weight(1f),
-                "Температура",
-                avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
-                "°C"
-            )
-            Spacer(Modifier.width(8.dp))
-            MiniMetric(
-                Modifier.weight(1f),
-                "Набор",
-                entry.stats.elevation?.gainM?.roundToInt()?.toString() ?: "—",
-                "м"
-            )
-            Spacer(Modifier.width(8.dp))
-            MiniMetric(
-                Modifier.weight(1f),
-                "Спуск",
-                entry.stats.elevation?.lossM?.roundToInt()?.toString() ?: "—",
-                "м"
-            )
+            Spacer(Modifier.height(12.dp))
+            StatsTiles(entry, avgTempC)
         }
         Spacer(Modifier.height(12.dp))
         SplitsTable(entry.stats, live = false)
@@ -667,11 +643,53 @@ private fun DetailContent(
     }
 }
 
+private val MAP_VISIBLE_HEIGHT = 232.dp
+
+@Composable
+private fun StatsTiles(entry: HistoryEntry, avgTempC: Float?) {
+    TotalsRow(entry.stats.total, glass = true)
+    Spacer(Modifier.height(12.dp))
+    AverageMetrics(entry.stats.total, glass = true)
+    Spacer(Modifier.height(12.dp))
+    Row {
+        MiniMetric(
+            Modifier.weight(1f),
+            "Шаг",
+            entry.stats.total.avgStrideMeters?.let { PaceFormat.decimal(it, 2) } ?: "—",
+            "м",
+            glass = true
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Температура",
+            avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
+            "°C",
+            glass = true
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Набор",
+            entry.stats.elevation?.gainM?.roundToInt()?.toString() ?: "—",
+            "м",
+            glass = true
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Спуск",
+            entry.stats.elevation?.lossM?.roundToInt()?.toString() ?: "—",
+            "м",
+            glass = true
+        )
+    }
+}
+
 @Composable
 private fun SpeedTrackLegend(minKmh: Float, maxKmh: Float) {
     Row(
         Modifier
-            .fillMaxWidth()
             .semantics { contentDescription = "Цвет трека — скорость от $minKmh до $maxKmh км/ч" },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -680,21 +698,21 @@ private fun SpeedTrackLegend(minKmh: Float, maxKmh: Float) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             PaceFormat.decimal(minKmh, 1),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
         Box(
             Modifier
-                .weight(1f)
+                .width(48.dp)
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(Brush.horizontalGradient(speedTrackPalette().map { Color(it) }))
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             PaceFormat.decimal(maxKmh, 1),
             style = MaterialTheme.typography.labelSmall,

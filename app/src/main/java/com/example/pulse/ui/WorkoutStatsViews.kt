@@ -26,54 +26,68 @@ import com.example.pulse.workout.SegmentView
 import com.example.pulse.workout.WorkoutStatsSnapshot
 import com.example.pulse.workout.ZoneTime
 
+private val GlassCardColor = Color(0xCFFFFFFF)
+private val GlassValueColor = Color(0xFF1B1B1F)
+private val GlassLabelColor = Color(0xE61B1B1F)
+
 @Composable
-fun TotalsRow(segment: SegmentView) {
+fun TotalsRow(segment: SegmentView, glass: Boolean = false) {
     Row {
         MiniMetric(
             Modifier.weight(1f),
             "Время",
-            PaceFormat.format((segment.elapsedMs / 1000).toInt())
+            PaceFormat.format((segment.elapsedMs / 1000).toInt()),
+            glass = glass
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Дистанция",
             PaceFormat.decimal(segment.distanceMeters / 1000.0, 2),
-            "км"
+            "км",
+            glass = glass
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Темп",
             PaceFormat.paceValue(segment.avgPaceSecPerKm),
-            "мин/км"
+            "мин/км",
+            glass = glass
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Скорость",
             PaceFormat.speedValue(segment.avgSpeedKmh),
-            "км/ч"
+            "км/ч",
+            glass = glass
         )
     }
 }
 
 @Composable
-fun AverageMetrics(label: String, segment: SegmentView) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(Modifier.height(4.dp))
+fun AverageMetrics(segment: SegmentView, glass: Boolean = false) {
     Row {
-        MiniMetric(Modifier.weight(1f), "Пульс", segment.avgHr?.toString() ?: "—")
+        MiniMetric(
+            Modifier.weight(1f),
+            "Пульс",
+            segment.avgHr?.toString() ?: "—",
+            if (segment.avgHr != null) "уд/мин" else null,
+            glass = glass
+        )
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "Каденс", segment.avgCadence?.toString() ?: "—")
+        MiniMetric(
+            Modifier.weight(1f),
+            "Каденс",
+            segment.avgCadence?.toString() ?: "—",
+            if (segment.avgCadence != null) "шаг/мин" else null,
+            glass = glass
+        )
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "Макс", PaceFormat.speedValue(segment.maxSpeedKmh), "км/ч")
+        MiniMetric(Modifier.weight(1f), "Макс", PaceFormat.speedValue(segment.maxSpeedKmh), "км/ч", glass = glass)
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "ССД", PaceFormat.speedValue(segment.avgMovingSpeedKmh), "км/ч")
+        MiniMetric(Modifier.weight(1f), "ССД", PaceFormat.speedValue(segment.avgMovingSpeedKmh), "км/ч", glass = glass)
     }
 }
 
@@ -164,10 +178,20 @@ private fun SplitRow(
 }
 
 @Composable
-fun MiniMetric(modifier: Modifier = Modifier, label: String, value: String, unit: String? = null) {
+fun MiniMetric(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    unit: String? = null,
+    glass: Boolean = false
+) {
+    val labelColor = if (glass) GlassLabelColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val valueColor = if (glass) GlassValueColor else MaterialTheme.colorScheme.onSurface
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(
+            containerColor = if (glass) GlassCardColor else MaterialTheme.colorScheme.surface
+        )
     ) {
         Column(
             Modifier
@@ -178,13 +202,14 @@ fun MiniMetric(modifier: Modifier = Modifier, label: String, value: String, unit
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = labelColor,
                 maxLines = 1
             )
             Row {
                 Text(
                     value,
                     modifier = Modifier.alignByBaseline(),
+                    color = valueColor,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -196,7 +221,7 @@ fun MiniMetric(modifier: Modifier = Modifier, label: String, value: String, unit
                         unit,
                         modifier = Modifier.alignByBaseline(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = labelColor,
                         maxLines = 1
                     )
                 }
