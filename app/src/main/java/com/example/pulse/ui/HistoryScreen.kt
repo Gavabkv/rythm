@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -52,12 +53,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -74,13 +79,17 @@ import com.example.pulse.workout.HrZone
 import com.example.pulse.workout.HrZones
 import com.example.pulse.workout.PaceFormat
 import com.example.pulse.workout.SavedRecording
+import com.example.pulse.workout.SpeedTrack
 import com.example.pulse.workout.ZoneTime
+import com.example.pulse.workout.speedTrackPalette
+import com.example.pulse.workout.speedTrackSegments
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.views.MapView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun HistoryScreen(
@@ -287,6 +296,17 @@ private fun HistoryDetail(
             LocationFix(lat, lon)
         }
     }
+    val speedTrack = remember(rec, trackStyle) {
+        speedTrackSegments(
+            rec.samples,
+            trackStyle.lineColorArgb,
+            ((100 - trackStyle.transparencyPercent) * 255f / 100).roundToInt()
+        )
+    }
+    val avgTempC = remember(rec) {
+        val values = rec.samples.mapNotNull { it.tempC }
+        if (values.isEmpty()) null else values.average().toFloat()
+    }
     val zoneTimes = remember(rec, hrZones) {
         HrZones.zoneTimes(rec.samples, hrZones, rec.periodMs)
     }
@@ -328,6 +348,8 @@ private fun HistoryDetail(
                             onGraphChange = {},
                             hasGraphData = hasGraphData,
                             track = track,
+                            speedTrack = speedTrack,
+                            avgTempC = avgTempC,
                             trackStyle = trackStyle,
                             mapBitmap = mapBitmap,
                             exportError = null,
@@ -384,6 +406,8 @@ private fun HistoryDetail(
         onGraphChange = { graphState = it },
         hasGraphData = hasGraphData,
         track = track,
+        speedTrack = speedTrack,
+        avgTempC = avgTempC,
         trackStyle = trackStyle,
         mapBitmap = null,
         exportError = exportError,
@@ -475,6 +499,8 @@ private fun DetailContent(
     onGraphChange: (HistoryGraphState) -> Unit,
     hasGraphData: Boolean,
     track: List<LocationFix>,
+    speedTrack: SpeedTrack,
+    avgTempC: Float?,
     trackStyle: TrackStyle,
     mapBitmap: ImageBitmap?,
     exportError: String?,
@@ -520,12 +546,17 @@ private fun DetailContent(
                     location = null,
                     track = track,
                     trackStyle = trackStyle,
+                    coloredTrack = speedTrack.segments,
                     fitTrack = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(220.dp),
                     onMapView = onMapView
                 )
+            }
+            speedTrack.minSpeedKmh?.let { min ->
+                Spacer(Modifier.height(6.dp))
+                SpeedTrackLegend(min, speedTrack.maxSpeedKmh ?: min)
             }
         } else {
             Text(
@@ -552,6 +583,22 @@ private fun DetailContent(
         Spacer(Modifier.height(12.dp))
 
         AverageMetrics("Средние за тренировку", entry.stats.total)
+        Spacer(Modifier.height(12.dp))
+        Row {
+            MiniMetric(
+                Modifier.weight(1f),
+                "Шаг",
+                entry.stats.total.avgStrideMeters?.let { PaceFormat.decimal(it, 2) } ?: "—",
+                "м"
+            )
+            Spacer(Modifier.width(8.dp))
+            MiniMetric(
+                Modifier.weight(1f),
+                "Температура",
+                avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
+                "°C"
+            )
+        }
         Spacer(Modifier.height(12.dp))
         SplitsTable(entry.stats, live = false)
 
@@ -615,6 +662,42 @@ private fun DetailContent(
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
         ) { Text("Удалить тренировку") }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun SpeedTrackLegend(minKmh: Float, maxKmh: Float) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Цвет трека — скорость от $minKmh до $maxKmh км/ч" },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "Скорость, км/ч",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            PaceFormat.decimal(minKmh, 1),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(6.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Brush.horizontalGradient(speedTrackPalette().map { Color(it) }))
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            PaceFormat.decimal(maxKmh, 1),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

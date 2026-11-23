@@ -8,6 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.SystemClock
@@ -63,6 +67,21 @@ class PulseEngine(private val app: Application) {
 
     private val _cadence10s = MutableStateFlow<Int?>(null)
     val cadence10s: StateFlow<Int?> = _cadence10s.asStateFlow()
+
+    /** Температура окружающей среды с аппаратного датчика; на большинстве телефонов его нет. */
+    private val _ambientTemp = MutableStateFlow<Float?>(null)
+    val ambientTemp: StateFlow<Float?> = _ambientTemp.asStateFlow()
+
+    private val sensorManager = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val ambientSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE)
+    private var ambientRegistered = false
+    private val ambientListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (!_demoMode.value) _ambientTemp.value = event.values.firstOrNull()
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
 
     private val _speed = MutableStateFlow<SpeedSample?>(null)
     val speed: StateFlow<SpeedSample?> = _speed.asStateFlow()
@@ -225,6 +244,12 @@ class PulseEngine(private val app: Application) {
         if (active) {
             if (cadenceTracker.isAvailable) cadenceTracker.start(scope)
             speedTracker.start()
+            if (ambientSensor != null && !ambientRegistered) {
+                ambientRegistered = true
+                sensorManager.registerListener(
+                    ambientListener, ambientSensor, SensorManager.SENSOR_DELAY_NORMAL
+                )
+            }
             if (seriesJob == null) {
                 seriesJob = scope.launch {
                     while (isActive) {
@@ -238,6 +263,10 @@ class PulseEngine(private val app: Application) {
         } else {
             cadenceTracker.stop()
             speedTracker.stop()
+            if (ambientRegistered) {
+                ambientRegistered = false
+                sensorManager.unregisterListener(ambientListener)
+            }
             seriesJob?.cancel()
             seriesJob = null
         }
@@ -341,6 +370,8 @@ class PulseEngine(private val app: Application) {
                     _cadence.value = cadenceSmoother.offer(now, raw)
                     _cadence10s.value = cadence10Smoother.offer(now, raw)
                 }
+                // Датчика температуры на эмуляторе нет — демо показывает правдоподобное значение.
+                _ambientTemp.value = (18.0 + 2.0 * sin(t / 45.0)).toFloat()
                 delay(settings.sensorPeriodMs.value)
             }
         }
@@ -380,6 +411,7 @@ class PulseEngine(private val app: Application) {
         _cadence10s.value = null
         _speed.value = null
         _location.value = null
+        _ambientTemp.value = null
         _hrPoints.value = emptyList()
         _cadencePoints.value = emptyList()
         _speedPoints.value = emptyList()

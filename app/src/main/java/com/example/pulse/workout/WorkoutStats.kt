@@ -8,7 +8,9 @@ data class SegmentView(
     val avgHr: Int?,
     val avgCadence: Int?,
     val avgPaceSecPerKm: Int?,
-    val avgSpeedKmh: Float?
+    val avgSpeedKmh: Float?,
+    /** Средняя длина шага, м: путь за время с каденсом, делённый на число шагов. */
+    val avgStrideMeters: Float? = null
 )
 
 data class KmSplit(val number: Int, val stats: SegmentView)
@@ -29,6 +31,8 @@ class WorkoutStats {
         private var hrDurationMs = 0L
         private var cadenceSum = 0L
         private var cadenceDurationMs = 0L
+        private var strideDistanceMeters = 0.0
+        private var strideSteps = 0.0
 
         fun add(dtMs: Long, meters: Double, hr: Int?, cadence: Int?) {
             elapsedMs += dtMs
@@ -40,6 +44,10 @@ class WorkoutStats {
             if (cadence != null) {
                 cadenceSum += cadence.toLong() * dtMs
                 cadenceDurationMs += dtMs
+                // Шаги считаем только там, где каденс есть, и путь сопоставляем
+                // с тем же временем — иначе средняя длина шага занижается.
+                strideDistanceMeters += meters
+                strideSteps += cadence * dtMs / 60_000.0
             }
         }
 
@@ -55,6 +63,13 @@ class WorkoutStats {
             },
             avgSpeedKmh = if (distanceMeters >= MIN_PACE_DISTANCE_M && elapsedMs > 0) {
                 (distanceMeters * 3600.0 / elapsedMs).toFloat()
+            } else {
+                null
+            },
+            avgStrideMeters = if (strideSteps >= MIN_STRIDE_STEPS &&
+                strideDistanceMeters >= MIN_STRIDE_DISTANCE_M
+            ) {
+                (strideDistanceMeters / strideSteps).toFloat()
             } else {
                 null
             }
@@ -119,6 +134,8 @@ class WorkoutStats {
     companion object {
         private const val KM_METERS = 1000.0
         private const val MIN_PACE_DISTANCE_M = 50.0
+        private const val MIN_STRIDE_STEPS = 20.0
+        private const val MIN_STRIDE_DISTANCE_M = 20.0
     }
 }
 

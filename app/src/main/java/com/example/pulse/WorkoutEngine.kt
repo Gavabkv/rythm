@@ -479,7 +479,8 @@ class WorkoutEngine(
             longitude = fix?.longitude,
             speedKmh = freshSpeedMps(now)?.times(3.6f),
             cadence = pulse.cadence.value,
-            timestampMs = now
+            timestampMs = now,
+            tempC = pulse.ambientTemp.value
         )
         samples.add(sample)
         praiseAdd(sample)

@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.pulse.R
 import com.example.pulse.location.LocationFix
 import com.example.pulse.settings.TrackStyle
+import com.example.pulse.workout.ColoredTrackSegment
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -72,6 +73,7 @@ fun OsmMap(
     fitTrack: Boolean = false,
     gpsEnabled: Boolean = true,
     trackStyle: TrackStyle = TrackStyle(),
+    coloredTrack: List<ColoredTrackSegment>? = null,
     onMapView: ((MapView) -> Unit)? = null
 ) {
     var mapView by remember { mutableStateOf<MapView?>(null) }
@@ -79,6 +81,7 @@ fun OsmMap(
     // Пока пользователь не сдвинул карту, она сама следует за текущей точкой.
     var follow by remember { mutableStateOf(true) }
     val applied = remember { AppliedTrack() }
+    var coloredApplied by remember { mutableStateOf<List<ColoredTrackSegment>?>(null) }
     val trackColor = trackStyle.lineColorArgb
 
     Box(modifier.clip(RoundedCornerShape(12.dp))) {
@@ -89,10 +92,12 @@ fun OsmMap(
                     setMultiTouchControls(true)
                     controller.setZoom(17.0)
                     controller.setCenter(GeoPoint(55.751244, 37.618423))
-                    val line = Polyline(this)
-                    line.outlinePaint.color = trackColor
-                    line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
-                    overlays.add(line)
+                    if (coloredTrack == null) {
+                        val line = Polyline(this)
+                        line.outlinePaint.color = trackColor
+                        line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
+                        overlays.add(line)
+                    }
                     val marker = Marker(this)
                     marker.icon = ContextCompat.getDrawable(ctx, R.drawable.ic_location_dot)
                     marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -110,22 +115,40 @@ fun OsmMap(
             },
             modifier = Modifier.fillMaxSize(),
             update = { view ->
-                val line = view.overlays.filterIsInstance<Polyline>().firstOrNull()
-                if (line != null) {
-                    // Трек только растёт — добавляем новые точки вместо полной пересборки.
-                    val appendable = applied.count <= track.size &&
-                        (applied.count == 0 || track[applied.count - 1] == applied.last)
-                    if (appendable) {
-                        for (i in applied.count until track.size) {
-                            line.addPoint(GeoPoint(track[i].latitude, track[i].longitude))
+                if (coloredTrack != null) {
+                    // Разноцветный трек истории статичен: пересобираем его только при смене данных.
+                    if (coloredTrack !== coloredApplied) {
+                        view.overlays.removeAll { it is Polyline }
+                        var index = 0
+                        for (segment in coloredTrack) {
+                            if (segment.points.size < 2) continue
+                            val line = Polyline(view)
+                            line.setPoints(segment.points.map { GeoPoint(it.latitude, it.longitude) })
+                            line.outlinePaint.color = segment.colorArgb
+                            line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
+                            // Ниже маркера и копирайта, как и обычная линия.
+                            view.overlays.add(index++, line)
                         }
-                    } else {
-                        line.setPoints(track.map { GeoPoint(it.latitude, it.longitude) })
+                        coloredApplied = coloredTrack
                     }
-                    applied.count = track.size
-                    applied.last = track.lastOrNull()
-                    line.outlinePaint.color = trackColor
-                    line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
+                } else {
+                    val line = view.overlays.filterIsInstance<Polyline>().firstOrNull()
+                    if (line != null) {
+                        // Трек только растёт — добавляем новые точки вместо полной пересборки.
+                        val appendable = applied.count <= track.size &&
+                            (applied.count == 0 || track[applied.count - 1] == applied.last)
+                        if (appendable) {
+                            for (i in applied.count until track.size) {
+                                line.addPoint(GeoPoint(track[i].latitude, track[i].longitude))
+                            }
+                        } else {
+                            line.setPoints(track.map { GeoPoint(it.latitude, it.longitude) })
+                        }
+                        applied.count = track.size
+                        applied.last = track.lastOrNull()
+                        line.outlinePaint.color = trackColor
+                        line.outlinePaint.strokeWidth = trackStyle.widthPx.toFloat()
+                    }
                 }
                 if (fitTrack && !trackFitted && track.size >= 2) {
                     trackFitted = true

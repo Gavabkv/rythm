@@ -143,6 +143,32 @@ class WorkoutStatsTest {
     }
 
     @Test
+    fun averageStrideDividesDistanceBySteps() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, 160, 0.0)
+        for (i in 1..30) stats.onTick(i * 1000L, null, 160, 2.5)
+        val total = stats.snapshot().total
+        // 30 с по 160 шагов/мин — 80 шагов и 75 м пути.
+        assertEquals((75.0 / 80.0).toFloat(), total.avgStrideMeters!!, 1e-4f)
+    }
+
+    @Test
+    fun averageStrideIgnoresTicksWithoutCadence() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, null, 0.0)
+        for (i in 1..30) stats.onTick(i * 1000L, null, null, 2.5)
+        assertNull(stats.snapshot().total.avgStrideMeters)
+    }
+
+    @Test
+    fun averageStrideIsNullWhileTooShort() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, 160, 0.0)
+        for (i in 1..3) stats.onTick(i * 1000L, null, 160, 2.5)
+        assertNull(stats.snapshot().total.avgStrideMeters)
+    }
+
+    @Test
     fun crossingTickContributesSensorDataToBothKilometers() {
         val stats = WorkoutStats()
         stats.onTick(0, null, null, 0.0)

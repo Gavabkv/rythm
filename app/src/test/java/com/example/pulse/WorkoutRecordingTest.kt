@@ -80,6 +80,20 @@ class WorkoutRecordingTest {
     }
 
     @Test
+    fun roundTripsAmbientTemperature() {
+        val samples = listOf(
+            RecordedSample(0, 120, 55.7, 37.6, 6.3f, 170, tempC = 18.5f),
+            RecordedSample(1000, null, null, null, null)
+        )
+        val text = encodeRecording("Температура", 0, 1000, 1000, samples)
+        assertTrue(JSONObject(text).getJSONArray("samples").getJSONObject(0).has("tempC"))
+        val decoded = decodeRecording(File("temp.json"), text)
+        assertEquals(18.5f, decoded.samples[0].tempC!!, 1e-6f)
+        assertNull(decoded.samples[1].tempC)
+        assertEquals(samples, decoded.samples)
+    }
+
+    @Test
     fun decodesLegacyRecordingWithoutCadence() {
         val text = """
             {"workout":"Старая","startedAt":0,"finishedAt":1000,"periodMs":1000,
