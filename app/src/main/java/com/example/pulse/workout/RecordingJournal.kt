@@ -30,11 +30,35 @@ class RecordingJournal(private val dir: File) {
         }
     }
 
+    /** Пишет пачку строк акселерометра; заголовок добавляется при создании файла. */
+    fun appendAccel(lines: String) {
+        if (!dir.isDirectory) return
+        val file = File(dir, ACCEL_NAME)
+        FileOutputStream(file, true).use { out ->
+            if (file.length() == 0L) out.write(ACCEL_HEADER.toByteArray(Charsets.UTF_8))
+            out.write(lines.toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    /** Переносит накопленный акселерометр рядом с сохранённой записью. */
+    fun moveAccelTo(target: File) {
+        val source = File(dir, ACCEL_NAME)
+        if (!source.isFile || source.length() == 0L) return
+        target.delete()
+        if (!source.renameTo(target)) {
+            source.copyTo(target, overwrite = true)
+            source.delete()
+        }
+    }
+
     fun delete() {
         dir.deleteRecursively()
     }
 
     companion object {
+        const val ACCEL_NAME = "accel.csv"
+        private const val ACCEL_HEADER = "t_ms,x_milli,y_milli,z_milli\n"
+
         /** Превращает осиротевшие журналы (процесс убит во время тренировки) в сохранённые записи. */
         fun recoverAll(store: WorkoutRecordingStore, skip: File? = null): Int {
             val pending = store.pendingDir
@@ -56,13 +80,20 @@ class RecordingJournal(private val dir: File) {
                     if (samples.isNotEmpty()) {
                         val startedAt = meta.getLong("startedAt")
                         val periodMs = meta.getLong("periodMs")
-                        store.save(
+                        val saved = store.save(
                             workoutName = meta.getString("workout"),
                             startedAt = startedAt,
                             finishedAt = (samples.last().timestampMs ?: (startedAt + samples.last().elapsedMs)) + periodMs,
                             periodMs = periodMs,
                             samples = samples
                         )
+                        val accel = File(dir, ACCEL_NAME)
+                        if (accel.isFile) {
+                            runCatching {
+                                val target = store.accelFile(saved)
+                                if (!accel.renameTo(target)) accel.copyTo(target, overwrite = true)
+                            }
+                        }
                         recovered++
                     }
                 }.onSuccess { dir.deleteRecursively() }

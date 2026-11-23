@@ -338,6 +338,7 @@ private fun HistoryDetail(
                             onBack = {},
                             onExportGpx = {},
                             onExportFit = {},
+                            onExportAccel = null,
                             onScreenshot = {},
                             onDelete = {}
                         )
@@ -414,6 +415,20 @@ private fun HistoryDetail(
                 }
             }
         },
+        onExportAccel = {
+            if (!entry.hasAccel) {
+                exportError = "Акселерометр для этой записи не сохранялся."
+            } else {
+                viewModel.exportAccel(entry) { intent ->
+                    if (intent == null) {
+                        exportError = "Не удалось экспортировать акселерометр."
+                    } else {
+                        exportError = null
+                        context.startActivity(Intent.createChooser(intent, "Экспорт акселерометра"))
+                    }
+                }
+            }
+        },
         onScreenshot = {
             if (Build.VERSION.SDK_INT < 29 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
@@ -470,6 +485,7 @@ private fun DetailContent(
     onBack: () -> Unit,
     onExportGpx: () -> Unit,
     onExportFit: () -> Unit,
+    onExportAccel: (() -> Unit)?,
     onScreenshot: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -569,6 +585,14 @@ private fun DetailContent(
                 enabled = !exporting,
                 modifier = Modifier.weight(1f)
             ) { Text("Экспорт FIT") }
+        }
+        onExportAccel?.let { exportAccel ->
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = exportAccel,
+                enabled = !exporting,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Экспорт акселерометра (CSV)") }
         }
         exportError?.let { message ->
             Spacer(Modifier.height(4.dp))

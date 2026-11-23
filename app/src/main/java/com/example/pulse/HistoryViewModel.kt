@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pulse.workout.ExportNaming
 import com.example.pulse.workout.FitExport
 import com.example.pulse.workout.GpxExport
 import com.example.pulse.workout.SavedRecording
@@ -27,6 +28,7 @@ data class HistoryEntry(
     val periodMs: Long,
     val sampleCount: Int,
     val hasGps: Boolean,
+    val hasAccel: Boolean,
     val stats: WorkoutStatsSnapshot
 )
 
@@ -56,6 +58,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         periodMs = s.periodMs,
                         sampleCount = s.sampleCount,
                         hasGps = s.hasGps,
+                        hasAccel = s.hasAccel,
                         stats = s.stats
                     )
                 }
@@ -68,7 +71,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     fun delete(entry: HistoryEntry) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { entry.file.delete() }
+            withContext(Dispatchers.IO) { store.deleteRecording(entry.file) }
             refresh()
         }
     }
@@ -105,13 +108,28 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun exportAccel(entry: HistoryEntry, onReady: (Intent?) -> Unit) {
+        if (_exporting.value) return
+        _exporting.value = true
+        viewModelScope.launch {
+            val intent = withContext(Dispatchers.IO) {
+                val source = store.accelFile(entry.file)
+                if (!source.isFile) return@withContext null
+                runCatching {
+                    share(entry, "accel.csv", "text/csv") { target ->
+                        source.copyTo(target, overwrite = true)
+                    }
+                }.getOrNull()
+            }
+            _exporting.value = false
+            onReady(intent)
+        }
+    }
+
     private fun share(entry: HistoryEntry, extension: String, mime: String, write: (File) -> Unit): Intent {
         val app = getApplication<Application>()
         val dir = File(app.cacheDir, "exports").apply { mkdirs() }
-        val name = entry.workoutName
-            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
-            .ifBlank { "Тренировка" }
-        val file = File(dir, "$name-${entry.startedAt}.$extension")
+        val file = File(dir, ExportNaming.fileName(entry.workoutName, entry.startedAt, extension))
         write(file)
         val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
         return Intent(Intent.ACTION_SEND).apply {

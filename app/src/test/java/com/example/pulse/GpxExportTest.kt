@@ -30,7 +30,7 @@ class GpxExportTest {
         )
         val gpx = GpxExport.toGpx(recording(samples))!!
         assertTrue(gpx.contains("<gpx version=\"1.1\""))
-        assertTrue(gpx.contains("<name>Тест &amp; &lt;бег&gt;</name>"))
+        assertTrue(gpx.contains("<name>Тест &amp; &lt;бег&gt; — "))
         assertTrue(gpx.contains("<trkpt lat=\"55.7\" lon=\"37.6\">"))
         assertTrue(gpx.contains("<time>1970-01-01T00:00:00Z</time>"))
         assertTrue(gpx.contains("<time>1970-01-01T00:00:01Z</time>"))

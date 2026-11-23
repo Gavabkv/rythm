@@ -39,6 +39,7 @@ data class RecordingSummary(
     val periodMs: Long,
     val sampleCount: Int,
     val hasGps: Boolean,
+    val hasAccel: Boolean,
     val stats: WorkoutStatsSnapshot
 )
 
@@ -162,12 +163,22 @@ class WorkoutRecordingStore(
                     periodMs = recording.periodMs,
                     sampleCount = recording.samples.size,
                     hasGps = recording.samples.any { it.latitude != null && it.longitude != null },
+                    hasAccel = accelFile(file).isFile,
                     stats = recordingStats(recording)
                 )
             }
             .sortedByDescending { it.startedAt }
 
     fun load(file: File): SavedRecording? = readOrQuarantine(file)
+
+    /** Рядом с записью лежит сырой лог акселерометра для диагностики каденса. */
+    fun accelFile(recordingFile: File): File =
+        File(recordingFile.parentFile, recordingFile.nameWithoutExtension + ".accel.csv")
+
+    fun deleteRecording(file: File) {
+        file.delete()
+        accelFile(file).delete()
+    }
 
     fun exportFiles(): List<File> = recordingFiles()
 

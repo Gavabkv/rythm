@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.example.pulse.ble.BleHeartRateClient
 import com.example.pulse.ble.ConnectionState
@@ -83,6 +84,11 @@ class PulseEngine(private val app: Application) {
 
     private val cadenceSmoother = CadenceSmoother { settings.cadenceSmoothingSec.value }
     private val cadence10Smoother = CadenceSmoother { 10 }
+
+    /** Диагностический приёмник сырых отсчётов; включается только на время записи тренировки. */
+    @Volatile
+    private var accelListener: ((Long, Float, Float, Float) -> Unit)? = null
+
     private val cadenceTracker = CadenceTracker(
         app,
         periodMs = { settings.sensorPeriodMs.value },
@@ -90,6 +96,15 @@ class PulseEngine(private val app: Application) {
             val now = System.currentTimeMillis()
             _cadence.value = cadenceSmoother.offer(now, raw)
             _cadence10s.value = cadence10Smoother.offer(now, raw)
+        },
+        onRawSample = { elapsedMs, x, y, z ->
+            val listener = accelListener
+            if (listener != null) {
+                // Восстанавливаем время отсчёта по метке события: при батчинге
+                // пачка приходит позже, и wall-clock получения смазал бы лог.
+                val wallMs = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - elapsedMs)
+                listener(wallMs, x, y, z)
+            }
         }
     )
     private val speedSmoother = SpeedSmoother { settings.speedSmoothingSec.value }
@@ -199,6 +214,10 @@ class PulseEngine(private val app: Application) {
     fun setWorkoutActive(active: Boolean) {
         workoutActive = active
         updateMonitoring()
+    }
+
+    fun setAccelListener(listener: ((Long, Float, Float, Float) -> Unit)?) {
+        accelListener = listener
     }
 
     private fun updateMonitoring() {

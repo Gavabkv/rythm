@@ -121,4 +121,36 @@ class RecordingJournalTest {
         assertEquals(1, RecordingJournal.recoverAll(store))
         assertEquals(73000L, store().summaries().single().finishedAt)
     }
+
+    @Test
+    fun accelLogWritesHeaderOnlyOnce() {
+        val dir = File(tmp.root, "accel")
+        val journal = RecordingJournal(dir)
+        journal.open("Бег", 1000, 1000)
+        journal.appendAccel("1000,10,-20,30\n")
+        journal.appendAccel("1020,11,-21,31\n")
+        assertEquals(
+            "t_ms,x_milli,y_milli,z_milli\n1000,10,-20,30\n1020,11,-21,31\n",
+            File(dir, RecordingJournal.ACCEL_NAME).readText()
+        )
+    }
+
+    @Test
+    fun recoveryMovesAccelNextToRecording() {
+        val store = store()
+        val dir = File(store.pendingDir, "17000")
+        RecordingJournal(dir).apply {
+            open("С логом", 17000, 1000)
+            append(RecordedSample(0, 140, null, null, null, timestampMs = 17000))
+            appendAccel("17000,10,-20,30\n")
+        }
+        assertEquals(1, RecordingJournal.recoverAll(store))
+        val summary = store.summaries().single()
+        assertTrue(summary.hasAccel)
+        assertEquals(
+            "t_ms,x_milli,y_milli,z_milli\n17000,10,-20,30\n",
+            store.accelFile(summary.file).readText()
+        )
+        assertFalse(dir.exists())
+    }
 }

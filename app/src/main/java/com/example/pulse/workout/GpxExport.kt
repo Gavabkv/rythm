@@ -19,7 +19,9 @@ object GpxExport {
             "<gpx version=\"1.1\" creator=\"Ритм\" xmlns=\"http://www.topografix.com/GPX/1/1\" " +
                 "xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n"
         )
-        sb.append("  <trk>\n    <name>").append(escape(recording.workoutName)).append("</name>\n")
+        sb.append("  <trk>\n    <name>")
+            .append(escape(ExportNaming.trackName(recording.workoutName, recording.startedAt)))
+            .append("</name>\n")
         sb.append("    <trkseg>\n")
         for (sample in points) {
             sb.append("      <trkpt lat=\"").append(sample.latitude)

@@ -135,7 +135,12 @@ class WorkoutEngine(
     val plansSaveError get() = repository.saveError
     private var exitAfterSave = false
 
+    @Volatile
     private var journal: RecordingJournal? = null
+
+    /** Сырые отсчёты акселерометра копятся здесь и пачкой уходят в журнал. */
+    private val accelLock = Any()
+    private var accelBuffer: StringBuilder? = null
 
     private var praiseFrom = 0
     private var praiseHrSum = 0L
@@ -182,6 +187,8 @@ class WorkoutEngine(
         journalExecutor.execute {
             runCatching { newJournal.open(workout.name, now, periodMs) }
         }
+        synchronized(accelLock) { accelBuffer = StringBuilder() }
+        pulse.setAccelListener(::onAccelSample)
         recordTick(now)
         voiceLogic.reset()
         praiseLogic.reset()
@@ -394,7 +401,49 @@ class WorkoutEngine(
         )
     }
 
+    private fun onAccelSample(timestampMs: Long, x: Float, y: Float, z: Float) {
+        val ready = synchronized(accelLock) {
+            val buffer = accelBuffer ?: return
+            buffer.append(timestampMs)
+                .append(',').append((x * 1000f).roundToInt())
+                .append(',').append((y * 1000f).roundToInt())
+                .append(',').append((z * 1000f).roundToInt())
+                .append('\n')
+            if (buffer.length >= ACCEL_MAX_CHARS) {
+                buffer.toString().also { buffer.setLength(0) }
+            } else {
+                null
+            }
+        }
+        if (ready != null) enqueueAccel(ready)
+    }
+
+    private fun flushAccel() {
+        val pending = synchronized(accelLock) {
+            val buffer = accelBuffer ?: return
+            if (buffer.isEmpty()) return
+            buffer.toString().also { buffer.setLength(0) }
+        }
+        enqueueAccel(pending)
+    }
+
+    private fun enqueueAccel(lines: String) {
+        val target = journal ?: return
+        journalExecutor.execute { runCatching { target.appendAccel(lines) } }
+    }
+
+    private fun stopAccel(flush: Boolean) {
+        pulse.setAccelListener(null)
+        val pending = synchronized(accelLock) {
+            val text = if (flush) accelBuffer?.toString().orEmpty() else ""
+            accelBuffer = null
+            text
+        }
+        if (pending.isNotEmpty()) enqueueAccel(pending)
+    }
+
     private fun recordTick(now: Long) {
+        flushAccel()
         if (samples.lastOrNull()?.timestampMs == now) return
         val fix = pulse.location.value?.takeIf { it.isFresh(now) }
         if (fix != null) hasGps = true
@@ -470,8 +519,11 @@ class WorkoutEngine(
                         periodMs = periodMs,
                         samples = snapshot
                     )
-                    recordingStore.saveEncoded(state.startedAt, text).also {
-                        finishedJournal?.let { runCatching { it.delete() } }
+                    recordingStore.saveEncoded(state.startedAt, text).also { saved ->
+                        finishedJournal?.let { j ->
+                            runCatching { j.moveAccelTo(recordingStore.accelFile(saved)) }
+                            runCatching { j.delete() }
+                        }
                     }
                 }
             }
@@ -501,6 +553,7 @@ class WorkoutEngine(
         _recordingError.value = null
         samples.clear()
         resetPraise()
+        stopAccel(flush = false)
         deleteJournal()
         _recording.value = RecordingState.Discarded
     }
@@ -514,6 +567,7 @@ class WorkoutEngine(
     private fun onFinished() {
         ticker?.cancel()
         ticker = null
+        stopAccel(flush = true)
         _zoneTimes.value = HrZones.zoneTimes(
             samples,
             pulse.settings.hrZones(),
@@ -642,6 +696,7 @@ class WorkoutEngine(
         metronomeLogic.reset()
         metronome.update(null)
         voice.clear()
+        stopAccel(flush = false)
         deleteJournal()
         pulse.setWorkoutActive(false)
         WorkoutService.stop(app)
@@ -662,5 +717,6 @@ class WorkoutEngine(
         private const val TRACK_MIN_STEP_M = 2.0
         private const val AUTO_SAVE_MIN_M = 500.0
         private const val PRAISE_WINDOW_MS = 120_000L
+        private const val ACCEL_MAX_CHARS = 64 * 1024
     }
 }
