@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -81,13 +82,14 @@ fun MonitorLive(
     trackStyle: TrackStyle,
     connection: ConnectionState,
     gpsEnabled: Boolean,
+    ambientTemp: Float?,
     onToggleHr: () -> Unit,
     onToggleCadence: () -> Unit,
     onToggleSpeed: () -> Unit,
     onTogglePace: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        SensorStatusRow(connection)
+        SensorStatusRow(connection, ambientTemp)
         Spacer(Modifier.height(6.dp))
         OsmMap(
             location = location,
@@ -175,7 +177,7 @@ fun MonitorLive(
 internal val paceColor = Color(0xFFFFA657)
 
 @Composable
-private fun SensorStatusRow(connection: ConnectionState) {
+private fun SensorStatusRow(connection: ConnectionState, ambientTemp: Float?) {
     val (text, color) = when (connection) {
         is ConnectionState.Connected ->
             "Датчик пульса: ${connection.deviceName}" to MaterialTheme.colorScheme.tertiary
@@ -197,7 +199,22 @@ private fun SensorStatusRow(connection: ConnectionState) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.Filled.Thermostat,
+            contentDescription = "Температура воздуха",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            ambientTemp?.let { "${PaceFormat.decimal(it, 1)} °C" } ?: "—",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
         )
     }
 }

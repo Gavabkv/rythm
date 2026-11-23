@@ -26,6 +26,9 @@ import com.example.pulse.location.SpeedSample
 import com.example.pulse.location.SpeedSmoother
 import com.example.pulse.location.SpeedTracker
 import com.example.pulse.settings.AppSettings
+import com.example.pulse.weather.WeatherClient
+import com.example.pulse.weather.WeatherPolicy
+import com.example.pulse.weather.isPlausibleAirTemperature
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -68,16 +71,29 @@ class PulseEngine(private val app: Application) {
     private val _cadence10s = MutableStateFlow<Int?>(null)
     val cadence10s: StateFlow<Int?> = _cadence10s.asStateFlow()
 
-    /** Температура окружающей среды с аппаратного датчика; на большинстве телефонов его нет. */
+    /**
+     * Температура воздуха: приоритет — аппаратный датчик, иначе текущая погода
+     * из Open-Meteo по точному GPS-фиксу. На большинстве телефонов датчика нет.
+     */
     private val _ambientTemp = MutableStateFlow<Float?>(null)
     val ambientTemp: StateFlow<Float?> = _ambientTemp.asStateFlow()
+
+    private val weatherClient = WeatherClient()
+    private var nextWeatherAttemptAt = 0L
+    private var weatherJob: Job? = null
 
     private val sensorManager = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val ambientSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE)
     private var ambientRegistered = false
+    private var sensorTempAtMs = 0L
     private val ambientListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
-            if (!_demoMode.value) _ambientTemp.value = event.values.firstOrNull()
+            val value = event.values.firstOrNull()
+            // Эмуляторы и «заглушки» отдают мусор вроде −1e33: такие значения не показываем.
+            if (!_demoMode.value && isPlausibleAirTemperature(value)) {
+                sensorTempAtMs = System.currentTimeMillis()
+                _ambientTemp.value = value
+            }
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -137,12 +153,14 @@ class PulseEngine(private val app: Application) {
             _speed.value = raw.copy(speedKmh = kmh, paceSecPerKm = pace)
         },
         onLocation = {
-            _location.value = LocationFix(
+            val fix = LocationFix(
                 it.latitude,
                 it.longitude,
                 it.time,
                 if (it.hasAccuracy()) it.accuracy else null
             )
+            _location.value = fix
+            maybeFetchWeather(fix)
         }
     )
 
@@ -387,6 +405,37 @@ class PulseEngine(private val app: Application) {
         }
     }
 
+    /**
+     * Ждём точный фикс: по грубым точкам погода может оказаться из соседнего района.
+     * При неудаче повторяем через пару минут, при успехе — через 15 минут.
+     */
+    private fun maybeFetchWeather(fix: LocationFix) {
+        if (weatherJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        if (!WeatherPolicy.canRequest(
+                now,
+                nextWeatherAttemptAt,
+                fix.accuracyM,
+                sensorFresh = sensorFresh(now),
+                demoMode = _demoMode.value
+            )
+        ) return
+        val lat = fix.latitude
+        val lon = fix.longitude
+        nextWeatherAttemptAt = now + WeatherPolicy.RETRY_MS
+        weatherJob = scope.launch {
+            val temp = weatherClient.currentTemperature(lat, lon)
+            if (temp != null) {
+                val at = System.currentTimeMillis()
+                if (!_demoMode.value && !sensorFresh(at)) _ambientTemp.value = temp
+                nextWeatherAttemptAt = at + WeatherPolicy.REFRESH_MS
+            }
+        }
+    }
+
+    private fun sensorFresh(nowMs: Long): Boolean =
+        sensorTempAtMs > 0 && nowMs - sensorTempAtMs < WeatherPolicy.SENSOR_FRESH_MS
+
     private fun onHeartRateSample(sample: HeartRateSample) {
         lastHrAt = System.currentTimeMillis()
         _bpm.value = sample.bpm
@@ -412,6 +461,10 @@ class PulseEngine(private val app: Application) {
         _speed.value = null
         _location.value = null
         _ambientTemp.value = null
+        sensorTempAtMs = 0L
+        weatherJob?.cancel()
+        weatherJob = null
+        nextWeatherAttemptAt = 0L
         _hrPoints.value = emptyList()
         _cadencePoints.value = emptyList()
         _speedPoints.value = emptyList()

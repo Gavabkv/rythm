@@ -21,6 +21,7 @@ class PulseViewModel(app: Application) : AndroidViewModel(app) {
     val speed get() = engine.speed
     val location get() = engine.location
     val gpsEnabled get() = engine.gpsEnabled
+    val ambientTemp get() = engine.ambientTemp
     val hrPoints get() = engine.hrPoints
     val cadencePoints get() = engine.cadencePoints
     val speedPoints get() = engine.speedPoints

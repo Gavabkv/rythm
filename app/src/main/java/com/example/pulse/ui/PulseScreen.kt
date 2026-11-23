@@ -60,6 +60,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     val location by pulseViewModel.location.collectAsStateWithLifecycle()
     val connection by pulseViewModel.connection.collectAsStateWithLifecycle()
     val gpsEnabled by pulseViewModel.gpsEnabled.collectAsStateWithLifecycle()
+    val ambientTemp by pulseViewModel.ambientTemp.collectAsStateWithLifecycle()
     val hrPoints by pulseViewModel.hrPoints.collectAsStateWithLifecycle()
     val cadencePoints by pulseViewModel.cadencePoints.collectAsStateWithLifecycle()
     val speedPoints by pulseViewModel.speedPoints.collectAsStateWithLifecycle()
@@ -201,6 +202,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                         trackStyle = trackStyle,
                         connection = connection,
                         gpsEnabled = gpsEnabled,
+                        ambientTemp = ambientTemp,
                         onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
                         onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
                         onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
