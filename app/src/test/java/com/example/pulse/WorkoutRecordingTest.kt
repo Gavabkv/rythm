@@ -94,6 +94,20 @@ class WorkoutRecordingTest {
     }
 
     @Test
+    fun roundTripsAltitude() {
+        val samples = listOf(
+            RecordedSample(0, 120, 55.7, 37.6, null, null, altitudeM = 156.5f),
+            RecordedSample(1000, null, null, null, null)
+        )
+        val text = encodeRecording("Высота", 0, 1000, 1000, samples)
+        assertTrue(JSONObject(text).getJSONArray("samples").getJSONObject(0).has("altM"))
+        val decoded = decodeRecording(File("alt.json"), text)
+        assertEquals(156.5f, decoded.samples[0].altitudeM!!, 1e-6f)
+        assertNull(decoded.samples[1].altitudeM)
+        assertEquals(samples, decoded.samples)
+    }
+
+    @Test
     fun decodesLegacyRecordingWithoutCadence() {
         val text = """
             {"workout":"Старая","startedAt":0,"finishedAt":1000,"periodMs":1000,
@@ -103,6 +117,7 @@ class WorkoutRecordingTest {
         assertEquals(2, decoded.samples.size)
         assertEquals(120, decoded.samples[0].hr)
         assertEquals(null, decoded.samples[0].cadence)
+        assertEquals(null, decoded.samples[0].altitudeM)
         assertEquals(null, decoded.samples[1].hr)
     }
 }

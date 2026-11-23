@@ -275,6 +275,18 @@ class WorkoutStatsTest {
         assertEquals(130, snapshot.total.avgHr)
         assertEquals(160, snapshot.total.avgCadence)
         assertNull(snapshot.total.avgPaceSecPerKm)
+        assertNull(snapshot.elevation)
+    }
+
+    @Test
+    fun recordingStatsComputesElevation() {
+        val samples = (0..3).map { i ->
+            RecordedSample(i * 1000L, null, null, null, null, altitudeM = 100f + i * 5f)
+        }
+        val snapshot = recordingStats(SavedRecording(File("elev.json"), "Горы", 0, 3000, 1000, samples))
+        val elevation = snapshot.elevation!!
+        assertEquals(15.0, elevation.gainM, 1e-9)
+        assertEquals(0.0, elevation.lossM, 1e-9)
     }
 
     @Test

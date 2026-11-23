@@ -577,7 +577,8 @@ private fun DetailContent(
             MiniMetric(
                 Modifier.weight(1f),
                 "Дистанция",
-                formatDistance(entry.stats.total.distanceMeters)
+                PaceFormat.decimal(entry.stats.total.distanceMeters / 1000.0, 2),
+                "км"
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -597,6 +598,20 @@ private fun DetailContent(
                 "Температура",
                 avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
                 "°C"
+            )
+            Spacer(Modifier.width(8.dp))
+            MiniMetric(
+                Modifier.weight(1f),
+                "Набор",
+                entry.stats.elevation?.gainM?.roundToInt()?.toString() ?: "—",
+                "м"
+            )
+            Spacer(Modifier.width(8.dp))
+            MiniMetric(
+                Modifier.weight(1f),
+                "Спуск",
+                entry.stats.elevation?.lossM?.roundToInt()?.toString() ?: "—",
+                "м"
             )
         }
         Spacer(Modifier.height(12.dp))

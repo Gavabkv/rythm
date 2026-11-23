@@ -42,6 +42,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.pow
 import kotlin.random.Random
 
 /**
@@ -93,6 +94,30 @@ class PulseEngine(private val app: Application) {
             if (!_demoMode.value && isPlausibleAirTemperature(value)) {
                 sensorTempAtMs = System.currentTimeMillis()
                 _ambientTemp.value = value
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    /**
+     * Высота для записи тренировки: барометр точнее GPS по перепадам,
+     * если барометра нет — берём высоту из GPS-фиксов.
+     */
+    private val _altitudeM = MutableStateFlow<Float?>(null)
+    val altitudeM: StateFlow<Float?> = _altitudeM.asStateFlow()
+
+    private val pressureSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
+    private var pressureRegistered = false
+    private var baroAtMs = 0L
+    private val pressureListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val altitude = event.values.firstOrNull()
+                ?.takeIf { it in 300f..1100f }
+                ?.let(::pressureToAltitude)
+            if (altitude != null && !_demoMode.value) {
+                baroAtMs = System.currentTimeMillis()
+                _altitudeM.value = altitude
             }
         }
 
@@ -161,6 +186,9 @@ class PulseEngine(private val app: Application) {
             )
             _location.value = fix
             maybeFetchWeather(fix)
+            if (!baroFresh(System.currentTimeMillis()) && it.hasAltitude()) {
+                _altitudeM.value = it.altitude.toFloat()
+            }
         }
     )
 
@@ -268,6 +296,12 @@ class PulseEngine(private val app: Application) {
                     ambientListener, ambientSensor, SensorManager.SENSOR_DELAY_NORMAL
                 )
             }
+            if (pressureSensor != null && !pressureRegistered) {
+                pressureRegistered = true
+                sensorManager.registerListener(
+                    pressureListener, pressureSensor, SensorManager.SENSOR_DELAY_NORMAL
+                )
+            }
             if (seriesJob == null) {
                 seriesJob = scope.launch {
                     while (isActive) {
@@ -285,6 +319,12 @@ class PulseEngine(private val app: Application) {
                 ambientRegistered = false
                 sensorManager.unregisterListener(ambientListener)
             }
+            if (pressureRegistered) {
+                pressureRegistered = false
+                sensorManager.unregisterListener(pressureListener)
+            }
+            baroAtMs = 0L
+            _altitudeM.value = null
             seriesJob?.cancel()
             seriesJob = null
         }
@@ -390,6 +430,7 @@ class PulseEngine(private val app: Application) {
                 }
                 // Датчика температуры на эмуляторе нет — демо показывает правдоподобное значение.
                 _ambientTemp.value = (18.0 + 2.0 * sin(t / 45.0)).toFloat()
+                _altitudeM.value = (120.0 + 8.0 * sin(t / 50.0)).toFloat()
                 delay(settings.sensorPeriodMs.value)
             }
         }
@@ -436,6 +477,12 @@ class PulseEngine(private val app: Application) {
     private fun sensorFresh(nowMs: Long): Boolean =
         sensorTempAtMs > 0 && nowMs - sensorTempAtMs < WeatherPolicy.SENSOR_FRESH_MS
 
+    private fun baroFresh(nowMs: Long): Boolean =
+        baroAtMs > 0 && nowMs - baroAtMs < BARO_FRESH_MS
+
+    private fun pressureToAltitude(hPa: Float): Float =
+        (44330.0 * (1.0 - (hPa / 1013.25).pow(1.0 / 5.255))).toFloat()
+
     private fun onHeartRateSample(sample: HeartRateSample) {
         lastHrAt = System.currentTimeMillis()
         _bpm.value = sample.bpm
@@ -461,7 +508,9 @@ class PulseEngine(private val app: Application) {
         _speed.value = null
         _location.value = null
         _ambientTemp.value = null
+        _altitudeM.value = null
         sensorTempAtMs = 0L
+        baroAtMs = 0L
         weatherJob?.cancel()
         weatherJob = null
         nextWeatherAttemptAt = 0L
@@ -477,5 +526,6 @@ class PulseEngine(private val app: Application) {
         private const val SPEED_STALE_MS = 10_000L
         private const val RECONNECT_BASE_MS = 5_000L
         private const val RECONNECT_MAX_MS = 60_000L
+        private const val BARO_FRESH_MS = 15_000L
     }
 }

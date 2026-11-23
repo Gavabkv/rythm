@@ -138,8 +138,10 @@ fun MiniMetric(modifier: Modifier = Modifier, label: String, value: String, unit
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.Start
         ) {
             Text(
                 label,
@@ -147,20 +149,25 @@ fun MiniMetric(modifier: Modifier = Modifier, label: String, value: String, unit
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
-            Text(
-                value,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-            if (unit != null) {
+            Row {
                 Text(
-                    unit,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    value,
+                    modifier = Modifier.alignByBaseline(),
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
+                if (unit != null) {
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        unit,
+                        modifier = Modifier.alignByBaseline(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

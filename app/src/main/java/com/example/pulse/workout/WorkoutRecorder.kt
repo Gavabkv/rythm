@@ -21,7 +21,9 @@ data class RecordedSample(
     val cadence: Int? = null,
     val timestampMs: Long? = null,
     /** Температура окружающей среды с датчика телефона, °C. */
-    val tempC: Float? = null
+    val tempC: Float? = null,
+    /** Высота: барометр, а при его отсутствии — GPS, м. */
+    val altitudeM: Float? = null
 )
 
 data class SavedRecording(
@@ -54,6 +56,7 @@ fun encodeSample(sample: RecordedSample): JSONObject {
     sample.cadence?.let { obj.put("cadence", it) }
     sample.timestampMs?.let { obj.put("ts", it) }
     sample.tempC?.let { obj.put("tempC", it.toDouble()) }
+    sample.altitudeM?.let { obj.put("altM", it.toDouble()) }
     return obj
 }
 
@@ -65,7 +68,8 @@ fun decodeSample(obj: JSONObject): RecordedSample = RecordedSample(
     speedKmh = if (obj.has("speedKmh")) obj.getDouble("speedKmh").toFloat() else null,
     cadence = if (obj.has("cadence")) obj.getInt("cadence") else null,
     timestampMs = if (obj.has("ts")) obj.getLong("ts") else null,
-    tempC = if (obj.has("tempC")) obj.getDouble("tempC").toFloat() else null
+    tempC = if (obj.has("tempC")) obj.getDouble("tempC").toFloat() else null,
+    altitudeM = if (obj.has("altM")) obj.getDouble("altM").toFloat() else null
 )
 
 fun encodeRecording(

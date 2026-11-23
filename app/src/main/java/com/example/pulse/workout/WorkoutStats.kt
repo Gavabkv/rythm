@@ -19,7 +19,9 @@ data class WorkoutStatsSnapshot(
     val total: SegmentView,
     val currentKmNumber: Int,
     val currentKm: SegmentView,
-    val splits: List<KmSplit>
+    val splits: List<KmSplit>,
+    /** Набор/сброс высоты; null, если в записи нет высот. */
+    val elevation: ElevationStats? = null
 )
 
 class WorkoutStats {
@@ -142,8 +144,10 @@ class WorkoutStats {
 fun recordingStats(recording: SavedRecording): WorkoutStatsSnapshot {
     val stats = WorkoutStats()
     val distance = RecordedDistance()
+    val elevation = ElevationAccumulator()
     for (sample in recording.samples) {
         val timestampMs = sample.timestampMs ?: (recording.startedAt + sample.elapsedMs)
+        elevation.add(sample.altitudeM)
         stats.onTick(
             recording.startedAt + sample.elapsedMs,
             sample.hr,
@@ -152,5 +156,5 @@ fun recordingStats(recording: SavedRecording): WorkoutStatsSnapshot {
             sample.speedKmh?.div(3.6f)
         )
     }
-    return stats.snapshot()
+    return stats.snapshot().copy(elevation = elevation.stats())
 }

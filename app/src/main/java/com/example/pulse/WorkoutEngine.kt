@@ -480,7 +480,8 @@ class WorkoutEngine(
             speedKmh = freshSpeedMps(now)?.times(3.6f),
             cadence = pulse.cadence.value,
             timestampMs = now,
-            tempC = pulse.ambientTemp.value
+            tempC = pulse.ambientTemp.value,
+            altitudeM = pulse.altitudeM.value
         )
         samples.add(sample)
         praiseAdd(sample)
