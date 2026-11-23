@@ -6,6 +6,9 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,16 +31,11 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -251,28 +249,13 @@ fun WorkoutEditor(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
-                        Column(Modifier.padding(8.dp)) {
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "Блок ${blockIndex + 1}",
                                     style = MaterialTheme.typography.titleSmall,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = { blocks.removeAt(blockIndex) }) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = "Удалить блок ${blockIndex + 1}",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "Повторы",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.weight(1f))
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, -1) },
                                     enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
@@ -302,7 +285,7 @@ fun WorkoutEditor(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Next
                                     ),
-                                    modifier = Modifier.width(44.dp).heightIn(min = 48.dp).semantics {
+                                    modifier = Modifier.width(40.dp).heightIn(min = 44.dp).semantics {
                                         contentDescription = "Количество повторов блока ${blockIndex + 1}"
                                     },
                                     decorationBox = { innerTextField ->
@@ -312,10 +295,16 @@ fun WorkoutEditor(
                                                 color = if (repeatFocused) MaterialTheme.colorScheme.primary
                                                 else MaterialTheme.colorScheme.outline,
                                                 shape = RoundedCornerShape(8.dp)
-                                            ).padding(horizontal = 4.dp, vertical = 6.dp),
+                                            ).padding(horizontal = 2.dp, vertical = 4.dp),
                                             contentAlignment = Alignment.Center
                                         ) { innerTextField() }
                                     }
+                                )
+                                Text(
+                                    repeatWord(block.repeat.toIntOrNull() ?: 1),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 4.dp)
                                 )
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, 1) },
@@ -325,6 +314,16 @@ fun WorkoutEditor(
                                     Icon(
                                         Icons.Filled.Add,
                                         contentDescription = "Увеличить повторы блока ${blockIndex + 1}"
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { blocks.removeAt(blockIndex) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "Удалить блок ${blockIndex + 1}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -353,8 +352,11 @@ fun WorkoutEditor(
                                         intervals = block.intervals + newDraft(block.intervals.size + 1)
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Добавить интервал в блок") }
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp)
+                            ) {
+                                Text("Добавить интервал в блок", style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
                 }
@@ -405,8 +407,20 @@ fun WorkoutEditor(
 private fun AddBlockButton(onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-    ) { Text("Добавить блок повторов") }
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(vertical = 2.dp)
+    ) {
+        Text("Добавить блок повторов", style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+private fun repeatWord(value: Int): String {
+    val mod10 = value % 10
+    val mod100 = value % 100
+    return when {
+        mod10 in 2..4 && mod100 !in 12..14 -> "раза"
+        else -> "раз"
+    }
 }
 
 private fun adjustRepeat(blocks: SnapshotStateList<BlockDraft>, index: Int, delta: Int) {
@@ -415,14 +429,13 @@ private fun adjustRepeat(blocks: SnapshotStateList<BlockDraft>, index: Int, delt
     blocks[index] = block.copy(repeat = (value + delta).coerceIn(1, 99).toString())
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntervalDraftCard(
     draft: Draft,
     onChange: (Draft) -> Unit,
     onDelete: () -> Unit
 ) {
-    var goalMenuExpanded by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -482,33 +495,16 @@ private fun IntervalDraftCard(
                     )
                 }
             }
-            ExposedDropdownMenuBox(
-                expanded = goalMenuExpanded,
-                onExpandedChange = { goalMenuExpanded = it }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                OutlinedTextField(
-                    value = goalTypes[draft.goalType],
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Цель") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = goalMenuExpanded) },
-                    modifier = Modifier
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = goalMenuExpanded,
-                    onDismissRequest = { goalMenuExpanded = false }
-                ) {
-                    goalTypes.forEachIndexed { typeIndex, label ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
-                                onChange(draft.copy(goalType = typeIndex))
-                                goalMenuExpanded = false
-                            }
-                        )
-                    }
+                goalTypes.forEachIndexed { typeIndex, label ->
+                    FilterChip(
+                        selected = draft.goalType == typeIndex,
+                        onClick = { onChange(draft.copy(goalType = typeIndex)) },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                    )
                 }
             }
             when (draft.goalType) {

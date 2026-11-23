@@ -2,15 +2,16 @@ package com.example.pulse.ui
 
 import android.view.MotionEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -158,18 +160,24 @@ fun OsmMap(
             }
         )
         if (!fitTrack && !follow && location != null) {
-            SmallFloatingActionButton(
-                onClick = {
-                    follow = true
-                    mapView?.controller?.setCenter(GeoPoint(location.latitude, location.longitude))
-                },
+            // Белая кнопка в стиле штатных кнопок масштаба osmdroid.
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+                    .clickable {
+                        follow = true
+                        mapView?.controller?.setCenter(GeoPoint(location.latitude, location.longitude))
+                    },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Filled.MyLocation,
-                    contentDescription = "Центрировать на текущем положении"
+                    contentDescription = "Центрировать на текущем положении",
+                    tint = Color.Black
                 )
             }
         }
