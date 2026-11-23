@@ -27,4 +27,7 @@ object ExportNaming {
         val stamp = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(startedAt))
         return "${displayName(workoutName)} — $stamp"
     }
+
+    /** Имя файла плана тренировки при передаче: «Интервалы.json». */
+    fun planFileName(workoutName: String): String = "${title(workoutName)}.json"
 }

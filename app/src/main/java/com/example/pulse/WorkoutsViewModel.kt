@@ -1,11 +1,14 @@
 package com.example.pulse
 
 import android.app.Application
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.pulse.backup.BackupManager
+import com.example.pulse.workout.ExportNaming
 import com.example.pulse.workout.Workout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +79,42 @@ class WorkoutsViewModel(
 
     fun exit() = engine.exit()
 
+    /** Готовит файл с планом тренировки для системного диалога «Поделиться». */
+    fun exportPlan(workout: Workout, onReady: (Intent?) -> Unit) {
+        viewModelScope.launch {
+            val intent = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+                    val file = File(dir, ExportNaming.planFileName(workout.name))
+                    file.writeText(engine.exportWorkoutJson(workout))
+                    val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, file.name)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }.getOrNull()
+            }
+            onReady(intent)
+        }
+    }
+
+    /** Добавляет планы из файла; null — файл не распознан. */
+    fun importWorkout(input: InputStream, onDone: (List<String>?) -> Unit) {
+        viewModelScope.launch {
+            val names = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = input.use { it.readBytes() }
+                    if (bytes.size > IMPORT_MAX_BYTES) null
+                    else engine.importWorkoutsJson(String(bytes, Charsets.UTF_8))
+                }.getOrNull()
+            }
+            onDone(names)
+        }
+    }
+
     private val _backupBusy = MutableStateFlow(false)
     val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
 
@@ -106,6 +145,7 @@ class WorkoutsViewModel(
 
     companion object {
         const val SPEED_MAX_AGE_MS = WorkoutEngine.SPEED_MAX_AGE_MS
+        private const val IMPORT_MAX_BYTES = 1_000_000
 
         fun factory(app: Application, pulse: PulseViewModel): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

@@ -160,6 +160,10 @@ class WorkoutEngine(
 
     fun delete(id: String) = repository.delete(id)
 
+    fun exportWorkoutJson(workout: Workout): String = repository.exportWorkoutJson(workout)
+
+    fun importWorkoutsJson(text: String): List<String>? = repository.importWorkoutsJson(text)
+
     fun start(workout: Workout) {
         val now = System.currentTimeMillis()
         synchronized(restoring) {

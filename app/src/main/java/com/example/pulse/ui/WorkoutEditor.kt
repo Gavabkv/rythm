@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -241,6 +243,7 @@ fun WorkoutEditor(
             Spacer(Modifier.height(8.dp))
 
             blocks.forEachIndexed { blockIndex, block ->
+                AddBlockButton(onClick = { blocks.add(blockIndex, newBlockDraft()) })
                 key(block.id) {
                     val repeatInteraction = remember { MutableInteractionSource() }
                     val repeatFocused by repeatInteraction.collectIsFocusedAsState()
@@ -255,15 +258,39 @@ fun WorkoutEditor(
                                     style = MaterialTheme.typography.titleSmall,
                                     modifier = Modifier.weight(1f)
                                 )
+                                IconButton(onClick = { blocks.removeAt(blockIndex) }) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "Удалить блок ${blockIndex + 1}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "Повторы",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 4.dp)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Spacer(Modifier.weight(1f))
+                                IconButton(
+                                    onClick = { adjustRepeat(blocks, blockIndex, -1) },
+                                    enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Remove,
+                                        contentDescription = "Уменьшить повторы блока ${blockIndex + 1}"
+                                    )
+                                }
                                 BasicTextField(
                                     value = block.repeat,
-                                    onValueChange = { blocks[blockIndex] = block.copy(repeat = it) },
+                                    onValueChange = { entered ->
+                                        val digits = entered.filter { it.isDigit() }.take(2)
+                                        blocks.getOrNull(blockIndex)?.let { current ->
+                                            blocks[blockIndex] = current.copy(repeat = digits)
+                                        }
+                                    },
                                     singleLine = true,
                                     interactionSource = repeatInteraction,
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -275,7 +302,7 @@ fun WorkoutEditor(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Next
                                     ),
-                                    modifier = Modifier.width(48.dp).heightIn(min = 48.dp).semantics {
+                                    modifier = Modifier.width(44.dp).heightIn(min = 48.dp).semantics {
                                         contentDescription = "Количество повторов блока ${blockIndex + 1}"
                                     },
                                     decorationBox = { innerTextField ->
@@ -285,19 +312,19 @@ fun WorkoutEditor(
                                                 color = if (repeatFocused) MaterialTheme.colorScheme.primary
                                                 else MaterialTheme.colorScheme.outline,
                                                 shape = RoundedCornerShape(8.dp)
-                                            ).padding(horizontal = 8.dp, vertical = 6.dp),
+                                            ).padding(horizontal = 4.dp, vertical = 6.dp),
                                             contentAlignment = Alignment.Center
                                         ) { innerTextField() }
                                     }
                                 )
-                                IconButton(onClick = { blocks.add(blockIndex, newBlockDraft()) }) {
-                                    Icon(Icons.Filled.Add, contentDescription = "Вставить блок перед блоком ${blockIndex + 1}")
-                                }
-                                IconButton(onClick = { blocks.removeAt(blockIndex) }) {
+                                IconButton(
+                                    onClick = { adjustRepeat(blocks, blockIndex, 1) },
+                                    enabled = (block.repeat.toIntOrNull() ?: 1) < 99,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
                                     Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = "Удалить блок ${blockIndex + 1}",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Icons.Filled.Add,
+                                        contentDescription = "Увеличить повторы блока ${blockIndex + 1}"
                                     )
                                 }
                             }
@@ -333,13 +360,9 @@ fun WorkoutEditor(
                 }
             }
 
-            OutlinedButton(
-                onClick = { blocks.add(newBlockDraft()) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Добавить блок повторов") }
+            AddBlockButton(onClick = { blocks.add(newBlockDraft()) })
             Spacer(Modifier.height(8.dp))
         }
-
         HorizontalDivider()
         error?.let {
             Text(
@@ -376,6 +399,20 @@ fun WorkoutEditor(
             ) { Text("Отмена") }
         }
     }
+}
+
+@Composable
+private fun AddBlockButton(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) { Text("Добавить блок повторов") }
+}
+
+private fun adjustRepeat(blocks: SnapshotStateList<BlockDraft>, index: Int, delta: Int) {
+    val block = blocks.getOrNull(index) ?: return
+    val value = block.repeat.toIntOrNull() ?: 1
+    blocks[index] = block.copy(repeat = (value + delta).coerceIn(1, 99).toString())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

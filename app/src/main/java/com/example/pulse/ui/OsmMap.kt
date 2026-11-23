@@ -1,11 +1,16 @@
 package com.example.pulse.ui
 
+import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -69,6 +74,8 @@ fun OsmMap(
 ) {
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var trackFitted by remember(track) { mutableStateOf(false) }
+    // Пока пользователь не сдвинул карту, она сама следует за текущей точкой.
+    var follow by remember { mutableStateOf(true) }
     val applied = remember { AppliedTrack() }
     val trackColor = trackStyle.lineColorArgb
 
@@ -90,6 +97,11 @@ fun OsmMap(
                     marker.isEnabled = false
                     overlays.add(marker)
                     overlays.add(CopyrightOverlay(ctx))
+                    setOnTouchListener { _, event ->
+                        // Любое перетаскивание пальцем — ручное управление: отключаем автопозиционирование.
+                        if (event.actionMasked == MotionEvent.ACTION_MOVE) follow = false
+                        false
+                    }
                     mapView = this
                     onMapView?.invoke(this)
                 }
@@ -140,11 +152,27 @@ fun OsmMap(
                     val point = GeoPoint(location.latitude, location.longitude)
                     marker.position = point
                     marker.isEnabled = true
-                    if (!fitTrack) view.controller.setCenter(point)
+                    if (!fitTrack && follow) view.controller.setCenter(point)
                 }
                 view.invalidate()
             }
         )
+        if (!fitTrack && !follow && location != null) {
+            SmallFloatingActionButton(
+                onClick = {
+                    follow = true
+                    mapView?.controller?.setCenter(GeoPoint(location.latitude, location.longitude))
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+            ) {
+                Icon(
+                    Icons.Filled.MyLocation,
+                    contentDescription = "Центрировать на текущем положении"
+                )
+            }
+        }
         if (location == null && track.isEmpty()) {
             Text(
                 if (gpsEnabled) "Ожидание GPS…" else "GPS выключен — включите геолокацию",

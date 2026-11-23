@@ -8,6 +8,7 @@ import com.example.pulse.workout.WorkoutBlock
 import com.example.pulse.workout.WorkoutRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +56,39 @@ class WorkoutRepositoryTest {
         assertFalse(repo.importJson("{broken"))
         assertFalse(repo.importJson("""[{"name":"без id"}]"""))
         assertEquals(before, repo.workouts.value)
+    }
+
+    @Test
+    fun exportedPlanImportsAsCopyWithNewId() {
+        val repo = repo()
+        val workout = Workout(
+            "id1",
+            "Интервалы 8х400",
+            listOf(WorkoutBlock(4, listOf(Interval("i1", "Бег", 60, Goal.HeartRate(120, 150)))))
+        )
+        val file = repo.exportWorkoutJson(workout)
+
+        assertEquals(listOf("Интервалы 8х400"), repo.importWorkoutsJson(file))
+
+        val imported = repo.workouts.value.last()
+        assertEquals("Интервалы 8х400", imported.name)
+        assertFalse(imported.id == workout.id)
+        assertEquals(workout.blocks, imported.blocks)
+        // Повторный импорт того же файла добавляет ещё одну копию.
+        assertEquals(listOf("Интервалы 8х400"), repo.importWorkoutsJson(file))
+        assertEquals(2, repo.workouts.value.count { it.name == "Интервалы 8х400" })
+    }
+
+    @Test
+    fun planImportAcceptsSingleObjectAndRejectsGarbage() {
+        val repo = repo()
+        val before = repo.workouts.value.size
+        assertNull(repo.importWorkoutsJson("{broken"))
+        assertEquals(before, repo.workouts.value.size)
+        assertEquals(
+            listOf("Один блок"),
+            repo.importWorkoutsJson("""{"id":"x","name":"Один блок","blocks":[]}""")
+        )
     }
 
     @Test

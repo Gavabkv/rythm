@@ -840,6 +840,24 @@ private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () 
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) restoreUri = uri }
+    val importWorkoutLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+        if (input == null) {
+            Toast.makeText(context, "Не удалось открыть файл", Toast.LENGTH_LONG).show()
+        } else {
+            workoutsViewModel.importWorkout(input) { names ->
+                val message = when {
+                    names == null -> "Не удалось импортировать тренировку: файл не распознан"
+                    names.size == 1 -> "Добавлена тренировка «${names.first()}»"
+                    else -> "Добавлено тренировок: ${names.size}"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     InfoCard(
         "Копия содержит планы тренировок, всю историю записей и настройки. " +
             "Восстановление заменяет планы и настройки данными из копии, а записи истории добавляет к существующим — ничего не удаляется."
@@ -858,6 +876,23 @@ private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () 
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
     ) { Text("Восстановить из копии") }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "Отдельную тренировку можно передать файлом: значок «Поделиться» в списке тренировок. " +
+            "Импорт добавляет планы к существующим и ничего не заменяет.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = {
+            importWorkoutLauncher.launch(
+                arrayOf("application/json", "text/plain", "application/octet-stream")
+            )
+        },
+        enabled = !backupBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("Импортировать тренировку") }
     if (restoreUri != null) {
         AlertDialog(
             onDismissRequest = { restoreUri = null },

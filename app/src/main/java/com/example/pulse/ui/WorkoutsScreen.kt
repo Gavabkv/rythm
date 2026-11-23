@@ -1,8 +1,10 @@
 package com.example.pulse.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -135,6 +139,17 @@ fun WorkoutsScreen(
                 }
             },
             onDelete = workoutsViewModel::delete,
+            onExport = { id ->
+                workouts.find { it.id == id }?.let { workout ->
+                    workoutsViewModel.exportPlan(workout) { intent ->
+                        if (intent == null) {
+                            Toast.makeText(context, "Не удалось подготовить файл тренировки", Toast.LENGTH_LONG).show()
+                        } else {
+                            context.startActivity(Intent.createChooser(intent, "Поделиться тренировкой"))
+                        }
+                    }
+                }
+            },
             saveError = plansSaveError
         )
         is WorkoutsNav.Editor -> WorkoutEditor(
@@ -178,6 +193,7 @@ private fun WorkoutsList(
     onEdit: (String) -> Unit,
     onRun: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onExport: (String) -> Unit,
     saveError: String?
 ) {
     var deleteId by remember { mutableStateOf<String?>(null) }
@@ -208,17 +224,24 @@ private fun WorkoutsList(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onRun(workout.id) }) {
+                        IconButton(onClick = { onExport(workout.id) }, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                Icons.Filled.Share,
+                                contentDescription = "Поделиться тренировкой",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { onRun(workout.id) }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 Icons.Filled.PlayArrow,
                                 contentDescription = "Запустить",
                                 tint = MaterialTheme.colorScheme.tertiary
                             )
                         }
-                        IconButton(onClick = { onEdit(workout.id) }) {
+                        IconButton(onClick = { onEdit(workout.id) }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Filled.Edit, contentDescription = "Редактировать")
                         }
-                        IconButton(onClick = { deleteId = workout.id }) {
+                        IconButton(onClick = { deleteId = workout.id }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 Icons.Filled.Delete,
                                 contentDescription = "Удалить",

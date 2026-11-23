@@ -29,4 +29,10 @@ class ExportNamingTest {
         val name = ExportNaming.trackName("Интервалы", 0L)
         assertTrue(name, Regex("^Интервалы — \\d{2}\\.\\d{2}\\.\\d{4} \\d{2}:\\d{2}$").matches(name))
     }
+
+    @Test
+    fun planFileNameIsReadableAndSafe() {
+        assertEquals("Интервалы 8х400.json", ExportNaming.planFileName("  Интервалы   8х400 "))
+        assertEquals("a_b_.json", ExportNaming.planFileName("a/b:"))
+    }
 }

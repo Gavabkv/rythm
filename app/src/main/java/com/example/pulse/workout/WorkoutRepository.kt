@@ -42,6 +42,26 @@ class WorkoutRepository(context: Context) {
     @Synchronized
     fun exportJson(): String = encode(_workouts.value)
 
+    @Synchronized
+    fun exportWorkoutJson(workout: Workout): String = encode(listOf(workout))
+
+    /**
+     * Добавляет тренировки из файла, не трогая существующие. Принимает массив
+     * тренировок или один объект; импортированные планы получают новые id.
+     * Возвращает названия добавленных или null, если файл не распознан.
+     */
+    @Synchronized
+    fun importWorkoutsJson(text: String): List<String>? {
+        val workouts = runCatching {
+            val trimmed = text.removePrefix("\uFEFF").trim()
+            decode(if (trimmed.startsWith("[")) trimmed else "[$trimmed]")
+        }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+        val imported = workouts.map { it.copy(id = UUID.randomUUID().toString()) }
+        _workouts.update { it + imported }
+        persist()
+        return imported.map { it.name }
+    }
+
     fun validateJson(text: String): Boolean = runCatching { decode(text) }.isSuccess
 
     @Synchronized
