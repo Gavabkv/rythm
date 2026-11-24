@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -72,7 +71,6 @@ fun OsmMap(
     modifier: Modifier = Modifier,
     track: List<LocationFix> = emptyList(),
     fitTrack: Boolean = false,
-    fitViewportHeight: Dp? = null,
     gpsEnabled: Boolean = true,
     trackStyle: TrackStyle = TrackStyle(),
     coloredTrack: List<ColoredTrackSegment>? = null,
@@ -170,25 +168,7 @@ fun OsmMap(
                             box = BoundingBox(box.latNorth, c + minSpan / 2, box.latSouth, c - minSpan / 2)
                         }
                         val fitBox = box.increaseByScale(1.3f)
-                        val visiblePx = fitViewportHeight?.let {
-                            (it.value * view.resources.displayMetrics.density).toInt()
-                        }
-                        if (visiblePx != null && visiblePx in 1 until view.height) {
-                            // Карта выше видимой части (низ скрыт под плитками): вписываем трек
-                            // в верхнюю полосу, расширив бокс по широте во столько же раз.
-                            val centerLat = (fitBox.latNorth + fitBox.latSouth) / 2
-                            val halfLat = (fitBox.latNorth - fitBox.latSouth) / 2 *
-                                (view.height.toFloat() / visiblePx)
-                            view.zoomToBoundingBox(
-                                BoundingBox(centerLat + halfLat, fitBox.lonEast, centerLat - halfLat, fitBox.lonWest),
-                                false
-                            )
-                            view.controller.setCenter(
-                                view.projection.fromPixels(view.width / 2, view.height - visiblePx / 2)
-                            )
-                        } else {
-                            view.zoomToBoundingBox(fitBox, false)
-                        }
+                        view.zoomToBoundingBox(fitBox, false)
                         view.invalidate()
                     }
                     view.post { fit() }

@@ -540,33 +540,28 @@ private fun DetailContent(
         Spacer(Modifier.height(12.dp))
 
         if (track.size >= 2) {
-            Box(Modifier.fillMaxWidth()) {
-                if (mapBitmap != null) {
-                    Image(
-                        bitmap = mapBitmap,
-                        contentDescription = "Маршрут",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize()
-                    )
-                } else {
-                    OsmMap(
-                        location = null,
-                        track = track,
-                        trackStyle = trackStyle,
-                        coloredTrack = speedTrack.segments,
-                        fitTrack = true,
-                        fitViewportHeight = MAP_VISIBLE_HEIGHT,
-                        modifier = Modifier.matchParentSize(),
-                        onMapView = onMapView
-                    )
-                }
-                Column(
-                    Modifier
+            if (mapBitmap != null) {
+                Image(
+                    bitmap = mapBitmap,
+                    contentDescription = "Маршрут",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = MAP_VISIBLE_HEIGHT)
-                ) {
-                    StatsTiles(entry, avgTempC)
-                }
+                        .height(MAP_HEIGHT)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            } else {
+                OsmMap(
+                    location = null,
+                    track = track,
+                    trackStyle = trackStyle,
+                    coloredTrack = speedTrack.segments,
+                    fitTrack = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(MAP_HEIGHT),
+                    onMapView = onMapView
+                )
             }
         } else {
             Text(
@@ -574,9 +569,9 @@ private fun DetailContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(12.dp))
-            StatsTiles(entry, avgTempC)
         }
+        Spacer(Modifier.height(12.dp))
+        StatsTiles(entry, avgTempC)
         Spacer(Modifier.height(12.dp))
         SplitsTable(entry.stats, live = false)
 
@@ -643,45 +638,41 @@ private fun DetailContent(
     }
 }
 
-private val MAP_VISIBLE_HEIGHT = 232.dp
+private val MAP_HEIGHT = 220.dp
 
 @Composable
 private fun StatsTiles(entry: HistoryEntry, avgTempC: Float?) {
-    TotalsRow(entry.stats.total, glass = true)
+    TotalsRow(entry.stats.total)
     Spacer(Modifier.height(12.dp))
-    AverageMetrics(entry.stats.total, glass = true)
+    AverageMetrics(entry.stats.total)
     Spacer(Modifier.height(12.dp))
     Row {
         MiniMetric(
             Modifier.weight(1f),
             "Шаг",
             entry.stats.total.avgStrideMeters?.let { PaceFormat.decimal(it, 2) } ?: "—",
-            "м",
-            glass = true
+            "м"
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Температура",
             avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
-            "°C",
-            glass = true
+            "°C"
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Набор",
             entry.stats.elevation?.gainM?.roundToInt()?.toString() ?: "—",
-            "м",
-            glass = true
+            "м"
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Спуск",
             entry.stats.elevation?.lossM?.roundToInt()?.toString() ?: "—",
-            "м",
-            glass = true
+            "м"
         )
     }
 }
