@@ -72,6 +72,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     val showPace by pulseViewModel.settings.showPace.collectAsStateWithLifecycle()
     val showGraphs by pulseViewModel.settings.showGraphs.collectAsStateWithLifecycle()
     val track by workoutsViewModel.track.collectAsStateWithLifecycle()
+    val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
     val trackStyle by pulseViewModel.settings.trackStyle.collectAsStateWithLifecycle()
     val mapDimPercent by pulseViewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
 
@@ -139,7 +140,10 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     fun permissionGranted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    fun startQuickRecording() = workoutsViewModel.start(quickRecordingWorkout())
+    fun startQuickRecording() {
+        workoutsViewModel.start(quickRecordingWorkout())
+        tab = 1
+    }
 
     val quickStartLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -238,45 +242,38 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
         ) {
             when (tab) {
                 0 -> {
-                    val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
-                    if (runner != null) {
-                        WorkoutRunner(
-                            pulseViewModel = pulseViewModel,
-                            workoutsViewModel = workoutsViewModel,
-                            onExit = { workoutsViewModel.exit() },
-                            exitLabel = "К монитору"
-                        )
-                    } else {
-                        DisposableEffect(Unit) {
-                            pulseViewModel.setMonitorVisible(true)
-                            onDispose { pulseViewModel.setMonitorVisible(false) }
-                        }
-                        MonitorLive(
-                            bpm = bpm,
-                            cadence = cadence,
-                            speed = speed,
-                            location = location,
-                            hrPoints = hrPoints,
-                            cadencePoints = cadencePoints,
-                            speedPoints = speedPoints,
-                            showHr = showHr,
-                            showCadence = showCadence,
-                            showSpeed = showSpeed,
-                            showPace = showPace,
-                            showGraphs = showGraphs,
-                            track = track,
-                            trackStyle = trackStyle,
-                            mapDimPercent = mapDimPercent,
-                            connection = connection,
-                            gpsEnabled = gpsEnabled,
-                            ambientTemp = ambientTemp,
-                            onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
-                            onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
-                            onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
-                            onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) },
-                            onStartRecording = { requestQuickRecording() }
-                        )
+                    DisposableEffect(Unit) {
+                        pulseViewModel.setMonitorVisible(true)
+                        onDispose { pulseViewModel.setMonitorVisible(false) }
                     }
+                    MonitorLive(
+                        bpm = bpm,
+                        cadence = cadence,
+                        speed = speed,
+                        location = location,
+                        hrPoints = hrPoints,
+                        cadencePoints = cadencePoints,
+                        speedPoints = speedPoints,
+                        showHr = showHr,
+                        showCadence = showCadence,
+                        showSpeed = showSpeed,
+                        showPace = showPace,
+                        showGraphs = showGraphs,
+                        track = track,
+                        trackStyle = trackStyle,
+                        mapDimPercent = mapDimPercent,
+                        connection = connection,
+                        gpsEnabled = gpsEnabled,
+                        ambientTemp = ambientTemp,
+                        onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
+                        onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
+                        onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
+                        onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) },
+                        recordingActive = runner != null,
+                        onStartRecording = {
+                            if (runner != null) tab = 1 else requestQuickRecording()
+                        }
+                    )
                 }
                 1 -> WorkoutsScreen(
                     pulseViewModel = pulseViewModel,

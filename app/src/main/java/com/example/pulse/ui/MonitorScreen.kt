@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
@@ -90,6 +91,7 @@ fun MonitorLive(
     onToggleCadence: () -> Unit,
     onToggleSpeed: () -> Unit,
     onTogglePace: () -> Unit,
+    recordingActive: Boolean,
     onStartRecording: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -182,12 +184,12 @@ fun MonitorLive(
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(
-                imageVector = Icons.Filled.FiberManualRecord,
+                imageVector = if (recordingActive) Icons.Filled.PlayArrow else Icons.Filled.FiberManualRecord,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Text("Начать запись")
+            Text(if (recordingActive) "К тренировке" else "Начать запись")
         }
     }
 }

@@ -46,8 +46,7 @@ import com.example.pulse.workout.durationDescription
 fun WorkoutRunner(
     pulseViewModel: PulseViewModel,
     workoutsViewModel: WorkoutsViewModel,
-    onExit: () -> Unit,
-    exitLabel: String = "К списку тренировок"
+    onExit: () -> Unit
 ) {
     val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
     val now by workoutsViewModel.now.collectAsStateWithLifecycle()
@@ -159,7 +158,7 @@ fun WorkoutRunner(
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(exitLabel)
+                Text("К списку тренировок")
             }
         } else {
             val interval = state.workout.intervals[state.index]
@@ -268,16 +267,11 @@ fun WorkoutRunner(
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(
-                    onClick = {
-                        if (state.index + 1 == state.workout.intervals.size) showFinishDialog = true
-                        else workoutsViewModel.advance()
-                    },
+                    onClick = workoutsViewModel::advance,
+                    enabled = state.index + 1 < state.workout.intervals.size,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        if (state.index + 1 == state.workout.intervals.size) "Завершить тренировку"
-                        else "Завершить интервал"
-                    )
+                    Text("Завершить интервал")
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -285,7 +279,7 @@ fun WorkoutRunner(
                 onClick = { showFinishDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Прервать тренировку")
+                Text("Завершить тренировку")
             }
         }
         Spacer(Modifier.height(8.dp))
