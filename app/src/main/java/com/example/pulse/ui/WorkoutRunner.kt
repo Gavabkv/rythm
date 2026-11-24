@@ -61,6 +61,7 @@ fun WorkoutRunner(
 
     var showFinishDialog by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         pulseViewModel.setRunnerVisible(true)
@@ -120,7 +121,7 @@ fun WorkoutRunner(
                                 ) { Text("Сохранить") }
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedButton(
-                                    onClick = workoutsViewModel::discardRecording,
+                                    onClick = { showDiscardDialog = true },
                                     enabled = !saving,
                                     modifier = Modifier.weight(1f)
                                 ) { Text("Не сохранять") }
@@ -298,6 +299,24 @@ fun WorkoutRunner(
             },
             dismissButton = {
                 TextButton(onClick = { showFinishDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("Не сохранять тренировку?") },
+            text = { Text("Запись будет удалена без возможности восстановления.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    workoutsViewModel.discardRecording()
+                    onExit()
+                }) { Text("Не сохранять") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text("Отмена") }
             }
         )
     }
