@@ -62,10 +62,12 @@ class WorkoutStats {
             if (cadence != null) {
                 cadenceSum += cadence.toLong() * dtMs
                 cadenceDurationMs += dtMs
-                // Шаги считаем только там, где каденс есть, и путь сопоставляем
-                // с тем же временем — иначе средняя длина шага занижается.
-                strideDistanceMeters += meters
-                strideSteps += cadence * dtMs / 60_000.0
+                // Шаги считаем только там, где они реально есть, и путь сопоставляем
+                // с тем же временем — иначе стоянка (дрейф GPS) завышает длину шага.
+                if (cadence > 0) {
+                    strideDistanceMeters += meters
+                    strideSteps += cadence * dtMs / 60_000.0
+                }
             }
         }
 

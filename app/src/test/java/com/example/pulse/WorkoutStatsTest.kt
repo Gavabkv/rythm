@@ -161,6 +161,19 @@ class WorkoutStatsTest {
     }
 
     @Test
+    fun averageStrideIgnoresDistanceWithoutSteps() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, 0, 0.0)
+        // 10 с без шагов, но GPS «сдвигает» точку — этот путь не должен
+        // попадать в длину шага.
+        for (i in 1..10) stats.onTick(i * 1000L, null, 0, 1.0)
+        // 30 с по 120 шагов/мин и 2 м/с: 60 м и 60 шагов.
+        for (i in 11..40) stats.onTick(i * 1000L, null, 120, 2.0)
+        val total = stats.snapshot().total
+        assertEquals(1.0f, total.avgStrideMeters!!, 1e-4f)
+    }
+
+    @Test
     fun averageStrideIsNullWhileTooShort() {
         val stats = WorkoutStats()
         stats.onTick(0, null, 160, 0.0)
