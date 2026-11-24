@@ -1,0 +1,437 @@
+package com.example.pulse.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.AvTimer
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.example.pulse.HistoryEntry
+import com.example.pulse.workout.ActivityRecord
+import com.example.pulse.workout.HistoryStats
+import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.PeriodProgress
+import com.example.pulse.workout.PeriodTotals
+import java.time.Month
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val NegativeDelta = Color(0xFFF0616D)
+private val RussianLocale = Locale("ru")
+
+internal fun HistoryEntry.toActivityRecord(): ActivityRecord = ActivityRecord(
+    startedAt = startedAt,
+    distanceMeters = stats.total.distanceMeters,
+    elapsedMs = stats.total.elapsedMs,
+    avgHr = stats.total.avgHr,
+    avgCadence = stats.total.avgCadence
+)
+
+@Composable
+fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
+    val nowMs = remember { System.currentTimeMillis() }
+    val zone = remember { ZoneId.systemDefault() }
+    val records = remember(entries) { entries.map { it.toActivityRecord() } }
+    val overall = remember(records) { HistoryStats.totals(records) }
+    val months = remember(records) { HistoryStats.byMonth(records, zone, nowMs) }
+    val years = remember(records) { HistoryStats.byYear(records, zone, nowMs) }
+    // В списках пропуски без тренировок не показываем: текущий период остаётся всегда.
+    val visibleMonths = remember(months) {
+        months.filterIndexed { index, month -> index == 0 || month.totals.workouts > 0 }
+    }
+    val visibleYears = remember(years) {
+        years.filterIndexed { index, year -> index == 0 || year.totals.workouts > 0 }
+    }
+    val monthProgress = remember(records) { HistoryStats.monthProgress(records, zone, nowMs) }
+    val yearProgress = remember(records) { HistoryStats.yearProgress(records, zone, nowMs) }
+    val maxMonthDistance = visibleMonths.maxOfOrNull { it.totals.distanceMeters } ?: 0.0
+    val maxYearDistance = visibleYears.maxOfOrNull { it.totals.distanceMeters } ?: 0.0
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                }
+                Spacer(Modifier.width(4.dp))
+                Text("Статистика", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        if (entries.isEmpty()) {
+            item {
+                Text(
+                    "Пока нет сохранённых тренировок — статистика появится после первой записи.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            return@LazyColumn
+        }
+
+        item {
+            StatsSectionTitle("Всё время")
+            Row {
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Дистанция",
+                    PaceFormat.decimal(overall.distanceKm, 2),
+                    "км",
+                    icon = Icons.Filled.Straighten
+                )
+                Spacer(Modifier.width(8.dp))
+                val time = durationTile(overall.elapsedMs)
+                MiniMetric(Modifier.weight(1f), "Время", time.first, time.second, icon = Icons.Filled.Timer)
+                Spacer(Modifier.width(8.dp))
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Тренировки",
+                    overall.workouts.toString(),
+                    "шт",
+                    icon = Icons.Filled.FitnessCenter
+                )
+                Spacer(Modifier.width(8.dp))
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Темп",
+                    PaceFormat.paceValue(overall.avgPaceSecPerKm),
+                    "мин/км",
+                    icon = Icons.Filled.AvTimer
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row {
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Скорость",
+                    PaceFormat.speedValue(overall.avgSpeedKmh),
+                    "км/ч",
+                    icon = Icons.Filled.Speed
+                )
+                Spacer(Modifier.width(8.dp))
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Пульс",
+                    overall.avgHr?.toString() ?: "—",
+                    if (overall.avgHr != null) "уд/мин" else null,
+                    icon = Icons.Filled.Favorite
+                )
+                Spacer(Modifier.width(8.dp))
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Каденс",
+                    overall.avgCadence?.toString() ?: "—",
+                    if (overall.avgCadence != null) "шаг/мин" else null,
+                    icon = Icons.AutoMirrored.Filled.DirectionsRun
+                )
+                Spacer(Modifier.width(8.dp))
+                MiniMetric(
+                    Modifier.weight(1f),
+                    "Ср. дист.",
+                    overall.avgDistanceKm?.let { PaceFormat.decimal(it, 2) } ?: "—",
+                    if (overall.avgDistanceKm != null) "км" else null,
+                    icon = Icons.Filled.Route
+                )
+            }
+        }
+
+        item {
+            StatsSectionTitle("Этот месяц — ${monthTitle(months.first().year, months.first().month)}")
+            PeriodTiles(monthProgress.current)
+            Spacer(Modifier.height(6.dp))
+            ProgressComparison(monthProgress, "Прошлый месяц")
+        }
+
+        item {
+            StatsSectionTitle("Этот год — ${months.first().year}")
+            PeriodTiles(yearProgress.current)
+            Spacer(Modifier.height(6.dp))
+            ProgressComparison(yearProgress, "Прошлый год")
+        }
+
+        item { StatsSectionTitle("По месяцам") }
+        itemsIndexed(visibleMonths, key = { _, month -> "m${month.year}-${month.month}" }) { index, month ->
+            PeriodRow(
+                title = monthTitle(month.year, month.month),
+                totals = month.totals,
+                maxDistanceMeters = maxMonthDistance,
+                deltaPercent = deltaTo(month.totals, visibleMonths.getOrNull(index + 1)?.totals)
+            )
+        }
+
+        item { StatsSectionTitle("По годам") }
+        itemsIndexed(visibleYears, key = { _, year -> "y${year.year}" }) { index, year ->
+            PeriodRow(
+                title = year.year.toString(),
+                totals = year.totals,
+                maxDistanceMeters = maxYearDistance,
+                deltaPercent = deltaTo(year.totals, visibleYears.getOrNull(index + 1)?.totals)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatsSectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun PeriodTiles(totals: PeriodTotals) {
+    Row {
+        MiniMetric(
+            Modifier.weight(1f),
+            "Дистанция",
+            PaceFormat.decimal(totals.distanceKm, 2),
+            "км",
+            icon = Icons.Filled.Straighten
+        )
+        Spacer(Modifier.width(8.dp))
+        val time = durationTile(totals.elapsedMs)
+        MiniMetric(Modifier.weight(1f), "Время", time.first, time.second, icon = Icons.Filled.Timer)
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Тренировки",
+            totals.workouts.toString(),
+            "шт",
+            icon = Icons.Filled.FitnessCenter
+        )
+        Spacer(Modifier.width(8.dp))
+        MiniMetric(
+            Modifier.weight(1f),
+            "Темп",
+            PaceFormat.paceValue(totals.avgPaceSecPerKm),
+            "мин/км",
+            icon = Icons.Filled.AvTimer
+        )
+    }
+}
+
+@Composable
+private fun ProgressComparison(progress: PeriodProgress, previousLabel: String) {
+    val previous = progress.previous
+    val previousText = if (previous.workouts == 0) {
+        "$previousLabel: тренировок не было"
+    } else {
+        "$previousLabel: ${PaceFormat.decimal(previous.distanceKm, 2)} км · " +
+            "${workoutsLabel(previous.workouts)} · ${PaceFormat.paceText(previous.avgPaceSecPerKm)}"
+    }
+    Text(
+        previousText,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    val positiveColor = MaterialTheme.colorScheme.tertiary
+    val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val distanceDelta = progress.distanceDeltaPercent
+    val paceDelta = progress.paceDeltaSec
+    if (distanceDelta == null && paceDelta == null) {
+        Text(
+            "Динамику сравним, когда появятся данные за предыдущий период",
+            style = MaterialTheme.typography.bodySmall,
+            color = neutralColor
+        )
+        return
+    }
+    val text = buildAnnotatedString {
+        fun part(label: String, color: Color) {
+            if (length > 0) append("  ·  ")
+            withStyle(SpanStyle(color = color, fontWeight = FontWeight.Medium)) { append(label) }
+        }
+        distanceDelta?.let { d ->
+            val label = when {
+                d > 0 -> "+$d % дистанции"
+                d < 0 -> "$d % дистанции"
+                else -> "дистанция без изменений"
+            }
+            part(label, when {
+                d > 0 -> positiveColor
+                d < 0 -> NegativeDelta
+                else -> neutralColor
+            })
+        }
+        paceDelta?.let { p ->
+            val label = when {
+                p > 0 -> "темп быстрее на $p с/км"
+                p < 0 -> "темп медленнее на ${-p} с/км"
+                else -> "темп без изменений"
+            }
+            part(label, when {
+                p > 0 -> positiveColor
+                p < 0 -> NegativeDelta
+                else -> neutralColor
+            })
+        }
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun PeriodRow(
+    title: String,
+    totals: PeriodTotals,
+    maxDistanceMeters: Double,
+    deltaPercent: Int?
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (totals.workouts == 0) {
+                    Text(
+                        "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        "${PaceFormat.decimal(totals.distanceKm, 2)} км",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (deltaPercent != null) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (deltaPercent > 0) "+$deltaPercent %" else "$deltaPercent %",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = when {
+                                deltaPercent > 0 -> MaterialTheme.colorScheme.tertiary
+                                deltaPercent < 0 -> NegativeDelta
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (totals.workouts == 0) {
+                    "Тренировок нет"
+                } else {
+                    "${workoutsLabel(totals.workouts)} · ${durationText(totals.elapsedMs)} · " +
+                        PaceFormat.paceText(totals.avgPaceSecPerKm)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(3.dp))
+            ) {
+                val fraction = if (maxDistanceMeters > 0) {
+                    (totals.distanceMeters / maxDistanceMeters).toFloat().coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                if (fraction > 0f) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp))
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun deltaTo(current: PeriodTotals, previous: PeriodTotals?): Int? {
+    if (previous == null || previous.distanceMeters < 100.0) return null
+    return ((current.distanceMeters - previous.distanceMeters) / previous.distanceMeters * 100).roundToInt()
+}
+
+private fun monthTitle(year: Int, month: Int): String {
+    val name = Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, RussianLocale)
+    return name.replaceFirstChar { it.titlecase(RussianLocale) } + " " + year
+}
+
+internal fun workoutsLabel(count: Int): String {
+    val mod10 = count % 10
+    val mod100 = count % 100
+    return when {
+        mod10 == 1 && mod100 != 11 -> "$count тренировка"
+        mod10 in 2..4 && mod100 !in 12..14 -> "$count тренировки"
+        else -> "$count тренировок"
+    }
+}
+
+private fun durationText(ms: Long): String {
+    val totalMinutes = ms / 60_000
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return if (hours > 0) "$hours ч $minutes мин" else "$minutes мин"
+}
+
+private fun durationTile(ms: Long): Pair<String, String> {
+    val totalMinutes = ms / 60_000
+    return if (totalMinutes >= 60) {
+        "%d:%02d".format(totalMinutes / 60, totalMinutes % 60) to "ч:мин"
+    } else {
+        totalMinutes.toString() to "мин"
+    }
+}

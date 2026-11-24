@@ -31,6 +31,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.TrendingDown
@@ -79,6 +81,7 @@ import com.example.pulse.HistoryViewModel
 import com.example.pulse.SeriesPoint
 import com.example.pulse.location.LocationFix
 import com.example.pulse.settings.TrackStyle
+import com.example.pulse.workout.HistoryStats
 import com.example.pulse.workout.HrZone
 import com.example.pulse.workout.HrZones
 import com.example.pulse.workout.PaceFormat
@@ -106,9 +109,12 @@ fun HistoryScreen(
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+    var statsOpen by rememberSaveable { mutableStateOf(false) }
     val selected = entries.firstOrNull { it.file.name == selectedName }
 
-    BackHandler(enabled = selectedName != null) { selectedName = null }
+    BackHandler(enabled = selectedName != null || statsOpen) {
+        if (selectedName != null) selectedName = null else statsOpen = false
+    }
 
     LaunchedEffect(selectedName) {
         if (selectedName == null) viewModel.refresh()
@@ -117,6 +123,7 @@ fun HistoryScreen(
     LaunchedEffect(openFileName, entries) {
         if (openFileName != null) {
             entries.firstOrNull { it.file.name == openFileName }?.let {
+                statsOpen = false
                 selectedName = it.file.name
                 onOpened()
             }
@@ -124,10 +131,14 @@ fun HistoryScreen(
     }
 
     val entry = selected
-    if (entry == null) {
-        HistoryList(entries = entries, onOpen = { selectedName = it.file.name })
-    } else {
-        HistoryDetail(
+    when {
+        statsOpen -> HistoryStatsScreen(entries = entries, onBack = { statsOpen = false })
+        entry == null -> HistoryList(
+            entries = entries,
+            onOpen = { selectedName = it.file.name },
+            onOpenStats = { statsOpen = true }
+        )
+        else -> HistoryDetail(
             entry = entry,
             viewModel = viewModel,
             hrZones = hrZones,
@@ -139,7 +150,11 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryList(entries: List<HistoryEntry>, onOpen: (HistoryEntry) -> Unit) {
+private fun HistoryList(
+    entries: List<HistoryEntry>,
+    onOpen: (HistoryEntry) -> Unit,
+    onOpenStats: () -> Unit
+) {
     if (entries.isEmpty()) {
         Column(Modifier.fillMaxSize()) {
             Text(
@@ -151,6 +166,7 @@ private fun HistoryList(entries: List<HistoryEntry>, onOpen: (HistoryEntry) -> U
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
+        item { StatsEntryCard(entries = entries, onClick = onOpenStats) }
         items(entries, key = { it.file.name }) { entry ->
             Card(
                 onClick = { onOpen(entry) },
@@ -171,6 +187,43 @@ private fun HistoryList(entries: List<HistoryEntry>, onOpen: (HistoryEntry) -> U
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StatsEntryCard(entries: List<HistoryEntry>, onClick: () -> Unit) {
+    val totals = remember(entries) { HistoryStats.totals(entries.map { it.toActivityRecord() }) }
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Insights,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Статистика", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Всего ${PaceFormat.decimal(totals.distanceKm, 2)} км · ${workoutsLabel(totals.workouts)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
