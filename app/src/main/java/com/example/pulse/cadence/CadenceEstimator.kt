@@ -3,9 +3,13 @@ package com.example.pulse.cadence
 import kotlin.math.roundToInt
 
 /**
- * Каденс по медиане интервалов между последними шагами.
- * Медиана не даёт одному пропущенному или задвоенному шагу сдвинуть всё показание,
- * в отличие от подсчёта шагов в скользящем окне времени.
+ * Каденс по медиане длительностей страйда (пара шагов).
+ * Интервалы между отдельными шагами «гуляют»: детектор срабатывает на разных
+ * фазах шага, и соседние интервалы чередуются короткий-длинный (у одной и той
+ * же ноги и у разных ног амплитуда отличается). Медиана таких интервалов
+ * прыгает между крайними значениями, а сумма пары подряд идущих интервалов —
+ * полный цикл — стабильна. Медиана пар не даёт одному пропущенному или
+ * задвоенному шагу сдвинуть показание.
  */
 class CadenceEstimator(
     private val idleMs: Long = IDLE_MS,
@@ -21,9 +25,10 @@ class CadenceEstimator(
         if (last != null && timestampMs - last > idleMs) steps.clear()
         // Слишком короткий интервал — это, как правило, второй «подскок» внутри
         // того же шага. Медиана сдвинулась бы к нему, если такие проходят пачками.
-        if (last != null && steps.size >= MIN_FILTER_STEPS) {
+        val previous = steps.lastOrNull()
+        if (previous != null && steps.size >= MIN_FILTER_STEPS) {
             val median = medianInterval()
-            if (median != null && timestampMs - last < median * MIN_INTERVAL_RATIO) return
+            if (median != null && timestampMs - previous < median * MIN_INTERVAL_RATIO) return
         }
         steps.addLast(timestampMs)
         while (steps.size > maxSteps) steps.removeFirst()
@@ -33,20 +38,30 @@ class CadenceEstimator(
     fun cadence(nowMs: Long): Int {
         val last = steps.lastOrNull() ?: return 0
         if (nowMs - last > idleMs || steps.size < 2) return 0
-        val median = medianInterval() ?: return 0
-        return (60_000.0 / median).roundToInt().coerceIn(0, MAX_CADENCE)
+        val stride = medianStrideMs() ?: return 0
+        return (120_000.0 / stride).roundToInt().coerceIn(0, MAX_CADENCE)
+    }
+
+    private fun medianStrideMs(): Double? {
+        val intervals = intervals()
+        if (intervals.isEmpty()) return null
+        if (intervals.size == 1) return intervals[0] * 2.0
+        val pairs = ArrayList<Long>(intervals.size - 1)
+        for (index in 0 until intervals.size - 1) {
+            pairs.add(intervals[index] + intervals[index + 1])
+        }
+        pairs.sort()
+        val middle = pairs.size / 2
+        return if (pairs.size % 2 == 1) {
+            pairs[middle].toDouble()
+        } else {
+            (pairs[middle - 1] + pairs[middle]) / 2.0
+        }
     }
 
     private fun medianInterval(): Double? {
-        if (steps.size < 2) return null
-        val intervals = ArrayList<Long>(steps.size - 1)
-        val iterator = steps.iterator()
-        var previous = iterator.next()
-        while (iterator.hasNext()) {
-            val current = iterator.next()
-            intervals.add(current - previous)
-            previous = current
-        }
+        val intervals = intervals()
+        if (intervals.isEmpty()) return null
         intervals.sort()
         val middle = intervals.size / 2
         return if (intervals.size % 2 == 1) {
@@ -54,6 +69,19 @@ class CadenceEstimator(
         } else {
             (intervals[middle - 1] + intervals[middle]) / 2.0
         }
+    }
+
+    private fun intervals(): MutableList<Long> {
+        val list = ArrayList<Long>(maxOf(steps.size - 1, 0))
+        val iterator = steps.iterator()
+        if (!iterator.hasNext()) return list
+        var previous = iterator.next()
+        while (iterator.hasNext()) {
+            val current = iterator.next()
+            list.add(current - previous)
+            previous = current
+        }
+        return list
     }
 
     fun reset() {

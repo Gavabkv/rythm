@@ -48,6 +48,20 @@ class CadenceEstimatorTest {
     }
 
     @Test
+    fun alternatingStepIntervalsGiveMeanCadence() {
+        // Реальная запись: детектор срабатывает на разных фазах шага, интервалы
+        // чередуются короткий-длинный (380/478 мс при беге в 140 шагов/мин).
+        val estimator = CadenceEstimator()
+        var time = 0L
+        estimator.addStep(time)
+        repeat(14) { index ->
+            time += if (index % 2 == 0) 380L else 478L
+            estimator.addStep(time)
+        }
+        assertEquals(140, estimator.cadence(time + 100))
+    }
+
+    @Test
     fun idleAfterThreeSecondsWithoutSteps() {
         val estimator = steps(0, 500, 1000, 1500)
         assertEquals(120, estimator.cadence(2500))
