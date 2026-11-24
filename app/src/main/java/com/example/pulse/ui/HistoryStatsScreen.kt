@@ -84,36 +84,35 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
     val maxMonthDistance = visibleMonths.maxOfOrNull { it.totals.distanceMeters } ?: 0.0
     val maxYearDistance = visibleYears.maxOfOrNull { it.totals.distanceMeters } ?: 0.0
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+            }
+            Spacer(Modifier.width(4.dp))
+            Text("Статистика", style = MaterialTheme.typography.titleLarge)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 12.dp)
+        ) {
+            if (entries.isEmpty()) {
+                item {
+                    Text(
+                        "Пока нет сохранённых тренировок — статистика появится после первой записи.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Spacer(Modifier.width(4.dp))
-                Text("Статистика", style = MaterialTheme.typography.titleLarge)
+                return@LazyColumn
             }
-        }
-        if (entries.isEmpty()) {
-            item {
-                Text(
-                    "Пока нет сохранённых тренировок — статистика появится после первой записи.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            return@LazyColumn
-        }
 
-        item {
+            item {
             StatsSectionTitle("Всё время")
             Row {
                 MiniMetric(
@@ -211,6 +210,7 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
                 maxDistanceMeters = maxYearDistance,
                 deltaPercent = deltaTo(year.totals, visibleYears.getOrNull(index + 1)?.totals)
             )
+        }
         }
     }
 }
@@ -420,18 +420,21 @@ internal fun workoutsLabel(count: Int): String {
     }
 }
 
-private fun durationText(ms: Long): String {
-    val totalMinutes = ms / 60_000
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return if (hours > 0) "$hours ч $minutes мин" else "$minutes мин"
+/** До часа — минуты, до суток — ч:мм:сс, больше суток — ч:мм без секунд. */
+internal fun durationText(ms: Long): String {
+    val (value, unit) = durationTile(ms)
+    return if (unit != null) "$value $unit" else value
 }
 
-private fun durationTile(ms: Long): Pair<String, String> {
-    val totalMinutes = ms / 60_000
-    return if (totalMinutes >= 60) {
-        "%d:%02d".format(totalMinutes / 60, totalMinutes % 60) to "ч:мин"
+internal fun durationTile(ms: Long): Pair<String, String?> {
+    val minutes = ms / 60_000
+    if (minutes < 60) return minutes.toString() to "мин"
+    val totalSeconds = ms / 1000
+    val hours = totalSeconds / 3600
+    val minutesInHour = totalSeconds % 3600 / 60
+    return if (hours > 24) {
+        "%d:%02d".format(hours, minutesInHour) to null
     } else {
-        totalMinutes.toString() to "мин"
+        "%d:%02d:%02d".format(hours, minutesInHour, totalSeconds % 60) to null
     }
 }
