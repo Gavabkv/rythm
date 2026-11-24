@@ -75,6 +75,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
     val trackStyle by pulseViewModel.settings.trackStyle.collectAsStateWithLifecycle()
     val mapDimPercent by pulseViewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
+    val praiseWords by pulseViewModel.settings.voicePraiseWord.collectAsStateWithLifecycle()
 
     val corePermissions = remember {
         buildList {
@@ -284,6 +285,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                     hrZones = pulseViewModel.settings.hrZones(),
                     trackStyle = trackStyle,
                     mapDimPercent = mapDimPercent,
+                    praiseWords = praiseWords,
                     openFileName = historyOpenFile,
                     onOpened = { historyOpenFile = null }
                 )

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.TrendingDown
@@ -81,19 +82,23 @@ import com.example.pulse.HistoryViewModel
 import com.example.pulse.SeriesPoint
 import com.example.pulse.location.LocationFix
 import com.example.pulse.settings.TrackStyle
+import com.example.pulse.workout.HighlightWorkout
 import com.example.pulse.workout.HistoryStats
 import com.example.pulse.workout.HrZone
 import com.example.pulse.workout.HrZones
 import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.WorkoutHighlights
 import com.example.pulse.workout.SavedRecording
 import com.example.pulse.workout.SpeedTrack
 import com.example.pulse.workout.ZoneTime
 import com.example.pulse.workout.speedTrackPalette
 import com.example.pulse.workout.speedTrackSegments
+import com.example.pulse.voice.pickRandomWord
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.views.MapView
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -104,6 +109,7 @@ fun HistoryScreen(
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
     mapDimPercent: Int = 0,
+    praiseWords: String = "вы молодец",
     openFileName: String? = null,
     onOpened: () -> Unit = {}
 ) {
@@ -140,6 +146,8 @@ fun HistoryScreen(
         )
         else -> HistoryDetail(
             entry = entry,
+            entries = entries,
+            praiseWords = praiseWords,
             viewModel = viewModel,
             hrZones = hrZones,
             trackStyle = trackStyle,
@@ -300,6 +308,8 @@ private fun metricsSummary(entry: HistoryEntry): String {
 @Composable
 private fun HistoryDetail(
     entry: HistoryEntry,
+    entries: List<HistoryEntry>,
+    praiseWords: String,
     viewModel: HistoryViewModel,
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
@@ -311,6 +321,15 @@ private fun HistoryDetail(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+
+    val highlightText = remember(entry.file, entries, praiseWords) {
+        val current = entry.toHighlightWorkout()
+        val others = entries
+            .filter { it.file.name != entry.file.name }
+            .map { it.toHighlightWorkout() }
+        WorkoutHighlights.detect(current, others, ZoneId.systemDefault())
+            ?.let { WorkoutHighlights.describe(it, pickRandomWord(praiseWords)) }
+    }
 
     var recording by remember(entry.file) { mutableStateOf<SavedRecording?>(null) }
     var loadFailed by remember(entry.file) { mutableStateOf(false) }
@@ -410,6 +429,7 @@ private fun HistoryDetail(
                             track = track,
                             speedTrack = speedTrack,
                             avgTempC = avgTempC,
+                            highlightText = highlightText,
                             trackStyle = trackStyle,
                             mapDimPercent = mapDimPercent,
                             mapBitmap = mapBitmap,
@@ -469,6 +489,7 @@ private fun HistoryDetail(
         track = track,
         speedTrack = speedTrack,
         avgTempC = avgTempC,
+        highlightText = highlightText,
         trackStyle = trackStyle,
         mapDimPercent = mapDimPercent,
         mapBitmap = null,
@@ -563,6 +584,7 @@ private fun DetailContent(
     track: List<LocationFix>,
     speedTrack: SpeedTrack,
     avgTempC: Float?,
+    highlightText: String?,
     trackStyle: TrackStyle,
     mapDimPercent: Int,
     mapBitmap: ImageBitmap?,
@@ -633,6 +655,10 @@ private fun DetailContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        highlightText?.let {
+            Spacer(Modifier.height(12.dp))
+            HighlightCard(it)
         }
         Spacer(Modifier.height(12.dp))
         StatsTiles(entry, avgTempC)
@@ -742,6 +768,30 @@ private fun StatsTiles(entry: HistoryEntry, avgTempC: Float?) {
             "м",
             icon = Icons.Filled.TrendingDown
         )
+    }
+}
+
+private fun HistoryEntry.toHighlightWorkout(): HighlightWorkout =
+    HighlightWorkout(startedAt = startedAt, total = stats.total, splits = stats.splits)
+
+@Composable
+private fun HighlightCard(text: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

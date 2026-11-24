@@ -1,7 +1,7 @@
 package com.example.pulse
 
-import com.example.pulse.ui.durationText
-import com.example.pulse.ui.durationTile
+import com.example.pulse.workout.durationText
+import com.example.pulse.workout.durationTile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

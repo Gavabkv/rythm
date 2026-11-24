@@ -47,6 +47,8 @@ import com.example.pulse.workout.HistoryStats
 import com.example.pulse.workout.PaceFormat
 import com.example.pulse.workout.PeriodProgress
 import com.example.pulse.workout.PeriodTotals
+import com.example.pulse.workout.durationText
+import com.example.pulse.workout.durationTile
 import java.time.Month
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -417,24 +419,5 @@ internal fun workoutsLabel(count: Int): String {
         mod10 == 1 && mod100 != 11 -> "$count тренировка"
         mod10 in 2..4 && mod100 !in 12..14 -> "$count тренировки"
         else -> "$count тренировок"
-    }
-}
-
-/** До часа — минуты, до суток — ч:мм:сс, больше суток — ч:мм без секунд. */
-internal fun durationText(ms: Long): String {
-    val (value, unit) = durationTile(ms)
-    return if (unit != null) "$value $unit" else value
-}
-
-internal fun durationTile(ms: Long): Pair<String, String?> {
-    val minutes = ms / 60_000
-    if (minutes < 60) return minutes.toString() to "мин"
-    val totalSeconds = ms / 1000
-    val hours = totalSeconds / 3600
-    val minutesInHour = totalSeconds % 3600 / 60
-    return if (hours > 24) {
-        "%d:%02d".format(hours, minutesInHour) to null
-    } else {
-        "%d:%02d:%02d".format(hours, minutesInHour, totalSeconds % 60) to null
     }
 }
