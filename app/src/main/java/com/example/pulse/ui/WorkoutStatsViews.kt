@@ -7,9 +7,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.AvTimer
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,7 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,28 +49,32 @@ fun TotalsRow(segment: SegmentView) {
         MiniMetric(
             Modifier.weight(1f),
             "Время",
-            PaceFormat.format((segment.elapsedMs / 1000).toInt())
+            PaceFormat.format((segment.elapsedMs / 1000).toInt()),
+            icon = Icons.Filled.Timer
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Дистанция",
             PaceFormat.decimal(segment.distanceMeters / 1000.0, 2),
-            "км"
+            "км",
+            icon = Icons.Filled.Straighten
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Темп",
             PaceFormat.paceValue(segment.avgPaceSecPerKm),
-            "мин/км"
+            "мин/км",
+            icon = Icons.Filled.AvTimer
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Скорость",
             PaceFormat.speedValue(segment.avgSpeedKmh),
-            "км/ч"
+            "км/ч",
+            icon = Icons.Filled.Speed
         )
     }
 }
@@ -65,19 +86,33 @@ fun AverageMetrics(segment: SegmentView) {
             Modifier.weight(1f),
             "Пульс",
             segment.avgHr?.toString() ?: "—",
-            if (segment.avgHr != null) "уд/мин" else null
+            if (segment.avgHr != null) "уд/мин" else null,
+            icon = Icons.Filled.Favorite
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Каденс",
             segment.avgCadence?.toString() ?: "—",
-            if (segment.avgCadence != null) "шаг/мин" else null
+            if (segment.avgCadence != null) "шаг/мин" else null,
+            icon = Icons.AutoMirrored.Filled.DirectionsRun
         )
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "Макс", PaceFormat.speedValue(segment.maxSpeedKmh), "км/ч")
+        MiniMetric(
+            Modifier.weight(1f),
+            "Макс",
+            PaceFormat.speedValue(segment.maxSpeedKmh),
+            "км/ч",
+            icon = Icons.Filled.Bolt
+        )
         Spacer(Modifier.width(8.dp))
-        MiniMetric(Modifier.weight(1f), "ССД", PaceFormat.speedValue(segment.avgMovingSpeedKmh), "км/ч")
+        MiniMetric(
+            Modifier.weight(1f),
+            "ССД",
+            PaceFormat.speedValue(segment.avgMovingSpeedKmh),
+            "км/ч",
+            icon = Icons.Filled.TrendingUp
+        )
     }
 }
 
@@ -172,8 +207,11 @@ fun MiniMetric(
     modifier: Modifier = Modifier,
     label: String,
     value: String,
-    unit: String? = null
+    unit: String? = null,
+    icon: ImageVector? = null
 ) {
+    val iconPainter = icon?.let { rememberVectorPainter(it) }
+    val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -181,6 +219,24 @@ fun MiniMetric(
         Column(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .wrapContentHeight(Alignment.CenterVertically)
+                // Иконка-водяной знак рисуется фоном: она крупнее плитки,
+                // свисает к правому нижнему углу и обрезается краем карточки,
+                // но не участвует в раскладке — текст остаётся по центру.
+                .drawBehind {
+                    val painter = iconPainter ?: return@drawBehind
+                    val side = 64.dp.toPx()
+                    val overflow = side * 0.22f
+                    translate(
+                        left = size.width - side + overflow,
+                        top = size.height - side + overflow
+                    ) {
+                        with(painter) {
+                            draw(Size(side, side), colorFilter = ColorFilter.tint(iconTint))
+                        }
+                    }
+                }
                 .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.Start
         ) {

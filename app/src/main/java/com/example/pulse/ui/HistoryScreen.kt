@@ -30,6 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -651,28 +655,32 @@ private fun StatsTiles(entry: HistoryEntry, avgTempC: Float?) {
             Modifier.weight(1f),
             "Шаг",
             entry.stats.total.avgStrideMeters?.let { PaceFormat.decimal(it, 2) } ?: "—",
-            "м"
+            "м",
+            icon = Icons.AutoMirrored.Filled.DirectionsWalk
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Температура",
             avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
-            "°C"
+            "°C",
+            icon = Icons.Filled.Thermostat
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Набор",
             entry.stats.elevation?.gainM?.roundToInt()?.toString() ?: "—",
-            "м"
+            "м",
+            icon = Icons.Filled.Terrain
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
             "Спуск",
             entry.stats.elevation?.lossM?.roundToInt()?.toString() ?: "—",
-            "м"
+            "м",
+            icon = Icons.Filled.TrendingDown
         )
     }
 }
