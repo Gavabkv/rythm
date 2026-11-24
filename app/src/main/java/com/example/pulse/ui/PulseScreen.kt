@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pulse.HistoryViewModel
 import com.example.pulse.PulseViewModel
 import com.example.pulse.WorkoutsViewModel
+import com.example.pulse.workout.quickRecordingWorkout
 
 @Composable
 fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
@@ -132,6 +133,61 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     var historyOpenFile by rememberSaveable { mutableStateOf<String?>(null) }
     val settingsStateHolder = rememberSaveableStateHolder()
 
+    var pendingQuickStart by remember { mutableStateOf(false) }
+    var warnQuickStart by remember { mutableStateOf(false) }
+
+    fun permissionGranted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    fun startQuickRecording() = workoutsViewModel.start(quickRecordingWorkout())
+
+    val quickStartLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val start = pendingQuickStart
+        pendingQuickStart = false
+        if (!start) return@rememberLauncherForActivityResult
+        val btOk = Build.VERSION.SDK_INT < 31 ||
+            permissionGranted(Manifest.permission.BLUETOOTH_CONNECT)
+        if (!btOk && !permissionGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            warnQuickStart = true
+        } else {
+            startQuickRecording()
+        }
+    }
+
+    fun requestQuickRecording() {
+        val missing = corePermissions.filterNot { permissionGranted(it) }
+        if (missing.isEmpty()) {
+            startQuickRecording()
+        } else {
+            pendingQuickStart = true
+            quickStartLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    if (warnQuickStart) {
+        AlertDialog(
+            onDismissRequest = { warnQuickStart = false },
+            title = { Text("Нет доступа к датчикам") },
+            text = {
+                Text(
+                    "Без разрешений на Bluetooth и геолокацию запись пойдёт " +
+                        "без пульса, каденса и GPS-трека. Всё равно начать?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    warnQuickStart = false
+                    startQuickRecording()
+                }) { Text("Начать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { warnQuickStart = false }) { Text("Отмена") }
+            }
+        )
+    }
+
     val savedFile by workoutsViewModel.savedFile.collectAsStateWithLifecycle()
     LaunchedEffect(savedFile) {
         val file = savedFile ?: return@LaunchedEffect
@@ -182,34 +238,45 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
         ) {
             when (tab) {
                 0 -> {
-                    DisposableEffect(Unit) {
-                        pulseViewModel.setMonitorVisible(true)
-                        onDispose { pulseViewModel.setMonitorVisible(false) }
+                    val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
+                    if (runner != null) {
+                        WorkoutRunner(
+                            pulseViewModel = pulseViewModel,
+                            workoutsViewModel = workoutsViewModel,
+                            onExit = { workoutsViewModel.exit() },
+                            exitLabel = "К монитору"
+                        )
+                    } else {
+                        DisposableEffect(Unit) {
+                            pulseViewModel.setMonitorVisible(true)
+                            onDispose { pulseViewModel.setMonitorVisible(false) }
+                        }
+                        MonitorLive(
+                            bpm = bpm,
+                            cadence = cadence,
+                            speed = speed,
+                            location = location,
+                            hrPoints = hrPoints,
+                            cadencePoints = cadencePoints,
+                            speedPoints = speedPoints,
+                            showHr = showHr,
+                            showCadence = showCadence,
+                            showSpeed = showSpeed,
+                            showPace = showPace,
+                            showGraphs = showGraphs,
+                            track = track,
+                            trackStyle = trackStyle,
+                            mapDimPercent = mapDimPercent,
+                            connection = connection,
+                            gpsEnabled = gpsEnabled,
+                            ambientTemp = ambientTemp,
+                            onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
+                            onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
+                            onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
+                            onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) },
+                            onStartRecording = { requestQuickRecording() }
+                        )
                     }
-                    MonitorLive(
-                        bpm = bpm,
-                        cadence = cadence,
-                        speed = speed,
-                        location = location,
-                        hrPoints = hrPoints,
-                        cadencePoints = cadencePoints,
-                        speedPoints = speedPoints,
-                        showHr = showHr,
-                        showCadence = showCadence,
-                        showSpeed = showSpeed,
-                        showPace = showPace,
-                        showGraphs = showGraphs,
-                        track = track,
-                        trackStyle = trackStyle,
-                        mapDimPercent = mapDimPercent,
-                        connection = connection,
-                        gpsEnabled = gpsEnabled,
-                        ambientTemp = ambientTemp,
-                        onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
-                        onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
-                        onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
-                        onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) }
-                    )
                 }
                 1 -> WorkoutsScreen(
                     pulseViewModel = pulseViewModel,

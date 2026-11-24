@@ -35,6 +35,23 @@ data class Interval(
     val goal: Goal?
 )
 
+/**
+ * Тренировка для кнопки «Начать запись» на мониторе: один блок, один интервал
+ * без ограничения по времени и без цели — запись идёт, пока её не остановят.
+ */
+fun quickRecordingWorkout(): Workout = Workout(
+    id = QUICK_RECORDING_ID,
+    name = "Свободная запись",
+    blocks = listOf(
+        WorkoutBlock(
+            repeat = 1,
+            intervals = listOf(Interval(QUICK_RECORDING_ID + "-0", "Запись", null, null))
+        )
+    )
+)
+
+const val QUICK_RECORDING_ID = "quick-recording"
+
 sealed interface Goal {
     data class HeartRate(val minBpm: Int, val maxBpm: Int) : Goal
     data class Pace(val minSecPerKm: Int, val maxSecPerKm: Int) : Goal

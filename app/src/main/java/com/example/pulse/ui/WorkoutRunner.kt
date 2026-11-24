@@ -46,7 +46,8 @@ import com.example.pulse.workout.durationDescription
 fun WorkoutRunner(
     pulseViewModel: PulseViewModel,
     workoutsViewModel: WorkoutsViewModel,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    exitLabel: String = "К списку тренировок"
 ) {
     val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
     val now by workoutsViewModel.now.collectAsStateWithLifecycle()
@@ -158,7 +159,7 @@ fun WorkoutRunner(
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("К списку тренировок")
+                Text(exitLabel)
             }
         } else {
             val interval = state.workout.intervals[state.index]

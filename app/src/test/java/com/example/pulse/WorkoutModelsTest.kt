@@ -4,6 +4,7 @@ import com.example.pulse.workout.Goal
 import com.example.pulse.workout.Interval
 import com.example.pulse.workout.Workout
 import com.example.pulse.workout.WorkoutBlock
+import com.example.pulse.workout.quickRecordingWorkout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -60,5 +61,16 @@ class WorkoutModelsTest {
         val fast = Interval("f", "Быстро", 30, Goal.Speed(14f, 16f))
         val workout = Workout("id", "Тест", listOf(WorkoutBlock(2, listOf(fast))))
         assertEquals(listOf(fast, fast), workout.intervals)
+    }
+
+    @Test
+    fun quickRecordingIsSingleEndlessIntervalWithoutGoal() {
+        val workout = quickRecordingWorkout()
+        assertEquals("Свободная запись", workout.name)
+        assertEquals(1, workout.intervals.size)
+        val interval = workout.intervals.single()
+        assertNull(interval.durationSeconds)
+        assertNull(interval.goal)
+        assertNull(workout.repeatInfo(0))
     }
 }

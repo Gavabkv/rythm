@@ -24,9 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -87,7 +89,8 @@ fun MonitorLive(
     onToggleHr: () -> Unit,
     onToggleCadence: () -> Unit,
     onToggleSpeed: () -> Unit,
-    onTogglePace: () -> Unit
+    onTogglePace: () -> Unit,
+    onStartRecording: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         SensorStatusRow(connection, ambientTemp)
@@ -172,6 +175,19 @@ fun MonitorLive(
                 }
             }
             Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = onStartRecording,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Filled.FiberManualRecord,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Начать запись")
         }
     }
 }

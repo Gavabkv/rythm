@@ -200,10 +200,6 @@ private fun WorkoutsList(
 
     Column(Modifier.fillMaxSize()) {
         saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
-            Text("Новая тренировка")
-        }
-        Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f)) {
             items(workouts, key = { it.id }) { workout ->
                 Card(
@@ -260,6 +256,10 @@ private fun WorkoutsList(
                     )
                 }
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
+            Text("Создать план тренировки")
         }
     }
 
