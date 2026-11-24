@@ -110,6 +110,11 @@ class AppSettings(context: Context) {
     )
     val trackStyle: StateFlow<TrackStyle> = _trackStyle.asStateFlow()
 
+    private val _mapDimPercent = MutableStateFlow(
+        prefs.getInt(KEY_MAP_DIM_PERCENT, DEFAULT_MAP_DIM_PERCENT).coerceIn(0, MAX_MAP_DIM_PERCENT)
+    )
+    val mapDimPercent: StateFlow<Int> = _mapDimPercent.asStateFlow()
+
     private val _cadenceSmoothingSec = MutableStateFlow(prefs.getInt(KEY_CADENCE_SMOOTHING_SEC, 0))
     val cadenceSmoothingSec: StateFlow<Int> = _cadenceSmoothingSec.asStateFlow()
 
@@ -282,6 +287,12 @@ class AppSettings(context: Context) {
         _trackStyle.update { it.copy(color = color) }
     }
 
+    fun setMapDimPercent(value: Int) {
+        val percent = value.coerceIn(0, MAX_MAP_DIM_PERCENT)
+        prefs.edit().putInt(KEY_MAP_DIM_PERCENT, percent).apply()
+        _mapDimPercent.value = percent
+    }
+
     fun setCadenceSmoothingSec(value: Int) {
         prefs.edit().putInt(KEY_CADENCE_SMOOTHING_SEC, value).apply()
         _cadenceSmoothingSec.value = value
@@ -366,6 +377,7 @@ class AppSettings(context: Context) {
             .put(KEY_TRACK_WIDTH_PX, style.widthPx)
             .put(KEY_TRACK_TRANSPARENCY_PERCENT, style.transparencyPercent)
             .put(KEY_TRACK_COLOR, style.color)
+            .put(KEY_MAP_DIM_PERCENT, _mapDimPercent.value)
             .put(KEY_CADENCE_SMOOTHING_SEC, _cadenceSmoothingSec.value)
             .put(KEY_SPEED_SMOOTHING_SEC, _speedSmoothingSec.value)
             .put(KEY_DEMO_UNLOCKED, _demoUnlocked.value)
@@ -406,6 +418,7 @@ class AppSettings(context: Context) {
         values.put(KEY_TRACK_WIDTH_PX, values.getInt(KEY_TRACK_WIDTH_PX).coerceIn(TrackStyle.MIN_WIDTH_PX, TrackStyle.MAX_WIDTH_PX))
         values.put(KEY_TRACK_TRANSPARENCY_PERCENT, values.getInt(KEY_TRACK_TRANSPARENCY_PERCENT).coerceIn(0, 100))
         values.put(KEY_TRACK_COLOR, values.getInt(KEY_TRACK_COLOR) or 0xFF000000.toInt())
+        values.put(KEY_MAP_DIM_PERCENT, values.getInt(KEY_MAP_DIM_PERCENT).coerceIn(0, MAX_MAP_DIM_PERCENT))
         for (key in listOf(KEY_VOICE_GUIDANCE_VOLUME_PERCENT, KEY_VOICE_KILOMETER_VOLUME_PERCENT, KEY_VOICE_OTHER_VOLUME_PERCENT, KEY_METRONOME_VOLUME_PERCENT)) {
             values.put(key, values.getInt(key).coerceIn(0, 100))
         }
@@ -470,6 +483,7 @@ class AppSettings(context: Context) {
         _showPace.value = values.getBoolean(KEY_SHOW_PACE)
         _showGraphs.value = values.getBoolean(KEY_SHOW_GRAPHS)
         _trackStyle.value = TrackStyle(values.getInt(KEY_TRACK_WIDTH_PX), values.getInt(KEY_TRACK_TRANSPARENCY_PERCENT), values.getInt(KEY_TRACK_COLOR))
+        _mapDimPercent.value = values.getInt(KEY_MAP_DIM_PERCENT)
         _cadenceSmoothingSec.value = values.getInt(KEY_CADENCE_SMOOTHING_SEC)
         _speedSmoothingSec.value = values.getInt(KEY_SPEED_SMOOTHING_SEC)
         _demoUnlocked.value = values.getBoolean(KEY_DEMO_UNLOCKED)
@@ -482,6 +496,8 @@ class AppSettings(context: Context) {
     }
 
     private companion object {
+        const val DEFAULT_MAP_DIM_PERCENT = 35
+        const val MAX_MAP_DIM_PERCENT = 90
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_VOICE_ENABLED = "voice_enabled"
         const val KEY_VOICE_GUIDANCE_VOLUME_PERCENT = "voice_guidance_volume_percent"
@@ -503,6 +519,7 @@ class AppSettings(context: Context) {
         const val KEY_TRACK_WIDTH_PX = "track_width_px"
         const val KEY_TRACK_TRANSPARENCY_PERCENT = "track_transparency_percent"
         const val KEY_TRACK_COLOR = "track_color"
+        const val KEY_MAP_DIM_PERCENT = "map_dim_percent"
         const val KEY_CADENCE_SMOOTHING_SEC = "cadence_smoothing_sec"
         const val KEY_SPEED_SMOOTHING_SEC = "speed_smoothing_sec"
         const val KEY_DEMO_UNLOCKED = "demo_unlocked"

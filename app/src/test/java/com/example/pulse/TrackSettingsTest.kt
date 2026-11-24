@@ -118,11 +118,26 @@ class TrackSettingsTest {
     @Test
     fun restoreClampsOutOfRangeAppearanceValues() {
         val settings = settings()
-        settings.importJson(JSONObject().put("track_width_px", 0).put("track_transparency_percent", 150))
+        settings.importJson(
+            JSONObject().put("track_width_px", 0).put("track_transparency_percent", 150)
+                .put("map_dim_percent", 150)
+        )
         assertEquals(1, settings.trackStyle.value.widthPx)
         assertEquals(100, settings.trackStyle.value.transparencyPercent)
+        assertEquals(90, settings.mapDimPercent.value)
         assertEquals(1, settings.exportJson().getInt("track_width_px"))
         assertEquals(100, settings.exportJson().getInt("track_transparency_percent"))
+    }
+
+    @Test
+    fun mapDimPercentPersistsAndRestores() {
+        val settings = settings()
+        assertEquals(35, settings.mapDimPercent.value)
+        settings.setMapDimPercent(60)
+        assertEquals(60, settings.exportJson().getInt("map_dim_percent"))
+        settings.importJson(JSONObject().put("map_dim_percent", 20))
+        assertEquals(20, settings.mapDimPercent.value)
+        assertEquals(20, settings().mapDimPercent.value)
     }
 
     @Test
@@ -275,7 +290,7 @@ class TrackSettingsTest {
         target.importJson(source.exportJson())
         val reloaded = settings(targetPrefs).exportJson()
         val expected = source.exportJson()
-        assertEquals(34, expected.length())
+        assertEquals(35, expected.length())
         assertEquals(true, target.voiceEnabled.value)
         assertEquals(false, target.keepScreenOn.value)
         assertEquals(0, target.age.value)

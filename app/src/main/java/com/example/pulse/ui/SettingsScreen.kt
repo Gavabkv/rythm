@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
@@ -128,8 +129,9 @@ internal enum class SettingsPage(val title: String, val description: String, val
     HR_ZONES("Пульсовые зоны", "Расчёт по возрасту или ручные границы", ROOT),
     TRAINING("Тренировка", "Автопауза и метроном каденса", ROOT),
     METRONOME("Метроном каденса", "Ритм шагов для достижения цели интервала", TRAINING),
-    DISPLAY("Экран", "Графики, линия трека и постоянная подсветка", ROOT),
+    DISPLAY("Экран", "Графики, линия трека, карта и постоянная подсветка", ROOT),
     TRACK("Линия трека", "Толщина, прозрачность и цвет на карте монитора и сохранённой тренировки", DISPLAY),
+    MAP("Карта", "Затемнение подложки, чтобы линия трека оставалась яркой", DISPLAY),
     ABOUT("О приложении", "Версия, работа в фоне и резервная копия", ROOT),
     BACKUP("Резервная копия", "Сохранение и восстановление тренировок и настроек", ABOUT);
 
@@ -204,6 +206,7 @@ fun SettingsScreen(
                     SettingsPage.HR_ZONES -> HrZonesSection(viewModel)
                     SettingsPage.DISPLAY -> DisplaySettings(viewModel)
                     SettingsPage.TRACK -> TrackSettings(viewModel)
+                    SettingsPage.MAP -> MapSettings(viewModel)
                     SettingsPage.BACKUP -> BackupSettings(workoutsViewModel, onRestored)
                     SettingsPage.ABOUT -> {
                         AboutSettings(viewModel)
@@ -238,6 +241,7 @@ private fun SettingsCategoryCard(page: SettingsPage, onClick: () -> Unit) {
         SettingsPage.HR_ZONES -> Icons.Filled.Favorite
         SettingsPage.DISPLAY -> Icons.Filled.PhoneAndroid
         SettingsPage.TRACK -> Icons.Filled.Route
+        SettingsPage.MAP -> Icons.Filled.Map
         SettingsPage.BACKUP -> Icons.Filled.Backup
         SettingsPage.ABOUT -> Icons.Filled.Info
     }
@@ -832,6 +836,58 @@ private fun TrackSettings(viewModel: PulseViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun MapSettings(viewModel: PulseViewModel) {
+    val dim by viewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
+    val style by viewModel.settings.trackStyle.collectAsStateWithLifecycle()
+    Text("Предпросмотр", style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    Card(Modifier.fillMaxWidth()) {
+        Canvas(
+            Modifier.fillMaxWidth().height(88.dp).semantics {
+                contentDescription = "Пример затемнения карты"
+            }
+        ) {
+            val cell = 12.dp.toPx()
+            drawRect(Color(0xFFE3E6E9))
+            for (row in 0..(size.height / cell).toInt()) {
+                for (column in 0..(size.width / cell).toInt()) {
+                    if ((row + column) % 2 == 0) {
+                        drawRect(
+                            Color(0xFFF8F9FA),
+                            topLeft = Offset(column * cell, row * cell),
+                            size = Size(cell, cell)
+                        )
+                    }
+                }
+            }
+            drawRect(Color.Black.copy(alpha = dim / 100f))
+            val path = Path().apply {
+                moveTo(size.width * 0.08f, size.height * 0.72f)
+                lineTo(size.width * 0.3f, size.height * 0.3f)
+                lineTo(size.width * 0.65f, size.height * 0.65f)
+                lineTo(size.width * 0.92f, size.height * 0.22f)
+            }
+            drawPath(path, Color(style.lineColorArgb), style = Stroke(width = style.widthPx.toFloat()))
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Text("Затемнение карты: $dim%", style = MaterialTheme.typography.titleSmall)
+    Slider(
+        value = dim.toFloat(),
+        onValueChange = { viewModel.settings.setMapDimPercent(it.roundToInt()) },
+        valueRange = 0f..90f,
+        steps = 8,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Затемнение карты" }
+    )
+    Text(
+        "Подложка карты темнеет, а линия трека остаётся такой же яркой: 0% — карта как есть, " +
+            "90% — почти скрыта.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable

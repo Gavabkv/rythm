@@ -100,6 +100,7 @@ fun HistoryScreen(
     viewModel: HistoryViewModel,
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
+    mapDimPercent: Int = 0,
     openFileName: String? = null,
     onOpened: () -> Unit = {}
 ) {
@@ -131,6 +132,7 @@ fun HistoryScreen(
             viewModel = viewModel,
             hrZones = hrZones,
             trackStyle = trackStyle,
+            mapDimPercent = mapDimPercent,
             onBack = { selectedName = null }
         )
     }
@@ -248,6 +250,7 @@ private fun HistoryDetail(
     viewModel: HistoryViewModel,
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
+    mapDimPercent: Int,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -355,6 +358,7 @@ private fun HistoryDetail(
                             speedTrack = speedTrack,
                             avgTempC = avgTempC,
                             trackStyle = trackStyle,
+                            mapDimPercent = mapDimPercent,
                             mapBitmap = mapBitmap,
                             exportError = null,
                             capturing = false,
@@ -413,6 +417,7 @@ private fun HistoryDetail(
         speedTrack = speedTrack,
         avgTempC = avgTempC,
         trackStyle = trackStyle,
+        mapDimPercent = mapDimPercent,
         mapBitmap = null,
         exportError = exportError,
         capturing = capturing,
@@ -506,6 +511,7 @@ private fun DetailContent(
     speedTrack: SpeedTrack,
     avgTempC: Float?,
     trackStyle: TrackStyle,
+    mapDimPercent: Int,
     mapBitmap: ImageBitmap?,
     exportError: String?,
     capturing: Boolean,
@@ -561,6 +567,7 @@ private fun DetailContent(
                     trackStyle = trackStyle,
                     coloredTrack = speedTrack.segments,
                     fitTrack = true,
+                    mapDimPercent = mapDimPercent,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(MAP_HEIGHT),

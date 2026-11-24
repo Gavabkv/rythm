@@ -80,6 +80,7 @@ fun MonitorLive(
     showGraphs: Boolean,
     track: List<LocationFix>,
     trackStyle: TrackStyle,
+    mapDimPercent: Int,
     connection: ConnectionState,
     gpsEnabled: Boolean,
     ambientTemp: Float?,
@@ -95,6 +96,7 @@ fun MonitorLive(
             location = location,
             track = track,
             trackStyle = trackStyle,
+            mapDimPercent = mapDimPercent,
             gpsEnabled = gpsEnabled,
             modifier = Modifier
                 .fillMaxWidth()

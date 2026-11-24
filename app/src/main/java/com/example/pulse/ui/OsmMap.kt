@@ -1,5 +1,7 @@
 package com.example.pulse.ui
 
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,8 +40,10 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
+import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 
 // The standard tile.openstreetmap.org server blocks this network's IP range,
@@ -65,12 +69,29 @@ private class AppliedTrack {
     var last: LocationFix? = null
 }
 
+/** Затемняет тайлы карты, не трогая линию трека: рисуется до полилиний. */
+private class DimOverlay : Overlay() {
+    var dimPercent = 0
+    private val paint = Paint().apply {
+        color = android.graphics.Color.BLACK
+        style = Paint.Style.FILL
+    }
+
+    override fun draw(canvas: Canvas, projection: Projection) {
+        if (dimPercent <= 0) return
+        paint.alpha = dimPercent * 255 / 100
+        canvas.drawRect(0f, 0f, projection.intrinsicScreenRect.width().toFloat(),
+            projection.intrinsicScreenRect.height().toFloat(), paint)
+    }
+}
+
 @Composable
 fun OsmMap(
     location: LocationFix?,
     modifier: Modifier = Modifier,
     track: List<LocationFix> = emptyList(),
     fitTrack: Boolean = false,
+    mapDimPercent: Int = 0,
     gpsEnabled: Boolean = true,
     trackStyle: TrackStyle = TrackStyle(),
     coloredTrack: List<ColoredTrackSegment>? = null,
@@ -92,6 +113,8 @@ fun OsmMap(
                     setMultiTouchControls(true)
                     controller.setZoom(17.0)
                     controller.setCenter(GeoPoint(55.751244, 37.618423))
+                    // Слой затемнения добавляем первым, чтобы полилинии рисовались поверх него.
+                    overlays.add(DimOverlay())
                     if (coloredTrack == null) {
                         val line = Polyline(this)
                         line.outlinePaint.color = trackColor
@@ -115,11 +138,20 @@ fun OsmMap(
             },
             modifier = Modifier.fillMaxSize(),
             update = { view ->
+                view.overlays.filterIsInstance<DimOverlay>().firstOrNull()?.let { dim ->
+                    if (dim.dimPercent != mapDimPercent) {
+                        dim.dimPercent = mapDimPercent
+                        view.invalidate()
+                    }
+                }
                 if (coloredTrack != null) {
                     // Разноцветный трек истории статичен: пересобираем его только при смене данных.
                     if (coloredTrack !== coloredApplied) {
                         view.overlays.removeAll { it is Polyline }
-                        var index = 0
+                        // Вставляем поверх слоя затемнения, иначе он приглушит и трек.
+                        var index = view.overlays.indexOfFirst { it is DimOverlay }.let {
+                            if (it >= 0) it + 1 else 0
+                        }
                         for (segment in coloredTrack) {
                             if (segment.points.size < 2) continue
                             val line = Polyline(view)

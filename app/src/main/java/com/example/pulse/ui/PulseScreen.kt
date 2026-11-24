@@ -72,6 +72,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     val showGraphs by pulseViewModel.settings.showGraphs.collectAsStateWithLifecycle()
     val track by workoutsViewModel.track.collectAsStateWithLifecycle()
     val trackStyle by pulseViewModel.settings.trackStyle.collectAsStateWithLifecycle()
+    val mapDimPercent by pulseViewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
 
     val corePermissions = remember {
         buildList {
@@ -200,6 +201,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                         showGraphs = showGraphs,
                         track = track,
                         trackStyle = trackStyle,
+                        mapDimPercent = mapDimPercent,
                         connection = connection,
                         gpsEnabled = gpsEnabled,
                         ambientTemp = ambientTemp,
@@ -217,6 +219,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                     viewModel = historyViewModel,
                     hrZones = pulseViewModel.settings.hrZones(),
                     trackStyle = trackStyle,
+                    mapDimPercent = mapDimPercent,
                     openFileName = historyOpenFile,
                     onOpened = { historyOpenFile = null }
                 )

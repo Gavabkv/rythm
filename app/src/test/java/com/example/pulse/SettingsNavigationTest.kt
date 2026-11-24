@@ -65,9 +65,10 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun displayGroupsTrackAppearance() {
-        assertEquals(listOf(SettingsPage.TRACK), SettingsPage.DISPLAY.children)
+    fun displayGroupsTrackAndMapAppearance() {
+        assertEquals(listOf(SettingsPage.TRACK, SettingsPage.MAP), SettingsPage.DISPLAY.children)
         assertEquals(SettingsPage.DISPLAY, SettingsPage.TRACK.parent)
+        assertEquals(SettingsPage.DISPLAY, SettingsPage.MAP.parent)
     }
 
     @Test
