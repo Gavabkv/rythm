@@ -238,13 +238,13 @@ fun WorkoutRunner(
             Spacer(Modifier.height(12.dp))
 
             Row {
-                RowMetric(Modifier.weight(1f), "Пульс", bpm?.toString() ?: "—", "уд/мин")
+                MiniMetric(Modifier.weight(1f), "Пульс", bpm?.toString() ?: "—", "уд/мин")
                 Spacer(Modifier.width(4.dp))
-                RowMetric(Modifier.weight(1f), "Каденс", cadence?.toString() ?: "—", "шаг/мин")
+                MiniMetric(Modifier.weight(1f), "Каденс", cadence?.toString() ?: "—", "шаг/мин")
                 Spacer(Modifier.width(4.dp))
-                RowMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
+                MiniMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
                 Spacer(Modifier.width(4.dp))
-                RowMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
+                MiniMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
             }
 
             Spacer(Modifier.height(12.dp))
@@ -407,35 +407,3 @@ private fun PauseBanner(auto: Boolean) {
     }
 }
 
-@Composable
-private fun RowMetric(modifier: Modifier = Modifier, label: String, value: String, unit: String) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-            Text(
-                value,
-                fontSize = 14.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-            Text(
-                unit,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-    }
-}
