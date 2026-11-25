@@ -109,9 +109,7 @@ fun HistoryScreen(
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
     mapDimPercent: Int = 0,
-    praiseWords: String = "вы молодец",
-    openFileName: String? = null,
-    onOpened: () -> Unit = {}
+    praiseWords: String = "вы молодец"
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -124,16 +122,6 @@ fun HistoryScreen(
 
     LaunchedEffect(selectedName) {
         if (selectedName == null) viewModel.refresh()
-    }
-
-    LaunchedEffect(openFileName, entries) {
-        if (openFileName != null) {
-            entries.firstOrNull { it.file.name == openFileName }?.let {
-                statsOpen = false
-                selectedName = it.file.name
-                onOpened()
-            }
-        }
     }
 
     val entry = selected

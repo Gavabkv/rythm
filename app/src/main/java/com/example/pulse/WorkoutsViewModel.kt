@@ -58,8 +58,8 @@ class WorkoutsViewModel(
     val saving get() = engine.saving
     val recordingError get() = engine.recordingError
     val plansSaveError get() = engine.plansSaveError
-    val savedFile get() = engine.savedFile
     val zoneTimes get() = engine.zoneTimes
+    val recoveredRecordings get() = engine.recoveredRecordings
     val ttsStatus get() = engine.ttsStatus
 
     fun save(workout: Workout) = engine.save(workout)
@@ -80,6 +80,8 @@ class WorkoutsViewModel(
 
     fun exit() = engine.exit()
 
+    fun dismissRecoveredRecordings() = engine.dismissRecoveredRecordings()
+
     /** Готовит файл с планом тренировки для системного диалога «Поделиться». */
     fun exportPlan(workout: Workout, onReady: (Intent?) -> Unit) {
         viewModelScope.launch {
@@ -87,6 +89,8 @@ class WorkoutsViewModel(
                 runCatching {
                     val app = getApplication<Application>()
                     val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+                    val cutoff = System.currentTimeMillis() - EXPORT_TTL_MS
+                    dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
                     val file = File(dir, ExportNaming.planFileName(workout.name))
                     file.writeText(engine.exportWorkoutJson(workout))
                     val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
@@ -107,9 +111,18 @@ class WorkoutsViewModel(
         viewModelScope.launch {
             val names = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bytes = input.use { it.readBytes() }
-                    if (bytes.size > IMPORT_MAX_BYTES) null
-                    else engine.importWorkoutsJson(String(bytes, Charsets.UTF_8))
+                    // Читаем не больше лимита: огромный файл не должен попасть в память целиком.
+                    val text = input.use { stream ->
+                        val buffer = ByteArray(IMPORT_MAX_BYTES + 1)
+                        var read = 0
+                        while (read < buffer.size) {
+                            val count = stream.read(buffer, read, buffer.size - read)
+                            if (count < 0) break
+                            read += count
+                        }
+                        if (read > IMPORT_MAX_BYTES) null else String(buffer, 0, read, Charsets.UTF_8)
+                    }
+                    text?.let { engine.importWorkoutsJson(it) }
                 }.getOrNull()
             }
             onDone(names)
@@ -151,6 +164,7 @@ class WorkoutsViewModel(
     companion object {
         const val SPEED_MAX_AGE_MS = WorkoutEngine.SPEED_MAX_AGE_MS
         private const val IMPORT_MAX_BYTES = 1_000_000
+        private const val EXPORT_TTL_MS = 24 * 60 * 60 * 1000L
 
         fun factory(app: Application, pulse: PulseViewModel): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

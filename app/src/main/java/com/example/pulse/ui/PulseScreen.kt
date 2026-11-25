@@ -132,7 +132,6 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     }
 
     var tab by rememberSaveable { mutableStateOf(0) }
-    var historyOpenFile by rememberSaveable { mutableStateOf<String?>(null) }
     val settingsStateHolder = rememberSaveableStateHolder()
 
     var pendingQuickStart by remember { mutableStateOf(false) }
@@ -193,11 +192,34 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
         )
     }
 
-    val savedFile by workoutsViewModel.savedFile.collectAsStateWithLifecycle()
-    LaunchedEffect(savedFile) {
-        val file = savedFile ?: return@LaunchedEffect
-        historyOpenFile = file.name
-        tab = 2
+    // Сводку после финиша не закрываем принудительно: пользователь сам
+    // решает, когда вернуться к списку тренировок.
+    val recovered by workoutsViewModel.recoveredRecordings.collectAsStateWithLifecycle()
+    LaunchedEffect(recovered) {
+        if (recovered.isNotEmpty()) historyViewModel.refresh()
+    }
+    if (recovered.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { workoutsViewModel.dismissRecoveredRecordings() },
+            title = {
+                Text(
+                    if (recovered.size == 1) "Восстановлена тренировка"
+                    else "Восстановлены тренировки"
+                )
+            },
+            text = {
+                Text(
+                    "Приложение было закрыто во время записи, но данные сохранены в истории: " +
+                        recovered.joinToString(", ") { it.workoutName } +
+                        ". Проверьте запись — возможно, тренировка оборвалась раньше."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { workoutsViewModel.dismissRecoveredRecordings() }) {
+                    Text("Понятно")
+                }
+            }
+        )
     }
 
     BackHandler(enabled = tab != 0) { tab = 0 }
@@ -266,6 +288,8 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                         connection = connection,
                         gpsEnabled = gpsEnabled,
                         ambientTemp = ambientTemp,
+                        mapCamera = pulseViewModel.mapCamera,
+                        onMapCameraChange = { pulseViewModel.mapCamera = it },
                         onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
                         onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
                         onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
@@ -285,9 +309,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                     hrZones = pulseViewModel.settings.hrZones(),
                     trackStyle = trackStyle,
                     mapDimPercent = mapDimPercent,
-                    praiseWords = praiseWords,
-                    openFileName = historyOpenFile,
-                    onOpened = { historyOpenFile = null }
+                    praiseWords = praiseWords
                 )
                 else -> settingsStateHolder.SaveableStateProvider("settings") {
                     SettingsScreen(

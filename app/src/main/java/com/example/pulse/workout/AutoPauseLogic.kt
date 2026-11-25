@@ -9,15 +9,20 @@ class AutoPauseLogic(
     private var stationarySince: Long? = null
     private var movingSince: Long? = null
 
-    fun onTick(nowMs: Long, speedMps: Float?, paused: Boolean): Boolean? {
-        if (speedMps == null) {
+    /**
+     * Без GPS (дорожка, провал сигнала) движение оцениваем по каденсу:
+     * при шаге около метра скорость ≈ каденс / 60 м/с.
+     */
+    fun onTick(nowMs: Long, speedMps: Float?, cadence: Int?, paused: Boolean): Boolean? {
+        val speed = speedMps ?: cadence?.let { it / 60f }
+        if (speed == null) {
             stationarySince = null
             movingSince = null
             return null
         }
         return if (!paused) {
             movingSince = null
-            if (speedMps < stopSpeedMps) {
+            if (speed < stopSpeedMps) {
                 val since = stationarySince ?: nowMs.also { stationarySince = it }
                 if (nowMs - since >= stopDelayMs) {
                     stationarySince = null
@@ -31,7 +36,7 @@ class AutoPauseLogic(
             }
         } else {
             stationarySince = null
-            if (speedMps > moveSpeedMps) {
+            if (speed > moveSpeedMps) {
                 val since = movingSince ?: nowMs.also { movingSince = it }
                 if (nowMs - since >= moveDelayMs) {
                     movingSince = null

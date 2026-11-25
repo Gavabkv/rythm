@@ -20,6 +20,7 @@ import com.example.pulse.workout.CadenceMetronomeLogic
 import com.example.pulse.workout.HrZones
 import com.example.pulse.workout.PaceFormat
 import com.example.pulse.workout.RecordedSample
+import com.example.pulse.workout.RecoveredRecording
 import com.example.pulse.workout.RecordingJournal
 import com.example.pulse.workout.WorkoutRepository
 import com.example.pulse.workout.WorkoutStats
@@ -101,11 +102,11 @@ class WorkoutEngine(
     private val _recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     val recording: StateFlow<RecordingState> = _recording.asStateFlow()
 
-    private val _savedFile = MutableStateFlow<File?>(null)
-    val savedFile: StateFlow<File?> = _savedFile.asStateFlow()
-
     private val _zoneTimes = MutableStateFlow<List<ZoneTime>>(emptyList())
     val zoneTimes: StateFlow<List<ZoneTime>> = _zoneTimes.asStateFlow()
+
+    private val _recoveredRecordings = MutableStateFlow<List<RecoveredRecording>>(emptyList())
+    val recoveredRecordings: StateFlow<List<RecoveredRecording>> = _recoveredRecordings.asStateFlow()
 
     val ttsStatus get() = voice.status
 
@@ -158,8 +159,14 @@ class WorkoutEngine(
 
     init {
         journalExecutor.execute {
-            runCatching { RecordingJournal.recoverAll(recordingStore) }
+            val recovered = runCatching { RecordingJournal.recoverAll(recordingStore) }
+                .getOrDefault(emptyList())
+            if (recovered.isNotEmpty()) _recoveredRecordings.value = recovered
         }
+    }
+
+    fun dismissRecoveredRecordings() {
+        _recoveredRecordings.value = emptyList()
     }
 
     fun save(workout: Workout) = repository.save(workout)
@@ -188,7 +195,6 @@ class WorkoutEngine(
         _stats.value = accumulator.snapshot()
         _track.value = emptyList()
         _recording.value = RecordingState.Idle
-        _savedFile.value = null
         _zoneTimes.value = emptyList()
         lastAnnouncedKm = 0
         val dir = File(recordingStore.pendingDir, now.toString())
@@ -219,14 +225,18 @@ class WorkoutEngine(
                     val now = System.currentTimeMillis()
                     if (state.paused) {
                         if (state.autoPaused && pulse.settings.autoPauseEnabled.value &&
-                            autoPauseLogic.onTick(now, freshSpeedMps(now), paused = true) == false
+                            autoPauseLogic.onTick(
+                                now, freshSpeedMps(now), pulse.cadence.value, paused = true
+                            ) == false
                         ) {
                             resume(now)
                         }
                         continue
                     }
                     if (pulse.settings.autoPauseEnabled.value &&
-                        autoPauseLogic.onTick(now, freshSpeedMps(now), paused = false) == true
+                        autoPauseLogic.onTick(
+                            now, freshSpeedMps(now), pulse.cadence.value, paused = false
+                        ) == true
                     ) {
                         pause(now, auto = true)
                         continue
@@ -571,7 +581,6 @@ class WorkoutEngine(
                 exit()
             }
             _recording.value = RecordingState.Saved
-            _savedFile.value = file
         }
     }
 
@@ -713,7 +722,6 @@ class WorkoutEngine(
         _stats.value = accumulator.snapshot()
         _track.value = emptyList()
         _recording.value = RecordingState.Idle
-        _savedFile.value = null
         _recordingError.value = null
         _zoneTimes.value = emptyList()
         lastAnnouncedKm = 0

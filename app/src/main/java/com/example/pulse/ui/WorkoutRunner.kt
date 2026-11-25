@@ -212,6 +212,25 @@ fun WorkoutRunner(
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            // Общие показатели тренировки — крупно: ради них чаще всего и смотрят экран.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    HeaderTimer(
+                        Modifier.weight(1f),
+                        "Время",
+                        PaceFormat.format((stats.total.elapsedMs / 1000).toInt())
+                    )
+                    HeaderTimer(
+                        Modifier.weight(1f),
+                        "Дистанция, км",
+                        PaceFormat.decimal(stats.total.distanceMeters / 1000.0, 2)
+                    )
+                }
+            }
             Spacer(Modifier.height(12.dp))
 
             val freshSpeed = speed
@@ -232,20 +251,6 @@ fun WorkoutRunner(
                 RowMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
                 Spacer(Modifier.width(4.dp))
                 RowMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
-                Spacer(Modifier.width(4.dp))
-                RowMetric(
-                    Modifier.weight(1f),
-                    "Время",
-                    PaceFormat.format((stats.total.elapsedMs / 1000).toInt()),
-                    "мин:сс"
-                )
-                Spacer(Modifier.width(4.dp))
-                RowMetric(
-                    Modifier.weight(1f),
-                    "Дист.",
-                    PaceFormat.decimal(stats.total.distanceMeters / 1000.0, 2),
-                    "км"
-                )
             }
 
             Spacer(Modifier.height(12.dp))

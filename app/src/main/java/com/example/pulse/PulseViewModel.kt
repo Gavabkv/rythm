@@ -5,10 +5,21 @@ import androidx.lifecycle.AndroidViewModel
 
 data class SeriesPoint(val timestampMs: Long, val value: Float)
 
+/** Положение карты монитора, чтобы масштаб и сдвиг не сбрасывались при смене вкладки. */
+data class MapCameraState(
+    val zoom: Double,
+    val latitude: Double,
+    val longitude: Double,
+    val follow: Boolean
+)
+
 /** Тонкая обёртка над [PulseEngine]: вся логика живёт в скоупе приложения. */
 class PulseViewModel(app: Application) : AndroidViewModel(app) {
 
     private val engine = (app as PulseApplication).pulseEngine
+
+    /** Камеру карты хранит ViewModel: экран монитора пересоздаётся при смене вкладки. */
+    var mapCamera: MapCameraState? = null
 
     val settings get() = engine.settings
     val devices get() = engine.devices

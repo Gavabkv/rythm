@@ -2,8 +2,6 @@ package com.example.pulse.workout
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.media.SoundPool
 import android.os.SystemClock
 import android.util.Log
@@ -26,9 +24,6 @@ class CadenceMetronome(context: Context) {
     private val soundPool: SoundPool
     private val soundId: Int
     private var job: Job? = null
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val focusRequest: AudioFocusRequest
-    private var focusHeld = false
 
     @Volatile
     private var periodMs = 0L
@@ -43,16 +38,6 @@ class CadenceMetronome(context: Context) {
             .build()
         soundPool = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(attrs).build()
         soundId = soundPool.load(clickFile(context).absolutePath, 1)
-        focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(attrs)
-            .setOnAudioFocusChangeListener { change ->
-                if (change == AudioManager.AUDIOFOCUS_LOSS ||
-                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                ) {
-                    stopPlayback()
-                }
-            }
-            .build()
     }
 
     fun update(bpm: Int?, volume: Float = 1f) {
@@ -66,11 +51,8 @@ class CadenceMetronome(context: Context) {
         if (period != periodMs) Log.d(TAG, "rate=$bpm")
         periodMs = period
         if (job == null) {
-            if (!focusHeld) {
-                val result = audioManager.requestAudioFocus(focusRequest)
-                if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
-                focusHeld = true
-            }
+            // Фокус не запрашиваем: клики просто подмешиваются к музыке,
+            // а не приглушают её на всю тренировку.
             job = scope.launch {
                 var next = SystemClock.elapsedRealtime()
                 while (isActive) {
@@ -88,10 +70,6 @@ class CadenceMetronome(context: Context) {
         job?.cancel()
         job = null
         periodMs = 0L
-        if (focusHeld) {
-            audioManager.abandonAudioFocusRequest(focusRequest)
-            focusHeld = false
-        }
     }
 
     fun shutdown() {

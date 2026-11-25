@@ -133,6 +133,15 @@ class WorkoutRecordingStore(
 
     private val dir = File(context.filesDir, "recordings")
 
+    private data class CachedSummary(
+        val length: Long,
+        val modifiedAt: Long,
+        val summary: RecordingSummary
+    )
+
+    /** Разбор всех записей дорогой: сводки кэшируем, пока файл не изменился. */
+    private val summaryCache = HashMap<String, CachedSummary>()
+
     val pendingDir: File get() = File(dir, "pending")
 
     fun save(
@@ -159,23 +168,35 @@ class WorkoutRecordingStore(
         return file
     }
 
-    fun summaries(): List<RecordingSummary> =
-        recordingFiles()
-            .mapNotNull { file ->
-                val recording = readOrQuarantine(file) ?: return@mapNotNull null
-                RecordingSummary(
-                    file = file,
-                    workoutName = recording.workoutName,
-                    startedAt = recording.startedAt,
-                    finishedAt = recording.finishedAt,
-                    periodMs = recording.periodMs,
-                    sampleCount = recording.samples.size,
-                    hasGps = recording.samples.any { it.latitude != null && it.longitude != null },
-                    hasAccel = accelFile(file).isFile,
-                    stats = recordingStats(recording)
-                )
+    @Synchronized
+    fun summaries(): List<RecordingSummary> {
+        val files = recordingFiles()
+        val result = files.mapNotNull { file ->
+            val cached = summaryCache[file.name]
+            if (cached != null && cached.length == file.length() &&
+                cached.modifiedAt == file.lastModified()
+            ) {
+                return@mapNotNull cached.summary
             }
-            .sortedByDescending { it.startedAt }
+            val recording = readOrQuarantine(file) ?: return@mapNotNull null
+            val summary = RecordingSummary(
+                file = file,
+                workoutName = recording.workoutName,
+                startedAt = recording.startedAt,
+                finishedAt = recording.finishedAt,
+                periodMs = recording.periodMs,
+                sampleCount = recording.samples.size,
+                hasGps = recording.samples.any { it.latitude != null && it.longitude != null },
+                hasAccel = accelFile(file).isFile,
+                stats = recordingStats(recording)
+            )
+            summaryCache[file.name] = CachedSummary(file.length(), file.lastModified(), summary)
+            summary
+        }
+        val names = files.mapTo(HashSet()) { it.name }
+        summaryCache.keys.retainAll(names)
+        return result.sortedByDescending { it.startedAt }
+    }
 
     fun load(file: File): SavedRecording? = readOrQuarantine(file)
 

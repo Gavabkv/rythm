@@ -18,8 +18,8 @@ class FitExportTest {
         SavedRecording(File("test.json"), "Тест", startedAt, startedAt + 3000, 1000L, samples)
 
     private fun samples() = listOf(
-        RecordedSample(0, 120, 55.7, 37.6, 10f, 170),
-        RecordedSample(1000, 130, 55.7001, 37.6001, 11f, null),
+        RecordedSample(0, 120, 55.7, 37.6, 10f, 170, altitudeM = 120f, tempC = 18f),
+        RecordedSample(1000, 130, 55.7001, 37.6001, 11f, null, altitudeM = 121.4f, tempC = 19f),
         RecordedSample(2000, 140, null, null, null, 180)
     )
 
@@ -52,6 +52,11 @@ class FitExportTest {
         assertEquals(85L, records[0][4])
         assertEquals(0L, records[0][5])
         assertEquals(2778L, records[0][6])
+        // Высота: (120 + 500) * 5, температура — как есть.
+        assertEquals(3100L, records[0][2])
+        assertEquals(18L, records[0][13])
+        assertEquals(3107L, records[1][2])
+        assertEquals(19L, records[1][13])
 
         assertEquals(1L, records[1][253]!! - records[0][253]!!)
         // Расстояние берётся из трека: между двумя точками 12.76 м, а не 3.06 м,
@@ -64,6 +69,8 @@ class FitExportTest {
         assertEquals(140L, records[2][3])
         assertEquals(90L, records[2][4])
         assertEquals(0xFFFFL, records[2][6])
+        assertEquals(0xFFFFL, records[2][2])
+        assertEquals(0x7FL, records[2][13])
         assertEquals(records[1][5], records[2][5])
     }
 
@@ -135,7 +142,10 @@ class FitExportTest {
             }
         }
         val record = defs.first { it.first == 20 }.second
-        assertEquals(listOf(0x86, 0x85, 0x85, 0x02, 0x02, 0x86, 0x84), record.map { it[2] })
+        assertEquals(
+            listOf(0x86, 0x85, 0x85, 0x84, 0x02, 0x02, 0x86, 0x84, 0x01),
+            record.map { it[2] }
+        )
     }
 
     private fun definitions(bytes: ByteArray): List<Pair<Int, List<IntArray>>> {

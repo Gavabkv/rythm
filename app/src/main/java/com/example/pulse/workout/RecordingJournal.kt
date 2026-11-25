@@ -8,6 +8,8 @@ import java.io.FileOutputStream
  * Журнал тренировки на диске: переживает убийство процесса.
  * Все методы выполняют IO синхронно — вызывать из одного фонового потока.
  */
+data class RecoveredRecording(val workoutName: String, val startedAt: Long)
+
 class RecordingJournal(private val dir: File) {
 
     fun open(workoutName: String, startedAt: Long, periodMs: Long) {
@@ -60,10 +62,10 @@ class RecordingJournal(private val dir: File) {
         private const val ACCEL_HEADER = "t_ms,x_milli,y_milli,z_milli\n"
 
         /** Превращает осиротевшие журналы (процесс убит во время тренировки) в сохранённые записи. */
-        fun recoverAll(store: WorkoutRecordingStore, skip: File? = null): Int {
+        fun recoverAll(store: WorkoutRecordingStore, skip: File? = null): List<RecoveredRecording> {
             val pending = store.pendingDir
-            val dirs = pending.listFiles { f -> f.isDirectory } ?: return 0
-            var recovered = 0
+            val dirs = pending.listFiles { f -> f.isDirectory } ?: return emptyList()
+            val recovered = mutableListOf<RecoveredRecording>()
             for (dir in dirs) {
                 if (dir == skip) continue
                 runCatching {
@@ -94,7 +96,7 @@ class RecordingJournal(private val dir: File) {
                                 if (!accel.renameTo(target)) accel.copyTo(target, overwrite = true)
                             }
                         }
-                        recovered++
+                        recovered += RecoveredRecording(meta.getString("workout"), startedAt)
                     }
                 }.onSuccess { dir.deleteRecursively() }
             }

@@ -15,6 +15,7 @@ object FitExport {
     private const val INVALID_S32 = 0x7FFFFFFF
 
     private const val ENUM = 0x00
+    private const val S8 = 0x01
     private const val U8 = 0x02
     // Многобайтовые типы записываются с битом endian-able (0x80), как требует спецификация FIT.
     private const val U16 = 0x84
@@ -68,7 +69,8 @@ object FitExport {
             2, 20,
             listOf(
                 Triple(253, 4, U32), Triple(0, 4, S32), Triple(1, 4, S32),
-                Triple(3, 1, U8), Triple(4, 1, U8), Triple(5, 4, U32), Triple(6, 2, U16)
+                Triple(2, 2, U16), Triple(3, 1, U8), Triple(4, 1, U8),
+                Triple(5, 4, U32), Triple(6, 2, U16), Triple(13, 1, S8)
             )
         )
 
@@ -97,10 +99,18 @@ object FitExport {
                 ?: INVALID_U16
             val timestampSec = sample.timestampMs?.let { it / 1000 - EPOCH_OFFSET }
                 ?: (start + sample.elapsedMs / 1000)
+            // FIT хранит высоту со смещением 500 м и шагом 0.2 м.
+            val altRaw = sample.altitudeM
+                ?.let { ((it + 500f) * 5f).roundToInt().coerceIn(0, 0xFFFE) }
+                ?: INVALID_U16
+            val tempRaw = sample.tempC
+                ?.roundToInt()?.coerceIn(-128, 126)
+                ?: 0x7F
             msg(
                 2,
-                u32(timestampSec) + s32(latRaw) + s32(lonRaw) +
-                    u8(hrRaw) + u8(cadRaw) + u32((distanceM * 100).roundToLong()) + u16(speedRaw)
+                u32(timestampSec) + s32(latRaw) + s32(lonRaw) + u16(altRaw) +
+                    u8(hrRaw) + u8(cadRaw) + u32((distanceM * 100).roundToLong()) +
+                    u16(speedRaw) + s8(tempRaw)
             )
         }
 
@@ -181,6 +191,8 @@ object FitExport {
     )
 
     private fun s32(value: Int) = u32(value.toLong() and 0xFFFFFFFFL)
+
+    private fun s8(value: Int) = byteArrayOf((value and 0xFF).toByte())
 
     private val crcTable = intArrayOf(
         0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401,

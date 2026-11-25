@@ -75,6 +75,17 @@ class WorkoutRecordingStoreTest {
     }
 
     @Test
+    fun summariesPickUpChangedFileContents() {
+        val store = store()
+        val file = store.save("A", 1000, 2000, 1000, listOf(RecordedSample(0, 120, null, null, null)))
+        assertEquals("A", store.summaries().single().workoutName)
+        file.writeText(text("Перезаписанная тренировка", 150))
+        val summary = store.summaries().single()
+        assertEquals("Перезаписанная тренировка", summary.workoutName)
+        assertEquals(1, summary.sampleCount)
+    }
+
+    @Test
     fun concurrentSavesWithSameStartTimeKeepEveryRecording() {
         val store = store()
         val pool = Executors.newFixedThreadPool(8)

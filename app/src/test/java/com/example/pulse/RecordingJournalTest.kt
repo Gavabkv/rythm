@@ -35,7 +35,7 @@ class RecordingJournalTest {
         journal.append(RecordedSample(0, 120, null, null, null, 160, timestampMs = 1000))
         journal.append(RecordedSample(500, 130, null, null, null, null, timestampMs = 1500))
 
-        assertEquals(1, RecordingJournal.recoverAll(store))
+        assertEquals(1, RecordingJournal.recoverAll(store).size)
 
         val summaries = store.summaries()
         assertEquals(1, summaries.size)
@@ -59,7 +59,7 @@ class RecordingJournalTest {
         val emptyDir = File(store.pendingDir, "3000")
         RecordingJournal(emptyDir).open("Пустая", 3000, 1000)
 
-        assertEquals(0, RecordingJournal.recoverAll(store, skip = activeDir))
+        assertEquals(0, RecordingJournal.recoverAll(store, skip = activeDir).size)
         assertTrue(activeDir.isDirectory)
         assertFalse(emptyDir.exists())
         assertEquals(0, store.summaries().size)
@@ -75,7 +75,7 @@ class RecordingJournalTest {
         File(dir, "samples.jsonl").appendText("{broken json\n")
         journal.append(RecordedSample(1000, 130, null, null, null))
 
-        assertEquals(1, RecordingJournal.recoverAll(store))
+        assertEquals(1, RecordingJournal.recoverAll(store).size)
         val saved = store.load(store.summaries()[0].file)!!
         assertEquals(2, saved.samples.size)
         assertEquals(130, saved.samples[1].hr)
@@ -89,10 +89,10 @@ class RecordingJournalTest {
             open("Сохранить позже", 5000, 1000)
             append(RecordedSample(1000, 140, null, null, 10f, timestampMs = 6000))
         }
-        assertEquals(0, RecordingJournal.recoverAll(failing))
+        assertEquals(0, RecordingJournal.recoverAll(failing).size)
         assertTrue(File(dir, "meta.json").isFile)
         assertTrue(File(dir, "samples.jsonl").isFile)
-        assertEquals(1, RecordingJournal.recoverAll(store()))
+        assertEquals(1, RecordingJournal.recoverAll(store()).size)
         assertFalse(dir.exists())
         assertEquals(1, store().exportFiles().size)
     }
@@ -106,7 +106,7 @@ class RecordingJournalTest {
             append(RecordedSample(0, 140, null, null, null))
         }
         File(dir, "meta.json").writeText("{broken")
-        assertEquals(0, RecordingJournal.recoverAll(store))
+        assertEquals(0, RecordingJournal.recoverAll(store).size)
         assertTrue(File(dir, "samples.jsonl").isFile)
     }
 
@@ -118,7 +118,7 @@ class RecordingJournalTest {
             open("С паузой", 10000, 1000)
             append(RecordedSample(2000, 140, null, null, null, timestampMs = 72000))
         }
-        assertEquals(1, RecordingJournal.recoverAll(store))
+        assertEquals(1, RecordingJournal.recoverAll(store).size)
         assertEquals(73000L, store().summaries().single().finishedAt)
     }
 
@@ -144,7 +144,7 @@ class RecordingJournalTest {
             append(RecordedSample(0, 140, null, null, null, timestampMs = 17000))
             appendAccel("17000,10,-20,30\n")
         }
-        assertEquals(1, RecordingJournal.recoverAll(store))
+        assertEquals(1, RecordingJournal.recoverAll(store).size)
         val summary = store.summaries().single()
         assertTrue(summary.hasAccel)
         assertEquals(

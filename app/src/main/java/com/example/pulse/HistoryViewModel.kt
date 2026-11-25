@@ -131,6 +131,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private fun share(entry: HistoryEntry, extension: String, mime: String, write: (File) -> Unit): Intent {
         val app = getApplication<Application>()
         val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+        pruneExports(dir)
         val file = File(dir, ExportNaming.fileName(entry.workoutName, entry.startedAt, extension))
         write(file)
         val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
@@ -140,5 +141,14 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             putExtra(Intent.EXTRA_SUBJECT, file.name)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+    }
+
+    private fun pruneExports(dir: File) {
+        val cutoff = System.currentTimeMillis() - EXPORT_TTL_MS
+        dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
+    }
+
+    companion object {
+        private const val EXPORT_TTL_MS = 24 * 60 * 60 * 1000L
     }
 }

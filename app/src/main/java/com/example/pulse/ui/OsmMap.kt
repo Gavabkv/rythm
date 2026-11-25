@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.pulse.MapCameraState
 import com.example.pulse.R
 import com.example.pulse.location.LocationFix
 import com.example.pulse.settings.TrackStyle
@@ -96,12 +97,14 @@ fun OsmMap(
     gpsEnabled: Boolean = true,
     trackStyle: TrackStyle = TrackStyle(),
     coloredTrack: List<ColoredTrackSegment>? = null,
+    camera: MapCameraState? = null,
+    onCameraChange: ((MapCameraState) -> Unit)? = null,
     onMapView: ((MapView) -> Unit)? = null
 ) {
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var trackFitted by remember(track) { mutableStateOf(false) }
     // Пока пользователь не сдвинул карту, она сама следует за текущей точкой.
-    var follow by remember { mutableStateOf(true) }
+    var follow by remember { mutableStateOf(camera?.follow ?: true) }
     val applied = remember { AppliedTrack() }
     var coloredApplied by remember { mutableStateOf<List<ColoredTrackSegment>?>(null) }
     val trackColor = trackStyle.lineColorArgb
@@ -112,8 +115,11 @@ fun OsmMap(
                 MapView(ctx).apply {
                     setTileSource(OsmTileSource)
                     setMultiTouchControls(true)
-                    controller.setZoom(17.0)
-                    controller.setCenter(GeoPoint(55.751244, 37.618423))
+                    controller.setZoom(camera?.zoom ?: 17.0)
+                    controller.setCenter(
+                        camera?.let { GeoPoint(it.latitude, it.longitude) }
+                            ?: GeoPoint(55.751244, 37.618423)
+                    )
                     // Слой затемнения добавляем первым, чтобы полилинии рисовались поверх него.
                     overlays.add(DimOverlay())
                     val marker = Marker(this)
@@ -284,6 +290,14 @@ fun OsmMap(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            if (!fitTrack) {
+                mapView?.let { view ->
+                    val center = view.mapCenter
+                    onCameraChange?.invoke(
+                        MapCameraState(view.zoomLevelDouble, center.latitude, center.longitude, follow)
+                    )
+                }
+            }
             mapView?.onDetach()
             mapView = null
         }

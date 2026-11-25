@@ -57,6 +57,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.pulse.MapCameraState
 import com.example.pulse.PulseViewModel
 import com.example.pulse.SeriesPoint
 import com.example.pulse.ble.ConnectionState
@@ -87,6 +88,8 @@ fun MonitorLive(
     connection: ConnectionState,
     gpsEnabled: Boolean,
     ambientTemp: Float?,
+    mapCamera: MapCameraState? = null,
+    onMapCameraChange: (MapCameraState) -> Unit = {},
     onToggleHr: () -> Unit,
     onToggleCadence: () -> Unit,
     onToggleSpeed: () -> Unit,
@@ -103,6 +106,8 @@ fun MonitorLive(
             trackStyle = trackStyle,
             mapDimPercent = mapDimPercent,
             gpsEnabled = gpsEnabled,
+            camera = mapCamera,
+            onCameraChange = onMapCameraChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
