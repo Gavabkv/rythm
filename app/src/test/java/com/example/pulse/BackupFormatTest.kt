@@ -2,10 +2,12 @@ package com.example.pulse
 
 import com.example.pulse.backup.BackupFormat
 import com.example.pulse.backup.BackupRecording
+import com.example.pulse.backup.BackupScope
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -78,6 +80,50 @@ class BackupFormatTest {
     @Test
     fun requiresWorkouts() {
         assertNull(read(zip(manifest())))
+    }
+
+    @Test
+    fun writeRejectsEmptyBackup() {
+        try {
+            BackupFormat.write(ByteArrayOutputStream(), null, null, emptyList())
+            fail("Пустая копия должна быть отклонена")
+        } catch (expected: IllegalArgumentException) {
+            // ok
+        }
+    }
+
+    @Test
+    fun detectsSettingsOnlyScope() {
+        val out = ByteArrayOutputStream()
+        BackupFormat.write(out, JSONObject().put("voice_enabled", false), null, emptyList())
+        val content = read(out.toByteArray())!!
+        assertEquals(BackupScope.SETTINGS, content.scope)
+        assertNull(content.workouts)
+        assertEquals(false, content.settings!!.getBoolean("voice_enabled"))
+        assertTrue(content.recordings.isEmpty())
+    }
+
+    @Test
+    fun detectsWorkoutsOnlyScope() {
+        val out = ByteArrayOutputStream()
+        BackupFormat.write(out, null, "[]", listOf(BackupRecording("a.json", """{"workout":"A"}""")))
+        val content = read(out.toByteArray())!!
+        assertEquals(BackupScope.WORKOUTS, content.scope)
+        assertNull(content.settings)
+        assertEquals("[]", content.workouts)
+        assertEquals(1, content.recordings.size)
+    }
+
+    @Test
+    fun detectsFullScope() {
+        val out = ByteArrayOutputStream()
+        BackupFormat.write(out, JSONObject(), "[]", emptyList())
+        assertEquals(BackupScope.ALL, read(out.toByteArray())!!.scope)
+    }
+
+    @Test
+    fun rejectsRecordingsWithoutWorkouts() {
+        assertNull(read(zip(manifest(), "recordings/a.json" to """{"workout":"A"}""")))
     }
 
     @Test

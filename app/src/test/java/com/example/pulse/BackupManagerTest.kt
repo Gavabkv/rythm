@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.example.pulse.backup.BackupFormat
 import com.example.pulse.backup.BackupManager
 import com.example.pulse.backup.BackupRecording
+import com.example.pulse.backup.BackupScope
 import com.example.pulse.settings.AppSettings
 import com.example.pulse.workout.RecordedSample
 import com.example.pulse.workout.WorkoutRecordingStore
@@ -35,6 +36,18 @@ class BackupManagerTest {
     private fun zip(settings: JSONObject = JSONObject(), recordings: List<BackupRecording> = emptyList()): ByteArrayInputStream {
         val out = ByteArrayOutputStream()
         BackupFormat.write(out, settings, "[]", recordings)
+        return ByteArrayInputStream(out.toByteArray())
+    }
+
+    private fun zipSettingsOnly(settings: JSONObject): ByteArrayInputStream {
+        val out = ByteArrayOutputStream()
+        BackupFormat.write(out, settings, null, emptyList())
+        return ByteArrayInputStream(out.toByteArray())
+    }
+
+    private fun zipWorkoutsOnly(recordings: List<BackupRecording> = emptyList()): ByteArrayInputStream {
+        val out = ByteArrayOutputStream()
+        BackupFormat.write(out, null, "[]", recordings)
         return ByteArrayInputStream(out.toByteArray())
     }
 
@@ -137,6 +150,58 @@ class BackupManagerTest {
         assertTrue(WorkoutRepository(context).workouts.value.isEmpty())
         assertTrue(AppSettings(context).keepScreenOn.value)
         assertEquals(1, store.summaries().size)
+    }
+
+    @Test
+    fun settingsOnlyRestoreLeavesWorkoutsAndHistoryUntouched() {
+        val settings = AppSettings(context)
+        val repository = WorkoutRepository(context)
+        val store = WorkoutRecordingStore(context)
+        val existing = recording("existing.json")
+        assertTrue(store.importFile(existing.name, existing.text))
+        val plansBefore = repository.exportJson()
+        val result = BackupManager(settings, repository, store).readFrom(
+            zipSettingsOnly(JSONObject().put("keep_screen_on", true))
+        )
+        assertTrue(result.error, result.ok)
+        assertEquals(BackupScope.SETTINGS, result.scope)
+        assertEquals(0, result.recordingsAdded)
+        assertEquals(plansBefore, repository.exportJson())
+        assertEquals(1, store.summaries().size)
+        assertTrue(AppSettings(context).keepScreenOn.value)
+    }
+
+    @Test
+    fun workoutsOnlyRestoreLeavesSettingsUntouched() {
+        val settings = AppSettings(context)
+        val repository = WorkoutRepository(context)
+        val store = WorkoutRecordingStore(context)
+        settings.setKeepScreenOn(true)
+        settings.setVoiceEnabled(false)
+        val result = BackupManager(settings, repository, store).readFrom(
+            zipWorkoutsOnly(listOf(recording("new.json")))
+        )
+        assertTrue(result.error, result.ok)
+        assertEquals(BackupScope.WORKOUTS, result.scope)
+        assertEquals(1, result.recordingsAdded)
+        assertTrue(settings.keepScreenOn.value)
+        assertFalse(settings.voiceEnabled.value)
+        assertTrue(AppSettings(context).keepScreenOn.value)
+        assertFalse(AppSettings(context).voiceEnabled.value)
+        assertEquals(1, store.summaries().size)
+    }
+
+    @Test
+    fun writtenScopeMatchesRequestedOne() {
+        val settings = AppSettings(context)
+        val manager = BackupManager(settings, WorkoutRepository(context), WorkoutRecordingStore(context))
+        for (scope in BackupScope.entries) {
+            val out = ByteArrayOutputStream()
+            manager.writeTo(out, scope)
+            val result = manager.readFrom(ByteArrayInputStream(out.toByteArray()))
+            assertTrue(result.error, result.ok)
+            assertEquals(scope, result.scope)
+        }
     }
 
     @Test

@@ -5,9 +5,18 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
+/** Какие показатели добавлять в GPX помимо маршрута и времени. */
+data class GpxExportOptions(
+    val hr: Boolean = true,
+    val cadence: Boolean = true,
+    val temperature: Boolean = true,
+    val altitude: Boolean = true,
+    val speed: Boolean = true
+)
+
 object GpxExport {
 
-    fun toGpx(recording: SavedRecording): String? {
+    fun toGpx(recording: SavedRecording, options: GpxExportOptions = GpxExportOptions()): String? {
         val segments = trackSegments(recording.samples)
         if (segments.isEmpty()) return null
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
@@ -27,14 +36,26 @@ object GpxExport {
             for (sample in segment) {
                 sb.append("      <trkpt lat=\"").append(sample.latitude)
                     .append("\" lon=\"").append(sample.longitude).append("\">\n")
+                val altitude = sample.altitudeM?.takeIf { options.altitude }
+                altitude?.let { sb.append("        <ele>").append(it).append("</ele>\n") }
                 sb.append("        <time>")
                     .append(format.format(Date(sample.timestampMs ?: (recording.startedAt + sample.elapsedMs))))
                     .append("</time>\n")
-                if (sample.hr != null || sample.cadence != null) {
-                    sb.append("        <extensions><gpxtpx:TrackPointExtension>")
-                    sample.hr?.let { sb.append("<gpxtpx:hr>").append(it).append("</gpxtpx:hr>") }
-                    sample.cadence?.let { sb.append("<gpxtpx:cad>").append(it).append("</gpxtpx:cad>") }
-                    sb.append("</gpxtpx:TrackPointExtension></extensions>\n")
+                val hr = sample.hr?.takeIf { options.hr }
+                val cadence = sample.cadence?.takeIf { options.cadence }
+                val temperature = sample.tempC?.takeIf { options.temperature }
+                val speed = sample.speedKmh?.takeIf { options.speed }
+                if (hr != null || cadence != null || temperature != null || speed != null) {
+                    sb.append("        <extensions>")
+                    if (hr != null || cadence != null || temperature != null) {
+                        sb.append("<gpxtpx:TrackPointExtension>")
+                        hr?.let { sb.append("<gpxtpx:hr>").append(it).append("</gpxtpx:hr>") }
+                        cadence?.let { sb.append("<gpxtpx:cad>").append(it).append("</gpxtpx:cad>") }
+                        temperature?.let { sb.append("<gpxtpx:atemp>").append(it).append("</gpxtpx:atemp>") }
+                        sb.append("</gpxtpx:TrackPointExtension>")
+                    }
+                    speed?.let { sb.append("<speed>").append(it).append("</speed>") }
+                    sb.append("</extensions>\n")
                 }
                 sb.append("      </trkpt>\n")
             }

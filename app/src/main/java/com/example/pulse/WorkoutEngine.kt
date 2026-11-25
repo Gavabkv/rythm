@@ -3,6 +3,7 @@ package com.example.pulse
 import android.app.Application
 import android.os.SystemClock
 import com.example.pulse.backup.BackupManager
+import com.example.pulse.backup.BackupScope
 import com.example.pulse.service.WorkoutService
 import com.example.pulse.location.DistanceAccumulator
 import com.example.pulse.location.LocationFix
@@ -110,7 +111,8 @@ class WorkoutEngine(
 
     private val backup = BackupManager(pulse.settings, repository, recordingStore)
 
-    fun createBackup(out: OutputStream) = backup.writeTo(out)
+    fun createBackup(out: OutputStream, scope: BackupScope = BackupScope.ALL) =
+        backup.writeTo(out, scope)
 
     private val restoring = AtomicBoolean(false)
 

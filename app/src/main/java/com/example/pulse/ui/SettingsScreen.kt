@@ -104,6 +104,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pulse.PulseViewModel
 import com.example.pulse.WorkoutsViewModel
+import com.example.pulse.backup.BackupScope
 import com.example.pulse.ble.ConnectionState
 import com.example.pulse.ble.HrDevice
 import com.example.pulse.settings.TrackStyle
@@ -210,7 +211,7 @@ fun SettingsScreen(
                     SettingsPage.DISPLAY -> DisplaySettings(viewModel)
                     SettingsPage.TRACK -> TrackSettings(viewModel)
                     SettingsPage.MAP -> MapSettings(viewModel)
-                    SettingsPage.BACKUP -> BackupSettings(workoutsViewModel, onRestored)
+                    SettingsPage.BACKUP -> BackupSettings(viewModel, workoutsViewModel, onRestored)
                     SettingsPage.ABOUT -> {
                         AboutSettings(viewModel)
                         BackgroundWorkSettings()
@@ -956,21 +957,41 @@ private fun MapSettings(viewModel: PulseViewModel) {
 }
 
 @Composable
-private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () -> Unit) {
+private fun BackupSettings(
+    viewModel: PulseViewModel,
+    workoutsViewModel: WorkoutsViewModel,
+    onRestored: () -> Unit
+) {
     val context = LocalContext.current
+    val settings = viewModel.settings
     val backupBusy by workoutsViewModel.backupBusy.collectAsStateWithLifecycle()
+    val exportHr by settings.gpxExportHr.collectAsStateWithLifecycle()
+    val exportCadence by settings.gpxExportCadence.collectAsStateWithLifecycle()
+    val exportTemperature by settings.gpxExportTemperature.collectAsStateWithLifecycle()
+    val exportAltitude by settings.gpxExportAltitude.collectAsStateWithLifecycle()
+    val exportSpeed by settings.gpxExportSpeed.collectAsStateWithLifecycle()
     var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingScope by remember { mutableStateOf(BackupScope.ALL) }
     val createBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val scope = pendingScope
         val out = runCatching { context.contentResolver.openOutputStream(uri) }.getOrNull()
         if (out == null) {
             Toast.makeText(context, "Не удалось открыть файл для записи", Toast.LENGTH_LONG).show()
         } else {
-            workoutsViewModel.createBackup(out) { ok ->
-                Toast.makeText(context, if (ok) "Резервная копия сохранена" else "Не удалось сохранить копию",
-                    Toast.LENGTH_LONG).show()
+            workoutsViewModel.createBackup(out, scope) { ok ->
+                val message = if (ok) {
+                    when (scope) {
+                        BackupScope.ALL -> "Резервная копия сохранена"
+                        BackupScope.SETTINGS -> "Копия настроек сохранена"
+                        BackupScope.WORKOUTS -> "Копия тренировок сохранена"
+                    }
+                } else {
+                    "Не удалось сохранить копию"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -995,25 +1016,83 @@ private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () 
             }
         }
     }
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+    val launchCreate = { scope: BackupScope ->
+        pendingScope = scope
+        val prefix = when (scope) {
+            BackupScope.ALL -> "ritm_backup"
+            BackupScope.SETTINGS -> "ritm_settings"
+            BackupScope.WORKOUTS -> "ritm_workouts"
+        }
+        createBackupLauncher.launch("${prefix}_$stamp.zip")
+    }
     InfoCard(
-        "Копия содержит планы тренировок, всю историю записей и настройки. " +
-            "Восстановление заменяет планы и настройки данными из копии, а записи истории добавляет к существующим — ничего не удаляется."
+        "Полная копия содержит настройки и все тренировки: планы, историю записей и сырые данные датчиков. " +
+            "Можно сохранить только настройки или только тренировки. При восстановлении приложение само " +
+            "определит, что лежит в файле: планы и настройки будут заменены, записи истории добавятся к существующим."
     )
     Button(
-        onClick = {
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            createBackupLauncher.launch("ritm_backup_$stamp.zip")
-        },
+        onClick = { launchCreate(BackupScope.ALL) },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
     ) { Text(if (backupBusy) "Подождите…" else "Создать резервную копию") }
     Spacer(Modifier.height(8.dp))
     OutlinedButton(
+        onClick = { launchCreate(BackupScope.SETTINGS) },
+        enabled = !backupBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("Копия только настроек") }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = { launchCreate(BackupScope.WORKOUTS) },
+        enabled = !backupBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("Копия только тренировок") }
+    Spacer(Modifier.height(12.dp))
+    OutlinedButton(
         onClick = { restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
     ) { Text("Восстановить из копии") }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(16.dp))
+    SectionTitle("Экспорт GPX")
+    Text(
+        "Выберите, какие параметры попадут в GPX-файл при экспорте тренировки. " +
+            "Координаты и время записываются всегда; переключатели ниже управляют дополнительными полями.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    SettingSwitch(
+        title = "Пульс",
+        description = "Пульс в каждой точке трека (gpxtpx:hr).",
+        checked = exportHr,
+        onCheckedChange = { settings.setGpxExportHr(it) }
+    )
+    SettingSwitch(
+        title = "Каденс",
+        description = "Шаги в минуту (gpxtpx:cad).",
+        checked = exportCadence,
+        onCheckedChange = { settings.setGpxExportCadence(it) }
+    )
+    SettingSwitch(
+        title = "Температура",
+        description = "Температура воздуха с датчика (gpxtpx:atemp).",
+        checked = exportTemperature,
+        onCheckedChange = { settings.setGpxExportTemperature(it) }
+    )
+    SettingSwitch(
+        title = "Высота",
+        description = "Высота над уровнем моря (ele).",
+        checked = exportAltitude,
+        onCheckedChange = { settings.setGpxExportAltitude(it) }
+    )
+    SettingSwitch(
+        title = "Скорость",
+        description = "Скорость в точке трека (speed).",
+        checked = exportSpeed,
+        onCheckedChange = { settings.setGpxExportSpeed(it) }
+    )
+    Spacer(Modifier.height(16.dp))
     Text(
         "Отдельную тренировку можно передать файлом: значок «Поделиться» в списке тренировок. " +
             "Импорт добавляет планы к существующим и ничего не заменяет.",
@@ -1035,8 +1114,9 @@ private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () 
             onDismissRequest = { restoreUri = null },
             title = { Text("Восстановить из копии?") },
             text = {
-                Text("Планы тренировок и настройки будут заменены данными из копии. " +
-                    "Записи истории из копии будут добавлены к существующим.")
+                Text("Приложение восстановит только то, что есть в копии: настройки, тренировки " +
+                    "или и то и другое. Планы тренировок и настройки будут заменены данными из копии, " +
+                    "записи истории добавятся к существующим.")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -1049,7 +1129,13 @@ private fun BackupSettings(workoutsViewModel: WorkoutsViewModel, onRestored: () 
                         } else {
                             workoutsViewModel.restoreBackup(input) { result ->
                                 val message = if (result.ok) {
-                                    "Восстановлено. Добавлено записей истории: ${result.recordingsAdded}"
+                                    when (result.scope) {
+                                        BackupScope.SETTINGS -> "Настройки восстановлены"
+                                        BackupScope.WORKOUTS ->
+                                            "Тренировки восстановлены. Добавлено записей истории: ${result.recordingsAdded}"
+                                        else ->
+                                            "Восстановлено: настройки и тренировки. Добавлено записей истории: ${result.recordingsAdded}"
+                                    }
                                 } else {
                                     result.error ?: "Не удалось восстановить копию"
                                 }

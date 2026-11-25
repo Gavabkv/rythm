@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.pulse.location.GpsQualityConfig
 import com.example.pulse.voice.VoiceCoachConfig
 import com.example.pulse.voice.KilometerAnnouncementConfig
+import com.example.pulse.workout.GpxExportOptions
 import com.example.pulse.workout.HrZone
 import com.example.pulse.workout.HrZones
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,6 +170,30 @@ class AppSettings(context: Context) {
         )
     )
     val gpsJumpSpeedKmh: StateFlow<Int> = _gpsJumpSpeedKmh.asStateFlow()
+
+    private val _gpxExportHr = MutableStateFlow(prefs.getBoolean(KEY_GPX_EXPORT_HR, true))
+    val gpxExportHr: StateFlow<Boolean> = _gpxExportHr.asStateFlow()
+
+    private val _gpxExportCadence = MutableStateFlow(prefs.getBoolean(KEY_GPX_EXPORT_CADENCE, true))
+    val gpxExportCadence: StateFlow<Boolean> = _gpxExportCadence.asStateFlow()
+
+    private val _gpxExportTemperature = MutableStateFlow(prefs.getBoolean(KEY_GPX_EXPORT_TEMPERATURE, true))
+    val gpxExportTemperature: StateFlow<Boolean> = _gpxExportTemperature.asStateFlow()
+
+    private val _gpxExportAltitude = MutableStateFlow(prefs.getBoolean(KEY_GPX_EXPORT_ALTITUDE, true))
+    val gpxExportAltitude: StateFlow<Boolean> = _gpxExportAltitude.asStateFlow()
+
+    private val _gpxExportSpeed = MutableStateFlow(prefs.getBoolean(KEY_GPX_EXPORT_SPEED, true))
+    val gpxExportSpeed: StateFlow<Boolean> = _gpxExportSpeed.asStateFlow()
+
+    /** Настройки читаются из prefs напрямую: история экспортирует из другого экземпляра. */
+    fun gpxExportOptions() = GpxExportOptions(
+        hr = prefs.getBoolean(KEY_GPX_EXPORT_HR, true),
+        cadence = prefs.getBoolean(KEY_GPX_EXPORT_CADENCE, true),
+        temperature = prefs.getBoolean(KEY_GPX_EXPORT_TEMPERATURE, true),
+        altitude = prefs.getBoolean(KEY_GPX_EXPORT_ALTITUDE, true),
+        speed = prefs.getBoolean(KEY_GPX_EXPORT_SPEED, true)
+    )
 
     fun gpsQualityConfig() = GpsQualityConfig(
         enabled = _gpsQualityEnabled.value,
@@ -409,6 +434,31 @@ class AppSettings(context: Context) {
         _gpsJumpSpeedKmh.value = speed
     }
 
+    fun setGpxExportHr(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPX_EXPORT_HR, value).apply()
+        _gpxExportHr.value = value
+    }
+
+    fun setGpxExportCadence(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPX_EXPORT_CADENCE, value).apply()
+        _gpxExportCadence.value = value
+    }
+
+    fun setGpxExportTemperature(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPX_EXPORT_TEMPERATURE, value).apply()
+        _gpxExportTemperature.value = value
+    }
+
+    fun setGpxExportAltitude(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPX_EXPORT_ALTITUDE, value).apply()
+        _gpxExportAltitude.value = value
+    }
+
+    fun setGpxExportSpeed(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPX_EXPORT_SPEED, value).apply()
+        _gpxExportSpeed.value = value
+    }
+
     fun rememberDevice(address: String, name: String) {
         prefs.edit()
             .putString(KEY_DEVICE_ADDRESS, address)
@@ -446,6 +496,11 @@ class AppSettings(context: Context) {
             .put(KEY_GPS_LOSS_TIMEOUT_SEC, _gpsLossTimeoutSec.value)
             .put(KEY_GPS_TELEPORT_PROTECTION, _gpsTeleportProtection.value)
             .put(KEY_GPS_JUMP_SPEED_KMH, _gpsJumpSpeedKmh.value)
+            .put(KEY_GPX_EXPORT_HR, _gpxExportHr.value)
+            .put(KEY_GPX_EXPORT_CADENCE, _gpxExportCadence.value)
+            .put(KEY_GPX_EXPORT_TEMPERATURE, _gpxExportTemperature.value)
+            .put(KEY_GPX_EXPORT_ALTITUDE, _gpxExportAltitude.value)
+            .put(KEY_GPX_EXPORT_SPEED, _gpxExportSpeed.value)
             .put(KEY_KM_PACE_ENABLED, kilometerConfig.paceEnabled)
             .put(KEY_KM_HR_ENABLED, kilometerConfig.hrEnabled)
             .put(KEY_KM_DISTANCE_ENABLED, kilometerConfig.distanceEnabled)
@@ -580,6 +635,11 @@ class AppSettings(context: Context) {
         _gpsLossTimeoutSec.value = values.getInt(KEY_GPS_LOSS_TIMEOUT_SEC)
         _gpsTeleportProtection.value = values.getBoolean(KEY_GPS_TELEPORT_PROTECTION)
         _gpsJumpSpeedKmh.value = values.getInt(KEY_GPS_JUMP_SPEED_KMH)
+        _gpxExportHr.value = values.getBoolean(KEY_GPX_EXPORT_HR)
+        _gpxExportCadence.value = values.getBoolean(KEY_GPX_EXPORT_CADENCE)
+        _gpxExportTemperature.value = values.getBoolean(KEY_GPX_EXPORT_TEMPERATURE)
+        _gpxExportAltitude.value = values.getBoolean(KEY_GPX_EXPORT_ALTITUDE)
+        _gpxExportSpeed.value = values.getBoolean(KEY_GPX_EXPORT_SPEED)
         _kilometerAnnouncementConfig.value = KilometerAnnouncementConfig(
             values.getBoolean(KEY_KM_PACE_ENABLED), values.getBoolean(KEY_KM_HR_ENABLED),
             values.getBoolean(KEY_KM_DISTANCE_ENABLED), values.getBoolean(KEY_KM_RECORDS_ENABLED)
@@ -640,6 +700,11 @@ class AppSettings(context: Context) {
         const val KEY_GPS_LOSS_TIMEOUT_SEC = "gps_loss_timeout_sec"
         const val KEY_GPS_TELEPORT_PROTECTION = "gps_teleport_protection"
         const val KEY_GPS_JUMP_SPEED_KMH = "gps_jump_speed_kmh"
+        const val KEY_GPX_EXPORT_HR = "gpx_export_hr"
+        const val KEY_GPX_EXPORT_CADENCE = "gpx_export_cadence"
+        const val KEY_GPX_EXPORT_TEMPERATURE = "gpx_export_temperature"
+        const val KEY_GPX_EXPORT_ALTITUDE = "gpx_export_altitude"
+        const val KEY_GPX_EXPORT_SPEED = "gpx_export_speed"
         const val KEY_KM_PACE_ENABLED = "km_pace_enabled"
         const val KEY_KM_HR_ENABLED = "km_hr_enabled"
         const val KEY_KM_DISTANCE_ENABLED = "km_distance_enabled"

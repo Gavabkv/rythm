@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pulse.settings.AppSettings
 import com.example.pulse.workout.ExportNaming
 import com.example.pulse.workout.FitExport
 import com.example.pulse.workout.GpxExport
@@ -35,6 +36,7 @@ data class HistoryEntry(
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = WorkoutRecordingStore(application)
+    private val settings = AppSettings(application)
 
     private val _entries = MutableStateFlow<List<HistoryEntry>>(emptyList())
     val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
@@ -82,7 +84,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val intent = withContext(Dispatchers.IO) {
                 val recording = store.load(entry.file) ?: return@withContext null
-                val gpx = GpxExport.toGpx(recording) ?: return@withContext null
+                val gpx = GpxExport.toGpx(recording, settings.gpxExportOptions()) ?: return@withContext null
                 runCatching {
                     share(entry, "gpx", "application/gpx+xml") { it.writeText(gpx) }
                 }.getOrNull()

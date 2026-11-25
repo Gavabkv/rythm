@@ -1,6 +1,7 @@
 package com.example.pulse
 
 import com.example.pulse.workout.GpxExport
+import com.example.pulse.workout.GpxExportOptions
 import com.example.pulse.workout.RecordedSample
 import com.example.pulse.workout.SavedRecording
 import org.junit.Assert.assertEquals
@@ -57,5 +58,58 @@ class GpxExportTest {
             recording(listOf(RecordedSample(0, null, 55.7, 37.6, null, null)))
         )!!
         assertFalse(gpx.contains("<extensions>"))
+    }
+
+    @Test
+    fun exportsEveryAvailableSensorParameter() {
+        val sample = RecordedSample(
+            elapsedMs = 0, hr = 150, latitude = 55.7, longitude = 37.6,
+            speedKmh = 12.5f, cadence = 170, timestampMs = 60_000,
+            tempC = 21.5f, altitudeM = 123.4f
+        )
+        val gpx = GpxExport.toGpx(recording(listOf(sample)))!!
+        assertTrue(gpx.contains("<ele>123.4</ele>"))
+        assertTrue(gpx.contains("<gpxtpx:hr>150</gpxtpx:hr>"))
+        assertTrue(gpx.contains("<gpxtpx:cad>170</gpxtpx:cad>"))
+        assertTrue(gpx.contains("<gpxtpx:atemp>21.5</gpxtpx:atemp>"))
+        assertTrue(gpx.contains("<speed>12.5</speed>"))
+    }
+
+    @Test
+    fun disabledOptionsRemoveAllOptionalParameters() {
+        val sample = RecordedSample(
+            elapsedMs = 0, hr = 150, latitude = 55.7, longitude = 37.6,
+            speedKmh = 12.5f, cadence = 170, timestampMs = 60_000,
+            tempC = 21.5f, altitudeM = 123.4f
+        )
+        val gpx = GpxExport.toGpx(
+            recording(listOf(sample)),
+            GpxExportOptions(
+                hr = false, cadence = false, temperature = false, altitude = false, speed = false
+            )
+        )!!
+        assertFalse(gpx.contains("<ele>"))
+        assertFalse(gpx.contains("<extensions>"))
+        assertTrue(gpx.contains("<time>1970-01-01T00:01:00Z</time>"))
+    }
+
+    @Test
+    fun keepsOnlySelectedParameters() {
+        val sample = RecordedSample(
+            elapsedMs = 0, hr = 150, latitude = 55.7, longitude = 37.6,
+            speedKmh = 12.5f, cadence = 170, timestampMs = 60_000,
+            tempC = 21.5f, altitudeM = 123.4f
+        )
+        val gpx = GpxExport.toGpx(
+            recording(listOf(sample)),
+            GpxExportOptions(
+                hr = true, cadence = false, temperature = false, altitude = false, speed = false
+            )
+        )!!
+        assertTrue(gpx.contains("<gpxtpx:hr>150</gpxtpx:hr>"))
+        assertFalse(gpx.contains("<gpxtpx:cad>"))
+        assertFalse(gpx.contains("<gpxtpx:atemp>"))
+        assertFalse(gpx.contains("<speed>"))
+        assertFalse(gpx.contains("<ele>"))
     }
 }

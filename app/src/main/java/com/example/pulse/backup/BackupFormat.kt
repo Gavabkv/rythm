@@ -10,13 +10,18 @@ import java.util.zip.ZipOutputStream
 
 data class BackupRecording(val name: String, val text: String)
 
+/** Что именно лежит в резервной копии. Определяется по составу файлов. */
+enum class BackupScope { ALL, SETTINGS, WORKOUTS }
+
 data class BackupContent(
     val settings: JSONObject?,
-    val workouts: String,
-    val recordings: List<BackupRecording>
+    val workouts: String?,
+    val recordings: List<BackupRecording>,
+    val scope: BackupScope
 )
 
 // ZIP-копия: manifest.json, settings.json, workouts.json и записи в recordings/.
+// В копии только настроек нет workouts.json, в копии только тренировок — settings.json.
 object BackupFormat {
 
     const val APP_ID = "ritm"
@@ -27,10 +32,16 @@ object BackupFormat {
 
     fun write(
         out: OutputStream,
-        settings: JSONObject,
-        workouts: String,
+        settings: JSONObject?,
+        workouts: String?,
         recordings: List<BackupRecording>
     ) {
+        require(settings != null || workouts != null) { "Пустая резервная копия" }
+        val scope = when {
+            settings != null && workouts != null -> BackupScope.ALL
+            settings != null -> BackupScope.SETTINGS
+            else -> BackupScope.WORKOUTS
+        }
         ZipOutputStream(out.buffered()).use { zip ->
             fun entry(name: String, bytes: ByteArray) {
                 zip.putNextEntry(ZipEntry(name))
@@ -42,13 +53,16 @@ object BackupFormat {
                 JSONObject()
                     .put("app", APP_ID)
                     .put("version", VERSION)
+                    .put("scope", scope.name.lowercase())
                     .put("createdAt", System.currentTimeMillis())
                     .toString().toByteArray(Charsets.UTF_8)
             )
-            entry("settings.json", settings.toString().toByteArray(Charsets.UTF_8))
-            entry("workouts.json", workouts.toByteArray(Charsets.UTF_8))
-            for (recording in recordings) {
-                entry("recordings/${recording.name}", recording.text.toByteArray(Charsets.UTF_8))
+            settings?.let { entry("settings.json", it.toString().toByteArray(Charsets.UTF_8)) }
+            workouts?.let { entry("workouts.json", it.toByteArray(Charsets.UTF_8)) }
+            if (workouts != null) {
+                for (recording in recordings) {
+                    entry("recordings/${recording.name}", recording.text.toByteArray(Charsets.UTF_8))
+                }
             }
         }
     }
@@ -90,8 +104,16 @@ object BackupFormat {
                 }
             }
         }
-        if (!manifestOk || workouts == null) return null
-        return BackupContent(settings, workouts!!, recordings)
+        if (!manifestOk) return null
+        if (settings == null && workouts == null) return null
+        // Записи истории без списка планов — повреждённая копия.
+        if (workouts == null && recordings.isNotEmpty()) return null
+        val scope = when {
+            settings != null && workouts != null -> BackupScope.ALL
+            settings != null -> BackupScope.SETTINGS
+            else -> BackupScope.WORKOUTS
+        }
+        return BackupContent(settings, workouts, recordings, scope)
     }
 
     private fun readCapped(input: InputStream, limit: Long): ByteArray? {

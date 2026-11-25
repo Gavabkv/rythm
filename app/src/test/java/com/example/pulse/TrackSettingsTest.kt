@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.example.pulse.backup.BackupFormat
 import com.example.pulse.settings.AppSettings
 import com.example.pulse.settings.TrackStyle
+import com.example.pulse.workout.GpxExportOptions
 import com.example.pulse.voice.KilometerAnnouncementConfig
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -290,7 +291,7 @@ class TrackSettingsTest {
         target.importJson(source.exportJson())
         val reloaded = settings(targetPrefs).exportJson()
         val expected = source.exportJson()
-        assertEquals(40, expected.length())
+        assertEquals(45, expected.length())
         assertEquals(true, target.voiceEnabled.value)
         assertEquals(false, target.keepScreenOn.value)
         assertEquals(0, target.age.value)
@@ -317,6 +318,23 @@ class TrackSettingsTest {
         assertEquals(true, runCatching { target.importJson(JSONObject().put("voice_enabled", false)) }.isFailure)
         assertEquals(before, target.exportJson().toString())
         assertEquals(before, settings().exportJson().toString())
+    }
+
+    @Test
+    fun gpxExportOptionsArePersistedAndRestored() {
+        val preferences = MemoryPreferences()
+        val settings = settings(preferences)
+        assertEquals(GpxExportOptions(), settings.gpxExportOptions())
+        settings.setGpxExportHr(false)
+        settings.setGpxExportCadence(false)
+        settings.setGpxExportTemperature(false)
+        settings.setGpxExportAltitude(false)
+        settings.setGpxExportSpeed(false)
+        val expected = GpxExportOptions(
+            hr = false, cadence = false, temperature = false, altitude = false, speed = false
+        )
+        assertEquals(expected, settings.gpxExportOptions())
+        assertEquals(expected, settings(preferences).gpxExportOptions())
     }
 
     @Test

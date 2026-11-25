@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.pulse.backup.BackupManager
+import com.example.pulse.backup.BackupScope
 import com.example.pulse.workout.ExportNaming
 import com.example.pulse.workout.Workout
 import kotlinx.coroutines.Dispatchers
@@ -118,12 +119,16 @@ class WorkoutsViewModel(
     private val _backupBusy = MutableStateFlow(false)
     val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
 
-    fun createBackup(out: OutputStream, onDone: (Boolean) -> Unit) {
+    fun createBackup(
+        out: OutputStream,
+        scope: BackupScope = BackupScope.ALL,
+        onDone: (Boolean) -> Unit
+    ) {
         if (_backupBusy.value) return
         _backupBusy.value = true
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { out.use { engine.createBackup(it) } }.isSuccess
+                runCatching { out.use { engine.createBackup(it, scope) } }.isSuccess
             }
             _backupBusy.value = false
             onDone(ok)

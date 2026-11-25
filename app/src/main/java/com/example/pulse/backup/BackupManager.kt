@@ -7,8 +7,9 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * Резервная копия всех данных приложения. Методы синхронные — вызывать на IO-потоке.
- * Восстановление: планы и настройки заменяются, записи истории добавляются к существующим.
+ * Резервная копия данных приложения. Методы синхронные — вызывать на IO-потоке.
+ * Копия может содержать всё, только настройки или только тренировки; при восстановлении
+ * состав определяется по самой копии. Настройки и планы заменяются, записи истории добавляются.
  */
 class BackupManager(
     private val settings: AppSettings,
@@ -16,19 +17,34 @@ class BackupManager(
     private val store: WorkoutRecordingStore
 ) {
 
-    data class RestoreResult(val ok: Boolean, val recordingsAdded: Int, val error: String? = null)
+    data class RestoreResult(
+        val ok: Boolean,
+        val recordingsAdded: Int,
+        val error: String? = null,
+        val scope: BackupScope? = null
+    )
 
-    fun writeTo(out: OutputStream) {
-        val recordings = store.exportFiles().map { file ->
-            BackupRecording(file.name, file.readText())
+    fun writeTo(out: OutputStream, scope: BackupScope = BackupScope.ALL) {
+        val withSettings = scope != BackupScope.WORKOUTS
+        val withWorkouts = scope != BackupScope.SETTINGS
+        val recordings = if (withWorkouts) {
+            store.exportFiles().map { file -> BackupRecording(file.name, file.readText()) }
+        } else {
+            emptyList()
         }
-        BackupFormat.write(out, settings.exportJson(), repository.exportJson(), recordings)
+        BackupFormat.write(
+            out,
+            if (withSettings) settings.exportJson() else null,
+            if (withWorkouts) repository.exportJson() else null,
+            recordings
+        )
     }
 
     fun readFrom(input: InputStream): RestoreResult {
         val content = runCatching { BackupFormat.read(input) }.getOrNull()
             ?: return RestoreResult(false, 0, "Файл не является резервной копией Ритм")
-        if (!repository.validateJson(content.workouts)) {
+        val workouts = content.workouts
+        if (workouts != null && !repository.validateJson(workouts)) {
             return RestoreResult(false, 0, "Планы тренировок в копии повреждены — ничего не изменено")
         }
         if (content.settings?.let { !settings.validateJson(it) } == true) {
@@ -39,11 +55,15 @@ class BackupManager(
         }
         return try {
             val added = store.importFiles(content.recordings.map { it.name to it.text }) {
-                check(repository.importJson(content.workouts) {
+                if (workouts != null) {
+                    check(repository.importJson(workouts) {
+                        content.settings?.let { settings.importJson(it) }
+                    }) { "Не удалось сохранить восстановленные данные" }
+                } else {
                     content.settings?.let { settings.importJson(it) }
-                }) { "Не удалось сохранить восстановленные данные" }
+                }
             }
-            RestoreResult(true, added)
+            RestoreResult(true, added, scope = content.scope)
         } catch (error: Exception) {
             val message = if (error.suppressed.isEmpty()) {
                 "Не удалось восстановить копию. Проверьте свободное место; изменения отменены."
