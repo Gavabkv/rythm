@@ -84,7 +84,7 @@ fun AverageMetrics(segment: SegmentView) {
     Row {
         MiniMetric(
             Modifier.weight(1f),
-            "Пульс",
+            "Ср. пульс",
             segment.avgHr?.toString() ?: "—",
             if (segment.avgHr != null) "уд/мин" else null,
             icon = Icons.Filled.Favorite
@@ -92,7 +92,7 @@ fun AverageMetrics(segment: SegmentView) {
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Каденс",
+            "Ср. каденс",
             segment.avgCadence?.toString() ?: "—",
             if (segment.avgCadence != null) "шаг/мин" else null,
             icon = Icons.AutoMirrored.Filled.DirectionsRun

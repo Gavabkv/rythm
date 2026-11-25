@@ -163,7 +163,7 @@ fun WorkoutRunner(
             }
         } else {
             val interval = state.workout.intervals[state.index]
-            val elapsedSec = ((now - state.intervalStartedAt) / 1000).toInt().coerceAtLeast(0)
+            val intervalElapsedSec = ((now - state.intervalStartedAt) / 1000).toInt().coerceAtLeast(0)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -197,19 +197,6 @@ fun WorkoutRunner(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row {
-                        HeaderTimer(Modifier.weight(1f), "Прошло", PaceFormat.format(elapsedSec))
-                        val duration = interval.durationSeconds
-                        if (duration != null) {
-                            Spacer(Modifier.width(8.dp))
-                            HeaderTimer(
-                                Modifier.weight(1f),
-                                "Осталось",
-                                PaceFormat.format((duration - elapsedSec).coerceAtLeast(0))
-                            )
-                        }
-                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -229,6 +216,13 @@ fun WorkoutRunner(
                         "Дистанция, км",
                         PaceFormat.decimal(stats.total.distanceMeters / 1000.0, 2)
                     )
+                    interval.durationSeconds?.let { duration ->
+                        HeaderTimer(
+                            Modifier.weight(1f),
+                            "До конца",
+                            PaceFormat.format((duration - intervalElapsedSec).coerceAtLeast(0))
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
