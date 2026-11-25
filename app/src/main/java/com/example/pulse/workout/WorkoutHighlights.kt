@@ -15,7 +15,6 @@ enum class HighlightMetric {
     AVG_PACE,
     AVG_SPEED,
     MAX_SPEED,
-    AVG_CADENCE,
     AVG_HR,
     KM_PACE,
     KM_SPEED,
@@ -36,8 +35,9 @@ data class WorkoutHighlight(
 )
 
 /**
- * Ищет показатель тренировки, который был лучшим за год, месяц или неделю,
- * и выбирает среди рекордов самое заметное улучшение.
+ * Ищет первый по приоритету показатель, который был лучшим за год, месяц или неделю.
+ * Порядок: средний темп/скорость, максимальная скорость, пульс, дистанция, время,
+ * темп/скорость по километрам, пульс по километрам.
  */
 object WorkoutHighlights {
 
@@ -81,8 +81,6 @@ object WorkoutHighlights {
                 "ваша средняя скорость $value была лучшей $scoped"
             HighlightMetric.MAX_SPEED ->
                 "ваша максимальная скорость $value была лучшей $scoped"
-            HighlightMetric.AVG_CADENCE ->
-                "ваш средний каденс $value был лучшим $scoped"
             HighlightMetric.AVG_HR ->
                 "ваш средний пульс $value был лучшим $scoped"
             HighlightMetric.KM_PACE ->
@@ -96,138 +94,141 @@ object WorkoutHighlights {
         return if (prefix.isBlank()) body.replaceFirstChar { it.titlecase() } else "$prefix, $body"
     }
 
-    private class Candidate(
-        val metric: HighlightMetric,
-        val kmNumber: Int?,
-        val value: Double,
-        val improvement: Double
-    )
-
     private fun best(
         scope: HighlightScope,
         current: HighlightWorkout,
         kind: WorkoutKind,
         peers: List<HighlightWorkout>
     ): WorkoutHighlight? {
-        val candidates = mutableListOf<Candidate>()
+        val totals = peers.map { it.total }
 
-        fun add(
+        fun total(
             metric: HighlightMetric,
-            kmNumber: Int?,
             value: Double?,
             peerValues: List<Double?>,
             higherIsBetter: Boolean
-        ) {
-            val v = value ?: return
+        ): WorkoutHighlight? {
+            val v = value ?: return null
             val values = peerValues.filterNotNull()
-            if (values.isEmpty()) return
-            val improvement = if (higherIsBetter) {
-                val bestPeer = values.max()
-                if (v <= bestPeer || bestPeer <= 0.0) return
-                (v - bestPeer) / bestPeer * 100.0
-            } else {
-                val bestPeer = values.min()
-                if (v >= bestPeer || bestPeer <= 0.0) return
-                (bestPeer - v) / bestPeer * 100.0
-            }
-            candidates += Candidate(metric, kmNumber, v, improvement)
+            if (!isRecord(v, values, higherIsBetter)) return null
+            return WorkoutHighlight(scope, metric, null, formatValue(metric, v))
         }
 
-        val totals = peers.map { it.total }
-        add(
-            HighlightMetric.DISTANCE,
-            null,
-            current.total.distanceMeters,
-            totals.map { it.distanceMeters },
-            higherIsBetter = true
-        )
-        add(
-            HighlightMetric.TIME,
-            null,
-            current.total.elapsedMs.toDouble(),
-            totals.map { it.elapsedMs.toDouble() },
-            higherIsBetter = true
-        )
-        add(
-            HighlightMetric.AVG_HR,
-            null,
-            current.total.avgHr?.toDouble(),
-            totals.map { it.avgHr?.toDouble() },
-            higherIsBetter = false
-        )
+        // 1. Средний темп / скорость, 2. максимальная скорость.
         when (kind) {
-            WorkoutKind.SLOW -> {
-                add(
-                    HighlightMetric.AVG_PACE,
-                    null,
-                    current.total.avgPaceSecPerKm?.toDouble(),
-                    totals.map { it.avgPaceSecPerKm?.toDouble() },
-                    higherIsBetter = false
-                )
-                add(
-                    HighlightMetric.AVG_CADENCE,
-                    null,
-                    current.total.avgCadence?.toDouble(),
-                    totals.map { it.avgCadence?.toDouble() },
-                    higherIsBetter = true
-                )
-            }
+            WorkoutKind.SLOW -> total(
+                HighlightMetric.AVG_PACE,
+                current.total.avgPaceSecPerKm?.toDouble(),
+                totals.map { it.avgPaceSecPerKm?.toDouble() },
+                higherIsBetter = false
+            )?.let { return it }
             WorkoutKind.FAST -> {
-                add(
+                total(
                     HighlightMetric.AVG_SPEED,
-                    null,
                     current.total.avgSpeedKmh?.toDouble(),
                     totals.map { it.avgSpeedKmh?.toDouble() },
                     higherIsBetter = true
-                )
-                add(
+                )?.let { return it }
+                total(
                     HighlightMetric.MAX_SPEED,
-                    null,
                     current.total.maxSpeedKmh?.toDouble(),
                     totals.map { it.maxSpeedKmh?.toDouble() },
                     higherIsBetter = true
-                )
+                )?.let { return it }
             }
         }
+        // 3. Пульс, 4. дистанция, 5. время.
+        total(
+            HighlightMetric.AVG_HR,
+            current.total.avgHr?.toDouble(),
+            totals.map { it.avgHr?.toDouble() },
+            higherIsBetter = false
+        )?.let { return it }
+        total(
+            HighlightMetric.DISTANCE,
+            current.total.distanceMeters,
+            totals.map { it.distanceMeters },
+            higherIsBetter = true
+        )?.let { return it }
+        total(
+            HighlightMetric.TIME,
+            current.total.elapsedMs.toDouble(),
+            totals.map { it.elapsedMs.toDouble() },
+            higherIsBetter = true
+        )?.let { return it }
 
+        // 6. Показатели километров: сначала темп/скорость, затем пульс.
+        val kmMetric = when (kind) {
+            WorkoutKind.SLOW -> HighlightMetric.KM_PACE
+            WorkoutKind.FAST -> HighlightMetric.KM_SPEED
+        }
+        splitRecord(scope, current, peers, kmMetric)?.let { return it }
+        splitRecord(scope, current, peers, HighlightMetric.KM_HR)?.let { return it }
+        return null
+    }
+
+    private fun splitRecord(
+        scope: HighlightScope,
+        current: HighlightWorkout,
+        peers: List<HighlightWorkout>,
+        metric: HighlightMetric
+    ): WorkoutHighlight? {
+        val higherIsBetter = metric == HighlightMetric.KM_SPEED
+        var best: WorkoutHighlight? = null
+        var bestImprovement = Double.NEGATIVE_INFINITY
         for (split in current.splits) {
             val peerSplits = peers.mapNotNull { peer ->
                 peer.splits.firstOrNull { it.number == split.number }?.stats
             }
             if (peerSplits.isEmpty()) continue
-            add(
-                HighlightMetric.KM_HR,
-                split.number,
-                split.stats.avgHr?.toDouble(),
-                peerSplits.map { it.avgHr?.toDouble() },
-                higherIsBetter = false
-            )
-            when (kind) {
-                WorkoutKind.SLOW -> add(
-                    HighlightMetric.KM_PACE,
-                    split.number,
-                    split.stats.avgPaceSecPerKm?.toDouble(),
-                    peerSplits.map { it.avgPaceSecPerKm?.toDouble() },
-                    higherIsBetter = false
-                )
-                WorkoutKind.FAST -> add(
-                    HighlightMetric.KM_SPEED,
-                    split.number,
-                    split.stats.avgSpeedKmh?.toDouble(),
-                    peerSplits.map { it.avgSpeedKmh?.toDouble() },
-                    higherIsBetter = true
-                )
+            val value: Double?
+            val peerValues: List<Double?>
+            when (metric) {
+                HighlightMetric.KM_PACE -> {
+                    value = split.stats.avgPaceSecPerKm?.toDouble()
+                    peerValues = peerSplits.map { it.avgPaceSecPerKm?.toDouble() }
+                }
+                HighlightMetric.KM_SPEED -> {
+                    value = split.stats.avgSpeedKmh?.toDouble()
+                    peerValues = peerSplits.map { it.avgSpeedKmh?.toDouble() }
+                }
+                else -> {
+                    value = split.stats.avgHr?.toDouble()
+                    peerValues = peerSplits.map { it.avgHr?.toDouble() }
+                }
+            }
+            val v = value ?: continue
+            val values = peerValues.filterNotNull()
+            if (!isRecord(v, values, higherIsBetter)) continue
+            // Если рекордных километров несколько, берём самый заметный.
+            val improvement = improvement(v, values, higherIsBetter)
+            if (improvement > bestImprovement) {
+                bestImprovement = improvement
+                best = WorkoutHighlight(scope, metric, split.number, formatValue(metric, v))
             }
         }
-
-        val winner = candidates.maxByOrNull { it.improvement } ?: return null
-        return WorkoutHighlight(
-            scope = scope,
-            metric = winner.metric,
-            kmNumber = winner.kmNumber,
-            valueText = formatValue(winner.metric, winner.value)
-        )
+        return best
     }
+
+    private fun isRecord(value: Double, peerValues: List<Double>, higherIsBetter: Boolean): Boolean {
+        if (peerValues.isEmpty()) return false
+        return if (higherIsBetter) {
+            val bestPeer = peerValues.max()
+            value > bestPeer && bestPeer > 0.0
+        } else {
+            val bestPeer = peerValues.min()
+            value < bestPeer && bestPeer > 0.0
+        }
+    }
+
+    private fun improvement(value: Double, peerValues: List<Double>, higherIsBetter: Boolean): Double =
+        if (higherIsBetter) {
+            val bestPeer = peerValues.max()
+            (value - bestPeer) / bestPeer * 100.0
+        } else {
+            val bestPeer = peerValues.min()
+            (bestPeer - value) / bestPeer * 100.0
+        }
 
     private fun inScope(scope: HighlightScope, startedAt: Long, peerStartedAt: Long, zone: ZoneId): Boolean {
         val current = Instant.ofEpochMilli(startedAt).atZone(zone)
@@ -249,7 +250,6 @@ object WorkoutHighlights {
             "${PaceFormat.format(value.roundToInt())} мин/км"
         HighlightMetric.AVG_SPEED, HighlightMetric.MAX_SPEED, HighlightMetric.KM_SPEED ->
             "${PaceFormat.decimal(value, 1)} км/ч"
-        HighlightMetric.AVG_CADENCE -> "${value.roundToInt()} шаг/мин"
         HighlightMetric.AVG_HR, HighlightMetric.KM_HR -> "${value.roundToInt()} уд/мин"
     }
 

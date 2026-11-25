@@ -161,10 +161,10 @@ class WorkoutHighlightsTest {
     }
 
     @Test
-    fun biggestRelativeImprovementWins() {
+    fun paceOutranksLongerDistance() {
         val current = workout(
             at(5, 15),
-            segment(distanceMeters = 5500.0, elapsedMs = 1_320_000L, paceSecPerKm = 240)
+            segment(distanceMeters = 9000.0, elapsedMs = 2_160_000L, paceSecPerKm = 240)
         )
         val peer = workout(
             at(1, 10),
@@ -174,6 +174,83 @@ class WorkoutHighlightsTest {
         val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
 
         assertEquals(HighlightMetric.AVG_PACE, result.metric)
+    }
+
+    @Test
+    fun pulseOutranksLongerDistance() {
+        val current = workout(
+            at(5, 15),
+            segment(distanceMeters = 6000.0, avgHr = 130)
+        )
+        val peer = workout(
+            at(1, 10),
+            segment(distanceMeters = 5000.0, avgHr = 140)
+        )
+
+        val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
+
+        assertEquals(HighlightMetric.AVG_HR, result.metric)
+    }
+
+    @Test
+    fun maxSpeedIsSecondForFastWorkout() {
+        val current = workout(
+            at(5, 15),
+            segment(paceSecPerKm = null, speedKmh = 20f, maxSpeedKmh = 34f)
+        )
+        val peer = workout(
+            at(1, 10),
+            segment(paceSecPerKm = null, speedKmh = 24f, maxSpeedKmh = 28f)
+        )
+
+        val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
+
+        assertEquals(HighlightMetric.MAX_SPEED, result.metric)
+        assertEquals("34,0 км/ч", result.valueText)
+    }
+
+    @Test
+    fun kilometerPaceOutranksKilometerPulse() {
+        val current = workout(
+            at(5, 15),
+            segment(),
+            splits = listOf(KmSplit(3, segment(avgHr = 120, paceSecPerKm = 240)))
+        )
+        val peer = workout(
+            at(1, 10),
+            segment(),
+            splits = listOf(KmSplit(3, segment(avgHr = 145, paceSecPerKm = 250)))
+        )
+
+        val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
+
+        assertEquals(HighlightMetric.KM_PACE, result.metric)
+        assertEquals(3, result.kmNumber)
+    }
+
+    @Test
+    fun mostImprovedKilometerWinsWithinClass() {
+        val current = workout(
+            at(5, 15),
+            segment(),
+            splits = listOf(
+                KmSplit(1, segment(paceSecPerKm = 290)),
+                KmSplit(5, segment(paceSecPerKm = 240))
+            )
+        )
+        val peer = workout(
+            at(1, 10),
+            segment(),
+            splits = listOf(
+                KmSplit(1, segment(paceSecPerKm = 300)),
+                KmSplit(5, segment(paceSecPerKm = 260))
+            )
+        )
+
+        val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
+
+        assertEquals(HighlightMetric.KM_PACE, result.metric)
+        assertEquals(5, result.kmNumber)
     }
 
     @Test
