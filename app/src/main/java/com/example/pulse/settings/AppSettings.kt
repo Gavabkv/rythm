@@ -1,6 +1,7 @@
 package com.example.pulse.settings
 
 import android.content.Context
+import com.example.pulse.location.GpsQualityConfig
 import com.example.pulse.voice.VoiceCoachConfig
 import com.example.pulse.voice.KilometerAnnouncementConfig
 import com.example.pulse.workout.HrZone
@@ -138,6 +139,44 @@ class AppSettings(context: Context) {
 
     private val _voiceCountdownEnabled = MutableStateFlow(prefs.getBoolean(KEY_VOICE_COUNTDOWN_ENABLED, true))
     val voiceCountdownEnabled: StateFlow<Boolean> = _voiceCountdownEnabled.asStateFlow()
+
+    private val _gpsQualityEnabled = MutableStateFlow(prefs.getBoolean(KEY_GPS_QUALITY_ENABLED, true))
+    val gpsQualityEnabled: StateFlow<Boolean> = _gpsQualityEnabled.asStateFlow()
+
+    private val _gpsMaxAccuracyM = MutableStateFlow(
+        prefs.getInt(KEY_GPS_MAX_ACCURACY_M, 25).coerceIn(
+            GpsQualityConfig.MIN_ACCURACY_M.toInt(),
+            GpsQualityConfig.MAX_ACCURACY_M.toInt()
+        )
+    )
+    val gpsMaxAccuracyM: StateFlow<Int> = _gpsMaxAccuracyM.asStateFlow()
+
+    private val _gpsLossTimeoutSec = MutableStateFlow(
+        prefs.getInt(KEY_GPS_LOSS_TIMEOUT_SEC, 15).coerceIn(
+            (GpsQualityConfig.MIN_LOSS_TIMEOUT_MS / 1000).toInt(),
+            (GpsQualityConfig.MAX_LOSS_TIMEOUT_MS / 1000).toInt()
+        )
+    )
+    val gpsLossTimeoutSec: StateFlow<Int> = _gpsLossTimeoutSec.asStateFlow()
+
+    private val _gpsTeleportProtection = MutableStateFlow(prefs.getBoolean(KEY_GPS_TELEPORT_PROTECTION, true))
+    val gpsTeleportProtection: StateFlow<Boolean> = _gpsTeleportProtection.asStateFlow()
+
+    private val _gpsJumpSpeedKmh = MutableStateFlow(
+        prefs.getInt(KEY_GPS_JUMP_SPEED_KMH, 50).coerceIn(
+            GpsQualityConfig.MIN_JUMP_SPEED_KMH.toInt(),
+            GpsQualityConfig.MAX_JUMP_SPEED_KMH.toInt()
+        )
+    )
+    val gpsJumpSpeedKmh: StateFlow<Int> = _gpsJumpSpeedKmh.asStateFlow()
+
+    fun gpsQualityConfig() = GpsQualityConfig(
+        enabled = _gpsQualityEnabled.value,
+        maxAccuracyM = _gpsMaxAccuracyM.value.toFloat(),
+        lossTimeoutMs = _gpsLossTimeoutSec.value * 1000L,
+        teleportProtection = _gpsTeleportProtection.value,
+        minAllowedSpeedKmh = _gpsJumpSpeedKmh.value.toFloat()
+    )
 
     val lastDeviceAddress: String?
         get() = prefs.getString(KEY_DEVICE_ADDRESS, null)
@@ -333,6 +372,43 @@ class AppSettings(context: Context) {
         _voiceCountdownEnabled.value = value
     }
 
+    fun setGpsQualityEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPS_QUALITY_ENABLED, value).apply()
+        _gpsQualityEnabled.value = value
+    }
+
+    fun setGpsMaxAccuracyM(value: Int) {
+        val accuracy = value.coerceIn(
+            GpsQualityConfig.MIN_ACCURACY_M.toInt(),
+            GpsQualityConfig.MAX_ACCURACY_M.toInt()
+        )
+        prefs.edit().putInt(KEY_GPS_MAX_ACCURACY_M, accuracy).apply()
+        _gpsMaxAccuracyM.value = accuracy
+    }
+
+    fun setGpsLossTimeoutSec(value: Int) {
+        val seconds = value.coerceIn(
+            (GpsQualityConfig.MIN_LOSS_TIMEOUT_MS / 1000).toInt(),
+            (GpsQualityConfig.MAX_LOSS_TIMEOUT_MS / 1000).toInt()
+        )
+        prefs.edit().putInt(KEY_GPS_LOSS_TIMEOUT_SEC, seconds).apply()
+        _gpsLossTimeoutSec.value = seconds
+    }
+
+    fun setGpsTeleportProtection(value: Boolean) {
+        prefs.edit().putBoolean(KEY_GPS_TELEPORT_PROTECTION, value).apply()
+        _gpsTeleportProtection.value = value
+    }
+
+    fun setGpsJumpSpeedKmh(value: Int) {
+        val speed = value.coerceIn(
+            GpsQualityConfig.MIN_JUMP_SPEED_KMH.toInt(),
+            GpsQualityConfig.MAX_JUMP_SPEED_KMH.toInt()
+        )
+        prefs.edit().putInt(KEY_GPS_JUMP_SPEED_KMH, speed).apply()
+        _gpsJumpSpeedKmh.value = speed
+    }
+
     fun rememberDevice(address: String, name: String) {
         prefs.edit()
             .putString(KEY_DEVICE_ADDRESS, address)
@@ -365,6 +441,11 @@ class AppSettings(context: Context) {
             .put(KEY_VOICE_VALUE_DELAY_SEC, _voiceValueDelaySec.value)
             .put(KEY_VOICE_TARGET_DELAY_SEC, _voiceTargetDelaySec.value)
             .put(KEY_VOICE_COUNTDOWN_ENABLED, _voiceCountdownEnabled.value)
+            .put(KEY_GPS_QUALITY_ENABLED, _gpsQualityEnabled.value)
+            .put(KEY_GPS_MAX_ACCURACY_M, _gpsMaxAccuracyM.value)
+            .put(KEY_GPS_LOSS_TIMEOUT_SEC, _gpsLossTimeoutSec.value)
+            .put(KEY_GPS_TELEPORT_PROTECTION, _gpsTeleportProtection.value)
+            .put(KEY_GPS_JUMP_SPEED_KMH, _gpsJumpSpeedKmh.value)
             .put(KEY_KM_PACE_ENABLED, kilometerConfig.paceEnabled)
             .put(KEY_KM_HR_ENABLED, kilometerConfig.hrEnabled)
             .put(KEY_KM_DISTANCE_ENABLED, kilometerConfig.distanceEnabled)
@@ -423,6 +504,27 @@ class AppSettings(context: Context) {
             values.put(key, values.getInt(key).coerceIn(0, 100))
         }
         require(values.getLong(KEY_SENSOR_PERIOD_MS) > 0)
+        values.put(
+            KEY_GPS_MAX_ACCURACY_M,
+            values.getInt(KEY_GPS_MAX_ACCURACY_M).coerceIn(
+                GpsQualityConfig.MIN_ACCURACY_M.toInt(),
+                GpsQualityConfig.MAX_ACCURACY_M.toInt()
+            )
+        )
+        values.put(
+            KEY_GPS_LOSS_TIMEOUT_SEC,
+            values.getInt(KEY_GPS_LOSS_TIMEOUT_SEC).coerceIn(
+                (GpsQualityConfig.MIN_LOSS_TIMEOUT_MS / 1000).toInt(),
+                (GpsQualityConfig.MAX_LOSS_TIMEOUT_MS / 1000).toInt()
+            )
+        )
+        values.put(
+            KEY_GPS_JUMP_SPEED_KMH,
+            values.getInt(KEY_GPS_JUMP_SPEED_KMH).coerceIn(
+                GpsQualityConfig.MIN_JUMP_SPEED_KMH.toInt(),
+                GpsQualityConfig.MAX_JUMP_SPEED_KMH.toInt()
+            )
+        )
         require(values.getInt(KEY_CADENCE_SMOOTHING_SEC) >= 0 && values.getInt(KEY_SPEED_SMOOTHING_SEC) >= 0)
         require(values.getInt(KEY_VOICE_START_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_REPEAT_SEC) >= 0)
         require(values.getInt(KEY_VOICE_VALUE_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_TARGET_DELAY_SEC) >= 0)
@@ -473,6 +575,11 @@ class AppSettings(context: Context) {
         _voiceValueDelaySec.value = values.getInt(KEY_VOICE_VALUE_DELAY_SEC)
         _voiceTargetDelaySec.value = values.getInt(KEY_VOICE_TARGET_DELAY_SEC)
         _voiceCountdownEnabled.value = values.getBoolean(KEY_VOICE_COUNTDOWN_ENABLED)
+        _gpsQualityEnabled.value = values.getBoolean(KEY_GPS_QUALITY_ENABLED)
+        _gpsMaxAccuracyM.value = values.getInt(KEY_GPS_MAX_ACCURACY_M)
+        _gpsLossTimeoutSec.value = values.getInt(KEY_GPS_LOSS_TIMEOUT_SEC)
+        _gpsTeleportProtection.value = values.getBoolean(KEY_GPS_TELEPORT_PROTECTION)
+        _gpsJumpSpeedKmh.value = values.getInt(KEY_GPS_JUMP_SPEED_KMH)
         _kilometerAnnouncementConfig.value = KilometerAnnouncementConfig(
             values.getBoolean(KEY_KM_PACE_ENABLED), values.getBoolean(KEY_KM_HR_ENABLED),
             values.getBoolean(KEY_KM_DISTANCE_ENABLED), values.getBoolean(KEY_KM_RECORDS_ENABLED)
@@ -528,6 +635,11 @@ class AppSettings(context: Context) {
         const val KEY_METRONOME_STEP_PERCENT = "metronome_step_percent"
         const val KEY_AUTO_PAUSE_ENABLED = "auto_pause_enabled"
         const val KEY_VOICE_COUNTDOWN_ENABLED = "voice_countdown_enabled"
+        const val KEY_GPS_QUALITY_ENABLED = "gps_quality_enabled"
+        const val KEY_GPS_MAX_ACCURACY_M = "gps_max_accuracy_m"
+        const val KEY_GPS_LOSS_TIMEOUT_SEC = "gps_loss_timeout_sec"
+        const val KEY_GPS_TELEPORT_PROTECTION = "gps_teleport_protection"
+        const val KEY_GPS_JUMP_SPEED_KMH = "gps_jump_speed_kmh"
         const val KEY_KM_PACE_ENABLED = "km_pace_enabled"
         const val KEY_KM_HR_ENABLED = "km_hr_enabled"
         const val KEY_KM_DISTANCE_ENABLED = "km_distance_enabled"

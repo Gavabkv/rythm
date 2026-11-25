@@ -34,8 +34,13 @@ internal class RecordedDistance {
             hasGps = true
             return gps.onFix(lat, lon, accuracyM = null, timestampMs = timestampMs)
         }
-        // GPS в этой записи был, но у сэмпла нет координат — не досчитываем наугад.
-        if (hasGps) return 0.0
+        // GPS в этой записи был, но у сэмпла нет координат — значит, сигнал
+        // был недостоверен. Следующая точка начнёт новый участок, а разрыв
+        // в путь не попадёт.
+        if (hasGps) {
+            gps.markBreak()
+            return 0.0
+        }
         return null
     }
 }

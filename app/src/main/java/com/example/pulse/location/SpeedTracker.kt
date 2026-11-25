@@ -21,7 +21,9 @@ data class LocationFix(
     val longitude: Double,
     val timestampMs: Long = 0L,
     /** Заявленная точность приёмника, м. Нужна счётчику пути для отсева шума. */
-    val accuracyM: Float? = null
+    val accuracyM: Float? = null,
+    /** Точка открывает новый участок трека: линию через разрыв не рисуем. */
+    val startsSegment: Boolean = false
 ) {
     fun isFresh(nowMs: Long): Boolean = nowMs - timestampMs in 0..MAX_AGE_MS
 
@@ -33,14 +35,17 @@ data class LocationFix(
 class SpeedTracker(
     context: Context,
     private val minTimeMs: () -> Long = { 1000L },
+    private val gpsConfig: () -> GpsQualityConfig = { GpsQualityConfig() },
     private val onSample: (SpeedSample) -> Unit,
-    private val onLocation: (Location) -> Unit = {}
+    private val onLocation: (Location) -> Unit = {},
+    private val onGpsState: (GpsSignalState) -> Unit = {}
 ) : LocationListener {
 
     private val appContext = context.applicationContext
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var lastLocation: Location? = null
     private val estimator = DisplacementSpeedEstimator()
+    private val filter = GpsSignalFilter(gpsConfig)
 
     val isAvailable: Boolean
         get() = locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)
@@ -55,6 +60,7 @@ class SpeedTracker(
         ) return
         lastLocation = null
         estimator.reset()
+        filter.reset()
         try {
             locationManager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER, minTimeMs(), 0f, this, Looper.getMainLooper()
@@ -72,30 +78,39 @@ class SpeedTracker(
         }
         lastLocation = null
         estimator.reset()
+        filter.reset()
     }
 
     override fun onLocationChanged(location: Location) {
+        val accuracy = if (location.hasAccuracy()) location.accuracy else null
         if (!LocationFix(
                 location.latitude,
                 location.longitude,
                 location.time,
-                if (location.hasAccuracy()) location.accuracy else null
+                accuracy
             ).isFresh(System.currentTimeMillis())
         ) return
-        onLocation(location)
-        val anchor = lastLocation
-        if (anchor == null) {
-            lastLocation = location
-            // До первой базовой линии показываем скорость устройства как стартовое значение.
-            if (location.hasSpeed() && location.speed > 0f) {
-                estimator.seed(location.speed)
-                emit(location.speed, location.time)
+        val decision = filter.onFix(location.latitude, location.longitude, accuracy, location.time)
+        onGpsState(decision.state)
+        if (!decision.accepted) {
+            if (decision.state == GpsSignalState.HOLD) {
+                // Последняя нормальная точка больше не является базой для скорости.
+                lastLocation = null
+                estimator.reset()
             }
             return
         }
+        onLocation(location)
+        if (decision.restart || lastLocation == null) {
+            // Стартовый фикс и возврат сигнала только задают новую базу.
+            // Скорость появится со следующего перемещения, без броска на старте.
+            lastLocation = location
+            estimator.reset()
+            return
+        }
+        val anchor = lastLocation ?: return
         val dtSec = elapsedSec(anchor, location)
         val distance = anchor.distanceTo(location)
-        val accuracy = if (location.hasAccuracy()) location.accuracy else null
         val doppler = if (location.hasSpeed()) location.speed else null
         val fix = estimator.estimate(dtSec, distance, accuracy, doppler)
         if (fix.resetAnchor) lastLocation = location

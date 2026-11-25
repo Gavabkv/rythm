@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -121,6 +122,7 @@ internal enum class SettingsPage(val title: String, val description: String, val
     SENSORS("Датчики и GPS", "Подключение датчика и обработка показателей", ROOT),
     HEART_RATE_SENSOR("Датчик пульса", "Bluetooth, разрешения и поиск устройств", SENSORS),
     MEASUREMENTS("Измерения и сглаживание", "Частота записи, каденс, скорость и темп", SENSORS),
+    GPS("Качество GPS", "Точность, потеря сигнала и подмена координат", SENSORS),
     VOICE("Голосовой помощник", "Голос, громкость, анонсы интервалов и подсказки", ROOT),
     VOICE_WORDS("Фразы помощника", "Слова для ускорения, замедления и похвалы", VOICE),
     VOICE_TIMING("Частота и детали подсказок", "Когда говорить и какие значения произносить", VOICE),
@@ -203,6 +205,7 @@ fun SettingsScreen(
                     SettingsPage.TRAINING -> TrainingSettings(viewModel)
                     SettingsPage.HEART_RATE_SENSOR -> HeartRateSensorSettings(viewModel)
                     SettingsPage.MEASUREMENTS -> MeasurementSettings(viewModel)
+                    SettingsPage.GPS -> GpsSettings(viewModel)
                     SettingsPage.HR_ZONES -> HrZonesSection(viewModel)
                     SettingsPage.DISPLAY -> DisplaySettings(viewModel)
                     SettingsPage.TRACK -> TrackSettings(viewModel)
@@ -238,6 +241,7 @@ private fun SettingsCategoryCard(page: SettingsPage, onClick: () -> Unit) {
         SettingsPage.SENSORS -> Icons.Filled.Tune
         SettingsPage.HEART_RATE_SENSOR -> Icons.Filled.Bluetooth
         SettingsPage.MEASUREMENTS -> Icons.Filled.Speed
+        SettingsPage.GPS -> Icons.Filled.LocationOn
         SettingsPage.HR_ZONES -> Icons.Filled.Favorite
         SettingsPage.DISPLAY -> Icons.Filled.PhoneAndroid
         SettingsPage.TRACK -> Icons.Filled.Route
@@ -431,6 +435,67 @@ private fun MeasurementSettings(viewModel: PulseViewModel) {
         selected = speedSmoothingSec,
         onSelect = viewModel.settings::setSpeedSmoothingSec
     )
+}
+
+@Composable
+private fun GpsSettings(viewModel: PulseViewModel) {
+    val enabled by viewModel.settings.gpsQualityEnabled.collectAsStateWithLifecycle()
+    val accuracy by viewModel.settings.gpsMaxAccuracyM.collectAsStateWithLifecycle()
+    val lossTimeout by viewModel.settings.gpsLossTimeoutSec.collectAsStateWithLifecycle()
+    val teleportProtection by viewModel.settings.gpsTeleportProtection.collectAsStateWithLifecycle()
+    val jumpSpeed by viewModel.settings.gpsJumpSpeedKmh.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Контроль качества GPS",
+        description = "Не записывать координаты, скорость и путь по неточным или недостоверным точкам",
+        checked = enabled,
+        onCheckedChange = viewModel.settings::setGpsQualityEnabled
+    )
+    if (enabled) {
+        ChipSetting(
+            title = "Точность для записи",
+            description = "Точки с погрешностью хуже выбранного радиуса игнорируются. " +
+                "Пока точных точек нет, путь и скорость не записываются",
+            options = listOf(15 to "15 м", 25 to "25 м", 40 to "40 м"),
+            selected = accuracy,
+            onSelect = viewModel.settings::setGpsMaxAccuracyM
+        )
+        ChipSetting(
+            title = "Потеря сигнала",
+            description = "Если точных точек нет дольше этого времени, первая точка после перерыва " +
+                "начинает новый участок: неизвестное расстояние в путь не попадёт",
+            options = listOf(10 to "10 с", 15 to "15 с", 30 to "30 с"),
+            selected = lossTimeout,
+            onSelect = viewModel.settings::setGpsLossTimeoutSec
+        )
+        SettingSwitch(
+            title = "Защита от подмены координат",
+            description = "Отбрасывать скачки, до которых невозможно добраться с текущей скоростью. " +
+                "Запись возобновится, когда GPS вернётся к нормальному месту",
+            checked = teleportProtection,
+            onCheckedChange = viewModel.settings::setGpsTeleportProtection
+        )
+        if (teleportProtection) {
+            ChipSetting(
+                title = "Допустимый скачок",
+                description = "Скачок считается подменой, если его скорость выше запаса, " +
+                    "но не ниже этого предела. Обычная средняя скорость тоже учитывается",
+                options = listOf(30 to "30 км/ч", 50 to "50 км/ч", 80 to "80 км/ч"),
+                selected = jumpSpeed,
+                onSelect = viewModel.settings::setGpsJumpSpeedKmh
+            )
+        }
+        InfoCard(
+            "При потере сигнала пульс, каденс и время продолжают записываться, " +
+                "а путь и скорость — нет. Разрыв не соединяется с новым участком."
+        )
+    } else {
+        InfoCard(
+            "Все точки GPS записываются как есть. На старте возможен завышенный темп, " +
+                "а при глушении сигнала в путь попадёт скачок координат.",
+            isError = true
+        )
+    }
+    Spacer(Modifier.height(8.dp))
 }
 
 @Composable

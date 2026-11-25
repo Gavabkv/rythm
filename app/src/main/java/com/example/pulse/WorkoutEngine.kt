@@ -46,6 +46,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -86,6 +87,9 @@ class WorkoutEngine(
 
     /** Был ли в тренировке хотя бы один GPS-фикс (иначе путь считаем по скорости). */
     private var hasGps = false
+
+    /** Время последней принятой точки GPS: разрыв между участками. */
+    private var lastGpsFixMs = 0L
 
     private val _stats = MutableStateFlow(accumulator.snapshot())
     val stats: StateFlow<WorkoutStatsSnapshot> = _stats.asStateFlow()
@@ -178,6 +182,7 @@ class WorkoutEngine(
         accumulator.reset()
         distance.reset()
         hasGps = false
+        lastGpsFixMs = 0L
         _stats.value = accumulator.snapshot()
         _track.value = emptyList()
         _recording.value = RecordingState.Idle
@@ -450,8 +455,22 @@ class WorkoutEngine(
         flushAccel()
         if (samples.lastOrNull()?.timestampMs == now) return
         val fix = pulse.location.value?.takeIf { it.isFresh(now) }
-        if (fix != null) hasGps = true
-        recordSample(now)
+        var startsSegment = false
+        if (fix != null) {
+            hasGps = true
+            val breakMs = min(
+                pulse.settings.gpsQualityConfig().lossTimeoutMs,
+                GPS_TRACK_GAP_MS
+            )
+            if (lastGpsFixMs > 0L && fix.timestampMs - lastGpsFixMs > breakMs) {
+                // Разрыв сигнала: трек и путь делим на участки, неизвестное
+                // расстояние между ними не начисляем.
+                distance.markBreak()
+                startsSegment = true
+            }
+            lastGpsFixMs = fix.timestampMs
+        }
+        recordSample(now, startsSegment)
         // Путь считаем по смещению координат, а не по интегралу скорости:
         // скорость между обновлениями GPS удерживается прежней и на остановках
         // и разворотах добавляла «фантомные» метры.
@@ -469,7 +488,7 @@ class WorkoutEngine(
         _stats.value = accumulator.snapshot()
     }
 
-    private fun recordSample(now: Long) {
+    private fun recordSample(now: Long, startsSegment: Boolean = false) {
         val state = _runner.value ?: return
         val fix = pulse.location.value?.takeIf { it.isFresh(now) }
         val sample = RecordedSample(
@@ -488,18 +507,18 @@ class WorkoutEngine(
         journal?.let { j ->
             journalExecutor.execute { runCatching { j.append(sample) } }
         }
-        if (fix != null) appendTrack(fix)
+        if (fix != null) appendTrack(fix, startsSegment)
     }
 
-    private fun appendTrack(fix: LocationFix) {
+    private fun appendTrack(fix: LocationFix, startsSegment: Boolean) {
         val last = _track.value.lastOrNull()
-        if (last != null) {
+        if (!startsSegment && last != null) {
             val dLat = (fix.latitude - last.latitude) * 111_320.0
             val dLon = (fix.longitude - last.longitude) * 111_320.0 *
                 Math.cos(Math.toRadians(fix.latitude))
             if (dLat * dLat + dLon * dLon < TRACK_MIN_STEP_M * TRACK_MIN_STEP_M) return
         }
-        _track.value = _track.value + fix
+        _track.value = _track.value + if (startsSegment) fix.copy(startsSegment = true) else fix
     }
 
     fun saveRecording() {
@@ -688,6 +707,7 @@ class WorkoutEngine(
         accumulator.reset()
         distance.reset()
         hasGps = false
+        lastGpsFixMs = 0L
         _stats.value = accumulator.snapshot()
         _track.value = emptyList()
         _recording.value = RecordingState.Idle
@@ -721,6 +741,7 @@ class WorkoutEngine(
     companion object {
         const val SPEED_MAX_AGE_MS = 5_000L
         private const val TRACK_MIN_STEP_M = 2.0
+        private const val GPS_TRACK_GAP_MS = 15_000L
         private const val AUTO_SAVE_MIN_M = 500.0
         private const val PRAISE_WINDOW_MS = 120_000L
         private const val ACCEL_MAX_CHARS = 64 * 1024

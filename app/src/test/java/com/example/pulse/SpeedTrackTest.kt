@@ -72,10 +72,28 @@ class SpeedTrackTest {
     }
 
     @Test
-    fun skipsSamplesWithoutCoordinates() {
-        val samples = listOf(sample(0, 10f), sample(1, 10f, lat = null), sample(2, 10f))
+    fun breaksTrackAtMissingCoordinates() {
+        val samples = listOf(
+            sample(0, 10f), sample(1, 10f),
+            sample(2, 10f, lat = null),
+            sample(3, 10f), sample(4, 10f)
+        )
         val track = speedTrackSegments(samples, fallbackColorArgb = 0)
-        assertEquals(1, track.segments.size)
-        assertEquals(2, track.segments.single().points.size)
+        assertEquals(2, track.segments.size)
+        assertEquals(2, track.segments[0].points.size)
+        assertEquals(2, track.segments[1].points.size)
+    }
+
+    @Test
+    fun breaksTrackAtLongPause() {
+        val samples = listOf(
+            sample(0, 10f), sample(1, 10f),
+            RecordedSample(20_000L, null, 55.701, 37.6, 10f),
+            RecordedSample(21_000L, null, 55.7011, 37.6, 10f)
+        )
+        val track = speedTrackSegments(samples, fallbackColorArgb = 0)
+        assertEquals(2, track.segments.size)
+        assertEquals(2, track.segments[0].points.size)
+        assertEquals(2, track.segments[1].points.size)
     }
 }

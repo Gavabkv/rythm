@@ -53,18 +53,37 @@ class DistanceAccumulator {
      */
     fun onFix(latitude: Double, longitude: Double, accuracyM: Float?, timestampMs: Long): Double {
         if (!latitude.isFinite() || !longitude.isFinite()) return 0.0
-        if (accuracyM != null && accuracyM > MAX_ACCURACY_M) return 0.0
+        if (accuracyM != null && accuracyM > MAX_ACCURACY_M) {
+            // Пока точность плохая, путь неизвестен: новый участок начнётся
+            // с первой надёжной точки, а не растянется через весь разрыв.
+            markBreak()
+            return 0.0
+        }
         if (anchorLat.isNaN()) {
             anchorLat = latitude
             anchorLon = longitude
             anchorAtMs = timestampMs
             return 0.0
         }
+        val dtMs = timestampMs - anchorAtMs
+        if (dtMs > MAX_GAP_MS) {
+            // Долгая тишина: расстояние через неизвестный промежуток не считаем.
+            anchorLat = latitude
+            anchorLon = longitude
+            anchorAtMs = timestampMs
+            return 0.0
+        }
         val meters = haversineMeters(anchorLat, anchorLon, latitude, longitude)
-        val dtSec = (timestampMs - anchorAtMs) / 1000.0
+        val dtSec = dtMs / 1000.0
         val speedMps = if (dtSec > 0.0) meters / dtSec else Double.MAX_VALUE
         // Телепорт быстрее MAX_SPEED_MPS — сбой приёмника, а не движение.
-        if (speedMps > MAX_SPEED_MPS) return 0.0
+        // Якорь переносим, чтобы выброс не «прилипал» к счёту навсегда.
+        if (speedMps > MAX_SPEED_MPS) {
+            anchorLat = latitude
+            anchorLon = longitude
+            anchorAtMs = timestampMs
+            return 0.0
+        }
         if (meters < gateMeters(accuracyM)) return 0.0
         if (speedMps < DRIFT_MPS) {
             // Якорь долго не сдвигался, а смещение мизерное — это дрейф на месте.
@@ -111,8 +130,11 @@ class DistanceAccumulator {
         /** Точки с погрешностью хуже этой не учитываем совсем, м. */
         private const val MAX_ACCURACY_M = 50.0
 
-        /** Физически невозможная скорость, м/с (54 км/ч). */
-        private const val MAX_SPEED_MPS = 15.0
+        /** Физически невозможная скорость, м/с (144 км/ч). */
+        private const val MAX_SPEED_MPS = 40.0
+
+        /** Тишина GPS дольше этого времени выпадает из пути. */
+        private const val MAX_GAP_MS = 15_000L
 
         /** Ниже этой скорости смещение считаем дрейфом на месте, м/с. */
         private const val DRIFT_MPS = 0.3

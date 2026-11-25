@@ -27,6 +27,7 @@ private val PALETTE = intArrayOf(
     0xFFC92A2A.toInt()
 )
 
+private const val TRACK_GAP_MS = 10_000L
 private const val MIN_BIN_SPEED_KMH = 1f
 private const val MIN_SPREAD_KMH = 1f
 private const val LOW_PERCENTILE = 0.05f
@@ -47,11 +48,24 @@ fun speedTrackSegments(
 ): SpeedTrack {
     val fixes = ArrayList<LocationFix>(samples.size)
     val speeds = ArrayList<Float?>(samples.size)
+    val starts = ArrayList<Boolean>(samples.size)
+    var prevElapsedMs: Long? = null
+    var broken = true
     for (sample in samples) {
-        val lat = sample.latitude ?: continue
-        val lon = sample.longitude ?: continue
+        val prev = prevElapsedMs
+        prevElapsedMs = sample.elapsedMs
+        // Пауза или разрыв сигнала: новый участок, прямую через него не рисуем.
+        if (prev != null && sample.elapsedMs - prev > TRACK_GAP_MS) broken = true
+        val lat = sample.latitude
+        val lon = sample.longitude
+        if (lat == null || lon == null) {
+            broken = true
+            continue
+        }
         fixes.add(LocationFix(lat, lon))
         speeds.add(sample.speedKmh)
+        starts.add(broken)
+        broken = false
     }
     if (fixes.size < 2) return SpeedTrack(emptyList(), null, null)
 
@@ -79,6 +93,14 @@ fun speedTrackSegments(
     var currentPoints = arrayListOf(fixes[0])
     for (i in 1 until fixes.size) {
         val color = colorFor(speeds[i] ?: speeds[i - 1])
+        if (starts[i]) {
+            if (currentPoints.size >= 2) {
+                segments.add(ColoredTrackSegment(currentPoints, currentColor))
+            }
+            currentPoints = arrayListOf(fixes[i])
+            currentColor = color
+            continue
+        }
         if (color != currentColor) {
             currentPoints.add(fixes[i])
             segments.add(ColoredTrackSegment(currentPoints, currentColor))

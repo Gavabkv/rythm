@@ -21,6 +21,7 @@ import com.example.pulse.ble.ConnectionState
 import com.example.pulse.ble.HeartRateSample
 import com.example.pulse.cadence.CadenceSmoother
 import com.example.pulse.cadence.CadenceTracker
+import com.example.pulse.location.GpsSignalState
 import com.example.pulse.location.LocationFix
 import com.example.pulse.location.SpeedSample
 import com.example.pulse.location.SpeedSmoother
@@ -171,6 +172,7 @@ class PulseEngine(private val app: Application) {
     private val speedTracker = SpeedTracker(
         app,
         minTimeMs = { settings.sensorPeriodMs.value },
+        gpsConfig = { settings.gpsQualityConfig() },
         onSample = { raw ->
             val now = System.currentTimeMillis()
             val kmh = speedSmoother.offer(now, raw.speedKmh)
@@ -188,6 +190,14 @@ class PulseEngine(private val app: Application) {
             maybeFetchWeather(fix)
             if (!baroFresh(System.currentTimeMillis()) && it.hasAltitude()) {
                 _altitudeM.value = it.altitude.toFloat()
+            }
+        },
+        onGpsState = { state ->
+            // Нет достоверного сигнала — не показываем и не записываем
+            // скорость и позицию по последней удачной точке.
+            if (state != GpsSignalState.GOOD) {
+                _speed.value = null
+                _location.value = null
             }
         }
     )

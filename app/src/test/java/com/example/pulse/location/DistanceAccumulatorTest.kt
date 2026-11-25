@@ -63,6 +63,32 @@ class DistanceAccumulatorTest {
         // 100 м за секунду — сбой приёмника.
         assertEquals(0.0, acc.onFix(north(55.7, 100.0), 37.6, null, 1000), 1e-9)
         assertEquals(0.0, acc.totalMeters, 1e-9)
+        // Выброс не должен становиться вечным якорем: дальнейшее движение считается.
+        acc.onFix(north(55.7, 105.0), 37.6, null, 2000)
+        assertEquals(5.0, acc.totalMeters, 1e-6)
+    }
+
+    @Test
+    fun longGapIsNotCountedAsDistance() {
+        val acc = DistanceAccumulator()
+        acc.onFix(55.7, 37.6, null, 0)
+        acc.onFix(north(55.7, 30.0), 37.6, null, 5000)
+        // 20 с тишины: где был человек — неизвестно, прямую не считаем.
+        assertEquals(0.0, acc.onFix(north(55.7, 500.0), 37.6, null, 25_000), 1e-9)
+        assertEquals(30.0, acc.totalMeters, 1e-6)
+        acc.onFix(north(55.7, 510.0), 37.6, null, 27_000)
+        assertEquals(40.0, acc.totalMeters, 1e-6)
+    }
+
+    @Test
+    fun poorAccuracyStartsNewSegment() {
+        val acc = DistanceAccumulator()
+        acc.onFix(55.7, 37.6, 3f, 0)
+        assertEquals(0.0, acc.onFix(north(55.7, 200.0), 37.6, 80f, 20_000), 1e-9)
+        assertEquals(0.0, acc.totalMeters, 1e-9)
+        assertEquals(0.0, acc.onFix(north(55.7, 205.0), 37.6, 3f, 21_000), 1e-9)
+        acc.onFix(north(55.7, 215.0), 37.6, 3f, 23_000)
+        assertEquals(10.0, acc.totalMeters, 1e-6)
     }
 
     @Test

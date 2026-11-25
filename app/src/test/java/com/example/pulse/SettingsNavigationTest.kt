@@ -57,11 +57,12 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun sensorsGroupConnectionAndMeasurements() {
+    fun sensorsGroupConnectionMeasurementsAndGps() {
         assertEquals(
-            listOf(SettingsPage.HEART_RATE_SENSOR, SettingsPage.MEASUREMENTS),
+            listOf(SettingsPage.HEART_RATE_SENSOR, SettingsPage.MEASUREMENTS, SettingsPage.GPS),
             SettingsPage.SENSORS.children
         )
+        assertEquals(SettingsPage.SENSORS, SettingsPage.GPS.parent)
     }
 
     @Test
