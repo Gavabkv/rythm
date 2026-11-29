@@ -94,6 +94,6 @@ class CadenceEstimator(
         private const val MAX_STEPS = 10
         private const val MAX_CADENCE = 250
         private const val MIN_FILTER_STEPS = 4
-        private const val MIN_INTERVAL_RATIO = 0.6
+        private const val MIN_INTERVAL_RATIO = 0.55
     }
 }
