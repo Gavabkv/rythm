@@ -26,9 +26,9 @@ jobs:
           path: ~/.gradle
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
-      # JVM unit tests + lint + assemble
-      - name: JVM tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+      # JVM unit tests + coverage + lint + assemble
+      - name: JVM tests + coverage
+        run: ./gradlew testDebugUnitTest koverHtmlReport --no-daemon
 
       - name: Lint
         run: ./gradlew lintDebug --no-daemon

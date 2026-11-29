@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlinx.kover") version "0.9.1"
 }
 
 android {
@@ -70,6 +71,7 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.5.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
     androidTestImplementation("androidx.test.espresso:espresso-intents:3.5.0")
+    androidTestImplementation("androidx.test:core:1.5.0")
     androidTestImplementation("androidx.test:rules:1.5.0")
     androidTestImplementation("androidx.test:orchestrator:1.5.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
