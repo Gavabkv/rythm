@@ -14,10 +14,13 @@ import kotlin.math.roundToInt
 class CadenceEstimator(
     private val idleMs: Long = IDLE_MS,
     private val spanMs: Long = SPAN_MS,
-    private val maxSteps: Int = MAX_STEPS
+    private val maxSteps: Int = MAX_STEPS,
+    /** Выключаемый фильтр коротких интервалов; при false шаги принимаются как есть. */
+    private val filterEnabled: () -> Boolean = { true }
 ) {
 
     private val steps = ArrayDeque<Long>()
+    private var rejectedStreak = 0
 
     fun addStep(timestampMs: Long) {
         // После остановки не тянем старый интервал в новое показание.
@@ -25,11 +28,17 @@ class CadenceEstimator(
         if (last != null && timestampMs - last > idleMs) steps.clear()
         // Слишком короткий интервал — это, как правило, второй «подскок» внутри
         // того же шага. Медиана сдвинулась бы к нему, если такие проходят пачками.
+        // Анти-защёлка: два отклонения подряд не делаем, иначе медиана раздувается
+        // и фильтр начинает отсеивать нормальные шаги (каденс падает вдвое).
         val previous = steps.lastOrNull()
-        if (previous != null && steps.size >= MIN_FILTER_STEPS) {
+        if (filterEnabled() && rejectedStreak == 0 && previous != null && steps.size >= MIN_FILTER_STEPS) {
             val median = medianInterval()
-            if (median != null && timestampMs - previous < median * MIN_INTERVAL_RATIO) return
+            if (median != null && timestampMs - previous < median * MIN_INTERVAL_RATIO) {
+                rejectedStreak++
+                return
+            }
         }
+        rejectedStreak = 0
         steps.addLast(timestampMs)
         while (steps.size > maxSteps) steps.removeFirst()
         while (steps.size > 2 && steps.last() - steps.first() > spanMs) steps.removeFirst()
@@ -86,6 +95,7 @@ class CadenceEstimator(
 
     fun reset() {
         steps.clear()
+        rejectedStreak = 0
     }
 
     companion object {

@@ -153,6 +153,7 @@ class PulseEngine(private val app: Application) {
     private val cadenceTracker = CadenceTracker(
         app,
         periodMs = { settings.sensorPeriodMs.value },
+        filterEnabled = { settings.cadenceFilterEnabled.value },
         onCadence = { raw ->
             val now = System.currentTimeMillis()
             _cadence.value = cadenceSmoother.offer(now, raw)

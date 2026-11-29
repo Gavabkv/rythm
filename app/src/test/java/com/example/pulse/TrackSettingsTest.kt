@@ -291,7 +291,7 @@ class TrackSettingsTest {
         target.importJson(source.exportJson())
         val reloaded = settings(targetPrefs).exportJson()
         val expected = source.exportJson()
-        assertEquals(45, expected.length())
+        assertEquals(46, expected.length())
         assertEquals(true, target.voiceEnabled.value)
         assertEquals(false, target.keepScreenOn.value)
         assertEquals(0, target.age.value)

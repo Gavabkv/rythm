@@ -415,6 +415,7 @@ private fun MeasurementSettings(viewModel: PulseViewModel) {
     val sensorPeriodMs by viewModel.settings.sensorPeriodMs.collectAsStateWithLifecycle()
     val cadenceSmoothingSec by viewModel.settings.cadenceSmoothingSec.collectAsStateWithLifecycle()
     val speedSmoothingSec by viewModel.settings.speedSmoothingSec.collectAsStateWithLifecycle()
+    val cadenceFilterEnabled by viewModel.settings.cadenceFilterEnabled.collectAsStateWithLifecycle()
     ChipSetting(
         title = "Частота обновления датчиков",
         description = "Как часто обновляются показатели; это же значение используется при записи тренировок",
@@ -428,6 +429,12 @@ private fun MeasurementSettings(viewModel: PulseViewModel) {
         options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
         selected = cadenceSmoothingSec,
         onSelect = viewModel.settings::setCadenceSmoothingSec
+    )
+    SettingSwitch(
+        title = "Фильтр коротких интервалов каденса",
+        description = "Отсев лишних «подскоков» акселерометра внутри шага. Выключите, если каденс показывается неверно: шаги будут считаться по сырым событиям",
+        checked = cadenceFilterEnabled,
+        onCheckedChange = viewModel.settings::setCadenceFilterEnabled
     )
     ChipSetting(
         title = "Сглаживание скорости и темпа",
