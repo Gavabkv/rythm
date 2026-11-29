@@ -1,6 +1,8 @@
 package com.example.pulse.ui
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -50,13 +53,18 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pulse.workout.Goal
@@ -222,9 +230,18 @@ fun WorkoutEditor(
     var error by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val scrollState = rememberScrollState()
+    // id интервала, для которого нужно прокрутить к карточке, выделить имя и открыть клавиатуру
+    var pendingFocusId by remember { mutableStateOf<String?>(null) }
+
+    fun addBlock(atIndex: Int) {
+        val nb = newBlockDraft()
+        blocks.add(atIndex.coerceIn(0, blocks.size), nb)
+        pendingFocusId = nb.intervals.first().id
+    }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(scrollState)) {
             CompactField(
                 value = name,
                 onValueChange = { name = capitalizeFirst(it) },
@@ -238,7 +255,7 @@ fun WorkoutEditor(
             Spacer(Modifier.height(8.dp))
 
             blocks.forEachIndexed { blockIndex, block ->
-                AddBlockButton(onClick = { blocks.add(blockIndex, newBlockDraft()) })
+                AddBlockButton(onClick = { addBlock(blockIndex) })
                 key(block.id) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -318,16 +335,19 @@ fun WorkoutEditor(
                                             blocks[blockIndex] = block.copy(
                                                 intervals = block.intervals.toMutableList().also { it.removeAt(index) }
                                             )
-                                        }
+                                        },
+                                        autoFocusName = pendingFocusId == draft.id,
+                                        onAutoFocusConsumed = { pendingFocusId = null },
+                                        keyboard = keyboard
                                     )
                                 }
                             }
 
                             OutlinedButton(
                                 onClick = {
-                                    blocks[blockIndex] = block.copy(
-                                        intervals = block.intervals + newDraft(block.intervals.size + 1)
-                                    )
+                                    val nd = newDraft(block.intervals.size + 1)
+                                    blocks[blockIndex] = block.copy(intervals = block.intervals + nd)
+                                    pendingFocusId = nd.id
                                 },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                 modifier = Modifier.fillMaxWidth().height(32.dp)
@@ -339,7 +359,7 @@ fun WorkoutEditor(
                 }
             }
 
-            AddBlockButton(onClick = { blocks.add(newBlockDraft()) })
+            AddBlockButton(onClick = { addBlock(blocks.size) })
             Spacer(Modifier.height(8.dp))
         }
         HorizontalDivider()
@@ -400,6 +420,84 @@ private fun repeatWord(value: Int): String {
         mod10 in 2..4 && mod100 !in 12..14 -> "раза"
         else -> "раз"
     }
+}
+
+/**
+ * Поле «Название интервала». При autoFocusAndSelect прокручивается к полю,
+ * ставит курсор, выделяет весь текст (ввод сразу заменяет), открывает клавиатуру.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun IntervalNameField(
+    name: String,
+    onNameChange: (String) -> Unit,
+    autoFocusAndSelect: Boolean,
+    onAutoFocusConsumed: () -> Unit,
+    keyboard: SoftwareKeyboardController?,
+    modifier: Modifier = Modifier
+) {
+    val focusRequester = remember { FocusRequester() }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    var field by remember { mutableStateOf(TextFieldValue(name)) }
+
+    LaunchedEffect(name) { if (name != field.text) field = field.copy(text = name) }
+
+    LaunchedEffect(autoFocusAndSelect) {
+        if (autoFocusAndSelect) {
+            field = field.copy(selection = TextRange(0, field.text.length))
+            runCatching { focusRequester.requestFocus() }
+            runCatching { bringIntoView.bringIntoView() }
+            keyboard?.show()
+            onAutoFocusConsumed()
+        }
+    }
+
+    BasicTextField(
+        value = field,
+        onValueChange = { field = it; onNameChange(it.text) },
+        singleLine = true,
+        interactionSource = interaction,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface
+        ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            imeAction = ImeAction.Next
+        ),
+        modifier = modifier
+            .height(32.dp)
+            .focusRequester(focusRequester)
+            .bringIntoViewRequester(bringIntoView),
+        decorationBox = { innerTextField ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = if (focused) 2.dp else 1.dp,
+                        color = if (focused) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (field.text.isEmpty()) {
+                        Text(
+                            "Название интервала",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        }
+    )
 }
 
 /** Компактное текстовое поле высотой с чип (32 dp). */
@@ -508,7 +606,10 @@ private fun adjustRepeat(blocks: SnapshotStateList<BlockDraft>, index: Int, delt
 private fun IntervalDraftCard(
     draft: Draft,
     onChange: (Draft) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    autoFocusName: Boolean = false,
+    onAutoFocusConsumed: () -> Unit = {},
+    keyboard: SoftwareKeyboardController? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -516,14 +617,12 @@ private fun IntervalDraftCard(
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CompactField(
-                    value = draft.name,
-                    onValueChange = { onChange(draft.copy(name = capitalizeFirst(it))) },
-                    placeholder = "Название интервала",
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Next
-                    ),
+                IntervalNameField(
+                    name = draft.name,
+                    onNameChange = { onChange(draft.copy(name = capitalizeFirst(it))) },
+                    autoFocusAndSelect = autoFocusName,
+                    onAutoFocusConsumed = onAutoFocusConsumed,
+                    keyboard = keyboard,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
