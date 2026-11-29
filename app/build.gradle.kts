@@ -15,6 +15,8 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Android Test Orchestrator: каждый тест в чистом состоянии (приложение очищается между тестами)
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
 
     buildTypes {
