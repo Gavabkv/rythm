@@ -578,6 +578,32 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
         value = metronome,
         onChange = viewModel.settings::setMetronomeVolumePercent
     )
+
+    Spacer(Modifier.height(16.dp))
+    Text("Приглушение другой музыки", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Что заглушать, пока звучит этот тип сообщений (аудиофокус). По умолчанию включено; на время речи метроном всегда приглушается.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    SettingSwitch(
+        title = "Быстрее / медленнее",
+        description = "Подсказки по цели заглушают остальные звуки",
+        checked = viewModel.settings.duckGuidance.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckGuidance
+    )
+    SettingSwitch(
+        title = "Результаты на каждом километре",
+        description = "Километровые сообщения заглушают остальные звуки",
+        checked = viewModel.settings.duckKilometer.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckKilometer
+    )
+    SettingSwitch(
+        title = "Прочие сообщения",
+        description = "Старт/финиш, интервалы, отсчёт, пауза, похвала заглушают остальные звуки",
+        checked = viewModel.settings.duckOther.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckOther
+    )
 }
 
 @Composable
@@ -712,6 +738,13 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
         description = "Для всех целей — пульса, темпа и скорости: включается, если показатель вне цели больше минуты подряд, выключается после минуты подряд внутри цели. При пульсе ниже цели повышает каденс, выше — снижает; между коррекциями в одну сторону выдерживает 30 секунд",
         checked = enabled,
         onCheckedChange = viewModel.settings::setMetronomeEnabled
+    )
+    val metronomeDuck by viewModel.settings.metronomeDuck.collectAsStateWithLifecycle()
+    SettingSwitch(
+        title = "Приглушать фоновую музыку во время щелчков",
+        description = "Щелчки заглушают чужую музыку через аудиофокус. По умолчанию выключено — щелчки просто подмешиваются; на время речи помощника щелчки всегда приглушаются и возвращаются после",
+        checked = metronomeDuck,
+        onCheckedChange = viewModel.settings::setMetronomeDuck
     )
     Spacer(Modifier.height(8.dp))
     ChipSetting(

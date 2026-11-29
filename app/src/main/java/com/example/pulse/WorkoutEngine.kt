@@ -163,6 +163,10 @@ class WorkoutEngine(
                 .getOrDefault(emptyList())
             if (recovered.isNotEmpty()) _recoveredRecordings.value = recovered
         }
+        // на время любой фразы помощника метроном приглушается и возвращается после речи
+        scope.launch { voice.speechActive.collect { metronome.setSuppressed(it) } }
+        // метроном приглушает фоновую музыку только если включено в настройках (по умолчанию выкл.)
+        scope.launch { pulse.settings.metronomeDuck.collect { metronome.setDuckOthers(it) } }
     }
 
     fun dismissRecoveredRecordings() {
@@ -271,7 +275,7 @@ class WorkoutEngine(
                             pulse.bpm.value,
                             pace,
                             speedKmh
-                        )?.let { say(it, pulse.settings.voiceGuidanceVolumePercent.value) }
+                        )?.let { say(it, pulse.settings.voiceGuidanceVolumePercent.value, pulse.settings.duckGuidance.value) }
                         praiseLogic.onTick(now, guidance.kind, interval.goal) {
                             windowAverages(now)
                         }?.let { say(it) }
@@ -369,7 +373,7 @@ class WorkoutEngine(
         val config = pulse.settings.kilometerAnnouncementConfig.value
         for (index in lastAnnouncedKm until splits.size) {
             kilometerAnnouncement(splits[index], splits.subList(0, index), config)?.let {
-                say(it, pulse.settings.voiceKilometerVolumePercent.value)
+                say(it, pulse.settings.voiceKilometerVolumePercent.value, pulse.settings.duckKilometer.value)
             }
         }
         lastAnnouncedKm = splits.size
@@ -760,8 +764,12 @@ class WorkoutEngine(
         return if (goalText != null) "${interval.name}. $goalText" else interval.name
     }
 
-    private fun say(text: String, volumePercent: Int = pulse.settings.voiceOtherVolumePercent.value) {
-        if (pulse.settings.voiceEnabled.value) voice.speak(text, volumePercent / 100f)
+    private fun say(
+        text: String,
+        volumePercent: Int = pulse.settings.voiceOtherVolumePercent.value,
+        duck: Boolean = pulse.settings.duckOther.value
+    ) {
+        if (pulse.settings.voiceEnabled.value) voice.speak(text, volumePercent / 100f, duck)
     }
 
     companion object {

@@ -31,13 +31,53 @@ class CadenceMetronome(context: Context) {
     @Volatile
     private var playbackVolume = 1f
 
+    private val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    private val metronomeAttrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+    private val focusRequest = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(metronomeAttrs)
+        .setOnAudioFocusChangeListener { }
+        .build()
+
+    /** Приглушать фоновую музыку во время щелчков; по умолчанию выключено. */
+    @Volatile
+    private var duckOthers = false
+
+    /** Пока звучит речь помощника — щелчки приглушены и не требуют фокуса. */
+    @Volatile
+    private var suppressed = false
+
+    @Volatile
+    private var hasFocus = false
+
     init {
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        soundPool = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(attrs).build()
+        soundPool = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(metronomeAttrs).build()
         soundId = soundPool.load(clickFile(context).absolutePath, 1)
+    }
+
+    fun setDuckOthers(enabled: Boolean) {
+        duckOthers = enabled
+        updateFocus()
+    }
+
+    /** Приглушать щелчки на время речи помощника. */
+    fun setSuppressed(muted: Boolean) {
+        if (suppressed == muted) return
+        suppressed = muted
+        updateFocus()
+    }
+
+    private fun updateFocus() {
+        val want = duckOthers && job != null && !suppressed
+        if (want && !hasFocus) {
+            audioManager.requestAudioFocus(focusRequest)
+            hasFocus = true
+        } else if (!want && hasFocus) {
+            audioManager.abandonAudioFocusRequest(focusRequest)
+            hasFocus = false
+        }
     }
 
     fun update(bpm: Int?, volume: Float = 1f) {
@@ -51,30 +91,35 @@ class CadenceMetronome(context: Context) {
         if (period != periodMs) Log.d(TAG, "rate=$bpm")
         periodMs = period
         if (job == null) {
-            // Фокус не запрашиваем: клики просто подмешиваются к музыке,
-            // а не приглушают её на всю тренировку.
             job = scope.launch {
                 var next = SystemClock.elapsedRealtime()
                 while (isActive) {
                     val volume = playbackVolume
-                    if (volume > 0f) soundPool.play(soundId, volume, volume, 1, 0, 1f)
+                    // по умолчанию щелчки подмешиваются и не глушат музыку; на время речи приглушаются
+                    if (volume > 0f && !suppressed) soundPool.play(soundId, volume, volume, 1, 0, 1f)
                     next += periodMs
                     val wait = next - SystemClock.elapsedRealtime()
                     if (wait > 0) delay(wait) else next = SystemClock.elapsedRealtime()
                 }
             }
         }
+        updateFocus()
     }
 
     private fun stopPlayback() {
         job?.cancel()
         job = null
         periodMs = 0L
+        updateFocus()
     }
 
     fun shutdown() {
         stopPlayback()
         scope.cancel()
+        if (hasFocus) {
+            audioManager.abandonAudioFocusRequest(focusRequest)
+            hasFocus = false
+        }
         soundPool.release()
     }
 

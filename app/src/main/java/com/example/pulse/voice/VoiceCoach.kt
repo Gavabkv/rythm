@@ -23,12 +23,17 @@ class VoiceCoach(context: Context) {
     @Volatile
     private var ready = false
     private var tts: TextToSpeech? = null
-    private data class Utterance(val text: String, val volume: Float)
+    private data class Utterance(val text: String, val volume: Float, val duck: Boolean)
     private val pending = ArrayDeque<Utterance>()
     private var activeUtterances = 0
+    private val duckingIds = mutableSetOf<String>()
 
     private val _status = MutableStateFlow(TtsStatus.INITIALIZING)
     val status: StateFlow<TtsStatus> = _status.asStateFlow()
+
+    /** Идёт ли сейчас речь (для приглушения метронома). */
+    private val _speechActive = MutableStateFlow(false)
+    val speechActive: StateFlow<Boolean> = _speechActive.asStateFlow()
 
     private val speechAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
@@ -49,12 +54,12 @@ class VoiceCoach(context: Context) {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
 
-                    override fun onDone(utteranceId: String?) = utteranceFinished()
+                    override fun onDone(utteranceId: String?) = utteranceFinished(utteranceId)
 
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) = utteranceFinished()
+                    override fun onError(utteranceId: String?) = utteranceFinished(utteranceId)
 
-                    override fun onError(utteranceId: String?, errorCode: Int) = utteranceFinished()
+                    override fun onError(utteranceId: String?, errorCode: Int) = utteranceFinished(utteranceId)
                 })
                 val result = tts?.setLanguage(Locale("ru"))
                 synchronized(lock) {
@@ -78,9 +83,9 @@ class VoiceCoach(context: Context) {
         }
     }
 
-    fun speak(text: String, volume: Float) {
+    fun speak(text: String, volume: Float, duck: Boolean = true) {
         if (volume <= 0f) return
-        val utterance = Utterance(text, volume.coerceIn(0f, 1f))
+        val utterance = Utterance(text, volume.coerceIn(0f, 1f), duck)
         synchronized(lock) {
             if (!ready) {
                 if (pending.size >= MAX_PENDING) pending.removeFirst()
@@ -96,26 +101,39 @@ class VoiceCoach(context: Context) {
         synchronized(lock) {
             pending.clear()
             activeUtterances = 0
+            duckingIds.clear()
+            _speechActive.value = false
             abandonFocusLocked()
             tts?.stop()
         }
     }
 
     private fun enqueueLocked(utterance: Utterance) {
-        if (activeUtterances == 0) {
-            audioManager.requestAudioFocus(focusRequest)
-        }
         activeUtterances++
+        _speechActive.value = true
+        val id = "pulse_${System.currentTimeMillis()}_$activeUtterances"
+        if (utterance.duck) {
+            // чужая музыка приглушается только через аудиофокус; запрашивается при первом
+            // активном «заглушающем» высказывании и отпускается после последнего
+            if (duckingIds.isEmpty()) audioManager.requestAudioFocus(focusRequest)
+            duckingIds.add(id)
+        }
         val params = Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, utterance.volume)
         }
-        tts?.speak(utterance.text, TextToSpeech.QUEUE_ADD, params, "pulse_${System.currentTimeMillis()}")
+        tts?.speak(utterance.text, TextToSpeech.QUEUE_ADD, params, id)
     }
 
-    private fun utteranceFinished() {
+    private fun utteranceFinished(utteranceId: String?) {
         synchronized(lock) {
             if (activeUtterances > 0) activeUtterances--
-            if (activeUtterances == 0) abandonFocusLocked()
+            if (utteranceId != null) duckingIds.remove(utteranceId)
+            if (duckingIds.isEmpty()) abandonFocusLocked()
+            if (activeUtterances == 0) {
+                _speechActive.value = false
+                duckingIds.clear()
+                abandonFocusLocked()
+            }
         }
     }
 

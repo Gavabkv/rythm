@@ -36,6 +36,17 @@ class AppSettings(context: Context) {
     private val _metronomeVolumePercent = MutableStateFlow(prefs.getInt(KEY_METRONOME_VOLUME_PERCENT, 100).coerceIn(0, 100))
     val metronomeVolumePercent: StateFlow<Int> = _metronomeVolumePercent.asStateFlow()
 
+    // Заглушение чужой музыки (аудиофокус AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) по типам речи
+    private val _duckGuidance = MutableStateFlow(prefs.getBoolean(KEY_DUCK_GUIDANCE, true))
+    val duckGuidance: StateFlow<Boolean> = _duckGuidance.asStateFlow()
+    private val _duckKilometer = MutableStateFlow(prefs.getBoolean(KEY_DUCK_KILOMETER, true))
+    val duckKilometer: StateFlow<Boolean> = _duckKilometer.asStateFlow()
+    private val _duckOther = MutableStateFlow(prefs.getBoolean(KEY_DUCK_OTHER, true))
+    val duckOther: StateFlow<Boolean> = _duckOther.asStateFlow()
+    // Метроном — наоборот: по умолчанию НЕ глушит музыку
+    private val _metronomeDuck = MutableStateFlow(prefs.getBoolean(KEY_METRONOME_DUCK, false))
+    val metronomeDuck: StateFlow<Boolean> = _metronomeDuck.asStateFlow()
+
     private val _voiceFasterWord = MutableStateFlow(prefs.getString(KEY_VOICE_FASTER_WORD, "быстрее")!!)
     val voiceFasterWord: StateFlow<String> = _voiceFasterWord.asStateFlow()
 
@@ -239,6 +250,26 @@ class AppSettings(context: Context) {
         val volume = value.coerceIn(0, 100)
         prefs.edit().putInt(KEY_VOICE_OTHER_VOLUME_PERCENT, volume).apply()
         _voiceOtherVolumePercent.value = volume
+    }
+
+    fun setDuckGuidance(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_GUIDANCE, value).apply()
+        _duckGuidance.value = value
+    }
+
+    fun setDuckKilometer(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_KILOMETER, value).apply()
+        _duckKilometer.value = value
+    }
+
+    fun setDuckOther(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_OTHER, value).apply()
+        _duckOther.value = value
+    }
+
+    fun setMetronomeDuck(value: Boolean) {
+        prefs.edit().putBoolean(KEY_METRONOME_DUCK, value).apply()
+        _metronomeDuck.value = value
     }
 
     fun setMetronomeVolumePercent(value: Int) {
@@ -492,6 +523,10 @@ class AppSettings(context: Context) {
             .put(KEY_VOICE_KILOMETER_VOLUME_PERCENT, _voiceKilometerVolumePercent.value)
             .put(KEY_VOICE_OTHER_VOLUME_PERCENT, _voiceOtherVolumePercent.value)
             .put(KEY_METRONOME_VOLUME_PERCENT, _metronomeVolumePercent.value)
+            .put(KEY_DUCK_GUIDANCE, _duckGuidance.value)
+            .put(KEY_DUCK_KILOMETER, _duckKilometer.value)
+            .put(KEY_DUCK_OTHER, _duckOther.value)
+            .put(KEY_METRONOME_DUCK, _metronomeDuck.value)
             .put(KEY_VOICE_FASTER_WORD, _voiceFasterWord.value)
             .put(KEY_VOICE_SLOWER_WORD, _voiceSlowerWord.value)
             .put(KEY_VOICE_PRAISE_WORD, _voicePraiseWord.value)
@@ -632,6 +667,10 @@ class AppSettings(context: Context) {
         _voiceKilometerVolumePercent.value = values.getInt(KEY_VOICE_KILOMETER_VOLUME_PERCENT)
         _voiceOtherVolumePercent.value = values.getInt(KEY_VOICE_OTHER_VOLUME_PERCENT)
         _metronomeVolumePercent.value = values.getInt(KEY_METRONOME_VOLUME_PERCENT)
+        _duckGuidance.value = values.getBoolean(KEY_DUCK_GUIDANCE)
+        _duckKilometer.value = values.getBoolean(KEY_DUCK_KILOMETER)
+        _duckOther.value = values.getBoolean(KEY_DUCK_OTHER)
+        _metronomeDuck.value = values.getBoolean(KEY_METRONOME_DUCK)
         _voiceFasterWord.value = values.getString(KEY_VOICE_FASTER_WORD)
         _voiceSlowerWord.value = values.getString(KEY_VOICE_SLOWER_WORD)
         _voicePraiseWord.value = values.getString(KEY_VOICE_PRAISE_WORD)
@@ -682,6 +721,10 @@ class AppSettings(context: Context) {
         const val KEY_VOICE_KILOMETER_VOLUME_PERCENT = "voice_kilometer_volume_percent"
         const val KEY_VOICE_OTHER_VOLUME_PERCENT = "voice_other_volume_percent"
         const val KEY_METRONOME_VOLUME_PERCENT = "metronome_volume_percent"
+        const val KEY_DUCK_GUIDANCE = "duck_guidance"
+        const val KEY_DUCK_KILOMETER = "duck_kilometer"
+        const val KEY_DUCK_OTHER = "duck_other"
+        const val KEY_METRONOME_DUCK = "metronome_duck"
         const val KEY_VOICE_FASTER_WORD = "voice_faster_word"
         const val KEY_VOICE_SLOWER_WORD = "voice_slower_word"
         const val KEY_VOICE_PRAISE_WORD = "voice_praise_word"
