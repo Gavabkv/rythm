@@ -164,6 +164,8 @@ fun WorkoutRunner(
         } else {
             val interval = state.workout.intervals[state.index]
             val intervalElapsedSec = ((now - state.intervalStartedAt) / 1000).toInt().coerceAtLeast(0)
+            // исключённый блок (разминка/заминка): только название + таймер, без показателей/цели/сплитов
+            val excludedFromStats = state.workout.isExcludedFromStats(state.index)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -192,14 +194,31 @@ fun WorkoutRunner(
                     Text(interval.name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        listOfNotNull(interval.goal?.describe(), interval.durationDescription())
-                            .joinToString(" · "),
+                        if (excludedFromStats) interval.durationDescription()
+                        else listOfNotNull(interval.goal?.describe(), interval.durationDescription()).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
+            if (excludedFromStats) {
+                // исключённый блок — только таймер; для «до нажатия кнопки» показываем прошедшее время
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    val duration = interval.durationSeconds
+                    HeaderTimer(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        if (duration != null) "До конца" else "Время",
+                        PaceFormat.format(
+                            if (duration != null) (duration - intervalElapsedSec).coerceAtLeast(0)
+                            else intervalElapsedSec
+                        )
+                    )
+                }
+            } else {
             // Общие показатели тренировки — крупно: ради них чаще всего и смотрят экран.
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -225,39 +244,44 @@ fun WorkoutRunner(
                     }
                 }
             }
+            }
             Spacer(Modifier.height(12.dp))
 
             val freshSpeed = speed
                 ?.takeIf { now - it.timestampMs <= WorkoutsViewModel.SPEED_MAX_AGE_MS }
             val freshPace = freshSpeed?.paceSecPerKm
-            if (state.paused) {
-                PauseBanner(auto = state.autoPaused)
-            } else {
-                GuidanceCard(WorkoutGuidance.forGoal(interval.goal, bpm, freshPace, freshSpeed?.speedKmh))
-            }
-            Spacer(Modifier.height(12.dp))
-
-            Row {
-                MiniMetric(Modifier.weight(1f), "Пульс", bpm?.toString() ?: "—", "уд/мин")
-                Spacer(Modifier.width(4.dp))
-                MiniMetric(Modifier.weight(1f), "Каденс", cadence?.toString() ?: "—", "шаг/мин")
-                Spacer(Modifier.width(4.dp))
-                MiniMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
-                Spacer(Modifier.width(4.dp))
-                MiniMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                AverageMetrics(stats.total)
+            if (!excludedFromStats) {
+                if (state.paused) {
+                    PauseBanner(auto = state.autoPaused)
+                } else {
+                    GuidanceCard(WorkoutGuidance.forGoal(interval.goal, bpm, freshPace, freshSpeed?.speedKmh))
+                }
                 Spacer(Modifier.height(12.dp))
-                SplitsTable(stats, live = true)
+
+                Row {
+                    MiniMetric(Modifier.weight(1f), "Пульс", bpm?.toString() ?: "—", "уд/мин")
+                    Spacer(Modifier.width(4.dp))
+                    MiniMetric(Modifier.weight(1f), "Каденс", cadence?.toString() ?: "—", "шаг/мин")
+                    Spacer(Modifier.width(4.dp))
+                    MiniMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
+                    Spacer(Modifier.width(4.dp))
+                    MiniMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    AverageMetrics(stats.total)
+                    Spacer(Modifier.height(12.dp))
+                    SplitsTable(stats, live = true)
+                }
+                Spacer(Modifier.height(8.dp))
+            } else {
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
             Row {
                 OutlinedButton(
                     onClick = workoutsViewModel::togglePause,

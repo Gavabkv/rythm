@@ -141,7 +141,12 @@ class WorkoutRepository(context: Context) {
                     interval.goal?.let { obj.put("goal", encodeGoal(it)) }
                     intervals.put(obj)
                 }
-                blocks.put(JSONObject().put("repeat", block.repeat).put("intervals", intervals))
+                blocks.put(
+                    JSONObject()
+                        .put("repeat", block.repeat)
+                        .put("intervals", intervals)
+                        .put("excludedFromStats", block.excludedFromStats)
+                )
             }
             array.put(
                 JSONObject()
@@ -169,7 +174,8 @@ class WorkoutRepository(context: Context) {
                     val blockObj = blocksJson.getJSONObject(j)
                     WorkoutBlock(
                         repeat = blockObj.optInt("repeat", 1).coerceAtLeast(1),
-                        intervals = decodeIntervals(blockObj.getJSONArray("intervals"))
+                        intervals = decodeIntervals(blockObj.getJSONArray("intervals")),
+                        excludedFromStats = blockObj.optBoolean("excludedFromStats", false)
                     )
                 }
             } else {

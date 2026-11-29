@@ -2,7 +2,9 @@ package com.example.pulse.workout
 
 data class WorkoutBlock(
     val repeat: Int,
-    val intervals: List<Interval>
+    val intervals: List<Interval>,
+    /** Блок разминки/заминки: работает только как таймер, не попадает в статистику/маршрут/запись. */
+    val excludedFromStats: Boolean = false
 )
 
 data class Workout(
@@ -13,6 +15,20 @@ data class Workout(
     val intervals: List<Interval> by lazy {
         blocks.flatMap { block -> List(block.repeat) { block.intervals }.flatten() }
     }
+
+    /** Блок, содержащий интервал с плоским индексом [flatIndex], с учётом повторов. */
+    fun blockOf(flatIndex: Int): WorkoutBlock? {
+        var offset = 0
+        for (block in blocks) {
+            val count = block.repeat * block.intervals.size
+            if (flatIndex < offset + count) return block
+            offset += count
+        }
+        return null
+    }
+
+    /** Интервал внутри блока, исключённого из статистики (разминка/заминка). */
+    fun isExcludedFromStats(flatIndex: Int): Boolean = blockOf(flatIndex)?.excludedFromStats == true
 
     fun repeatInfo(flatIndex: Int): Pair<Int, Int>? {
         var offset = 0
@@ -102,3 +118,24 @@ fun Goal.describe(withUnits: Boolean = true): String {
 
 fun Interval.durationDescription(): String =
     durationSeconds?.let { "Длительность ${PaceFormat.format(it)}" } ?: "До нажатия кнопки"
+
+/**
+ * Можно ли переключить флаг «не учитывать» у блока [index].
+ * Исключать можно только ведущие (разминку) и замыкающие (заминку) блоки, не блок в середине;
+ * пиктограмма показывается только на первом и последнем ещё не исключённых блоках;
+ * при одном блоке нет; никогда не появляется, если после пометки не останется учитываемых блоков.
+ */
+fun canToggleExclusion(excluded: List<Boolean>, index: Int): Boolean {
+    val n = excluded.size
+    if (n < 2 || index < 0 || index >= n) return false
+    val proposed = excluded.toMutableList().also { it[index] = !it[index] }
+    if (proposed.all { it }) return false // должен остаться хотя бы один учитываемый блок
+    var lead = 0
+    while (lead < n && proposed[lead]) lead++
+    var trail = 0
+    while (trail < n - lead && proposed[n - 1 - trail]) trail++
+    for (i in 0 until n) {
+        if (proposed[i] != (i < lead || i >= n - trail)) return false
+    }
+    return true
+}

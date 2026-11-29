@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
@@ -72,6 +73,7 @@ import com.example.pulse.workout.Interval
 import com.example.pulse.workout.PaceFormat
 import com.example.pulse.workout.Workout
 import com.example.pulse.workout.WorkoutBlock
+import com.example.pulse.workout.canToggleExclusion
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -93,7 +95,8 @@ private data class Draft(
 private data class BlockDraft(
     val id: String,
     val repeat: String,
-    val intervals: List<Draft>
+    val intervals: List<Draft>,
+    val excludedFromStats: Boolean = false
 )
 
 private val durationTypes = listOf("Время", "Кнопка")
@@ -165,6 +168,7 @@ private fun encodeBlocks(blocks: List<BlockDraft>): String {
                 .put("id", block.id)
                 .put("repeat", block.repeat)
                 .put("intervals", intervals)
+                .put("excludedFromStats", block.excludedFromStats)
         )
     }
     return array.toString()
@@ -195,7 +199,14 @@ private fun decodeBlocks(text: String): SnapshotStateList<BlockDraft>? = runCatc
                 )
             )
         }
-        result.add(BlockDraft(block.getString("id"), block.getString("repeat"), drafts))
+        result.add(
+            BlockDraft(
+                block.getString("id"),
+                block.getString("repeat"),
+                drafts,
+                block.optBoolean("excludedFromStats", false)
+            )
+        )
     }
     result
 }.getOrNull()
@@ -219,7 +230,8 @@ fun WorkoutEditor(
                     BlockDraft(
                         id = UUID.randomUUID().toString(),
                         repeat = block.repeat.toString(),
-                        intervals = block.intervals.map { draftFrom(it) }
+                        intervals = block.intervals.map { draftFrom(it) },
+                        excludedFromStats = block.excludedFromStats
                     )
                 })
             } else {
@@ -320,6 +332,34 @@ fun WorkoutEditor(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                            }
+
+                            // Пиктограмма «не учитывать»: только на первом и последнем ещё не исключённых блоках
+                            val exclusionFlags = blocks.map { it.excludedFromStats }
+                            if (canToggleExclusion(exclusionFlags, blockIndex)) {
+                                IconButton(
+                                    onClick = {
+                                        blocks[blockIndex] = block.copy(excludedFromStats = !block.excludedFromStats)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Block,
+                                        contentDescription = if (block.excludedFromStats) "Считать блок ${blockIndex + 1}"
+                                            else "Не учитывать блок ${blockIndex + 1}",
+                                        tint = if (block.excludedFromStats) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            // включённая пометка — пояснение, что блок не будет учтён
+                            if (block.excludedFromStats) {
+                                Text(
+                                    "Блок не будет учтён в статистике и на карте",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                                )
                             }
 
                             block.intervals.forEachIndexed { index, draft ->
@@ -819,7 +859,7 @@ private fun buildWorkout(
             }
             intervals.add(Interval(draft.id, draft.name.trim(), durationSeconds, goal))
         }
-        resultBlocks.add(WorkoutBlock(repeat, intervals))
+        resultBlocks.add(WorkoutBlock(repeat, intervals, block.excludedFromStats))
     }
 
     return Workout(id ?: UUID.randomUUID().toString(), name.trim(), resultBlocks) to null

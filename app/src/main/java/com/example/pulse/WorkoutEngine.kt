@@ -258,10 +258,12 @@ class WorkoutEngine(
                     }
                     // В последние 15 с звучит только отсчёт конца интервала, подсказки молчат.
                     val finalCountdown = remainingSec != null && remainingSec <= 15
+                    // Исключённые блоки (разминка/заминка): нет подсказок по цели, похвалы и километровых сообщений.
+                    val excludedFromStats = state.workout.isExcludedFromStats(state.index)
                     val pace = freshPaceSecPerKm(now)
                     val speedKmh = freshSpeedMps(now)?.times(3.6f)
                     val guidance = WorkoutGuidance.forGoal(interval.goal, pulse.bpm.value, pace, speedKmh)
-                    if (!finalCountdown) {
+                    if (!finalCountdown && !excludedFromStats) {
                         voiceLogic.onTick(
                             now,
                             guidance.kind,
@@ -467,6 +469,17 @@ class WorkoutEngine(
     private fun recordTick(now: Long) {
         flushAccel()
         if (samples.lastOrNull()?.timestampMs == now) return
+        // Исключённый блок (разминка/заминка): маршрут не пишется, дистанция и статистика
+        // не накапливаются, сэмплы пульса/каденса не сохраняются. Метроном и автопауза работают.
+        val state = _runner.value
+        val excludedFromStats = state != null && state.workout.isExcludedFromStats(state.index)
+        if (excludedFromStats) {
+            // не тянем точки из исключённого участка в учитываемый; километры после разминки с нуля
+            distance.markBreak()
+            accumulator.markResume(now)
+            _stats.value = accumulator.snapshot()
+            return
+        }
         val fix = pulse.location.value?.takeIf { it.isFresh(now) }
         var startsSegment = false
         if (fix != null) {
@@ -741,7 +754,9 @@ class WorkoutEngine(
 
     private fun intervalAnnouncement(state: RunnerState): String {
         val interval = state.workout.intervals[state.index]
-        val goalText = interval.goal?.describe(withUnits = false)
+        // исключённый блок — без цели: из голоса остаётся отсчёт времени
+        val goalText = if (state.workout.isExcludedFromStats(state.index)) null
+            else interval.goal?.describe(withUnits = false)
         return if (goalText != null) "${interval.name}. $goalText" else interval.name
     }
 
