@@ -345,7 +345,7 @@ Release-сборка не подписана: для публикации доб
 
 ## Тесты
 
-В проекте 40 тестовых файлов и 393 теста (`app/src/test`, JUnit 4). Они покрывают логику, которую легко
+В проекте 40 тестовых файлов и 407 JVM-тестов (`app/src/test`, JUnit 4). Они покрывают логику, которую легко
 проверить без Android-устройства: подсчёт дистанции по треку, фильтр качества GPS и разрывы участков, детектор шагов и сглаживание,
 оценку скорости, парсер пульса,
 пульсовые зоны, статистику и сплиты (включая средний шаг и перепады высоты), раскраску трека
@@ -367,9 +367,14 @@ gradlew.bat testDebugUnitTest --tests "com.example.pulse.WorkoutStatsTest.kilome
 
 HTML-отчёт: `app/build/reports/tests/testDebugUnitTest/index.html`.
 
-Инструментальных (UI) тестов и тестов на устройстве нет — каталог `androidTest` отсутствует.
-Тесты используют `unitTests.isReturnDefaultValues = true` и библиотеку `org.json` для JVM,
+JVM-тесты используют `unitTests.isReturnDefaultValues = true` и библиотеку `org.json` для JVM,
 поэтому не требуют эмулятора.
+
+Инструментальные тесты (`app/src/androidTest`, JUnit4 + `androidx.test` + Compose UI test) есть и
+запускаются на эмуляторе/устройстве: `gradlew.bat connectedDebugAndroidTest`. Нужен запущенный
+эмулятор/устройство (`adb devices`), `testInstrumentationRunner = androidx.test.runner.AndroidJUnitRunner`
+и зависимости `androidx.test.*`, `androidx.compose.ui:ui-test-junit4`, `androidx.compose.ui:ui-test-manifest`.
+Отчёт: `app/build/reports/androidTests/connected`.
 
 ---
 
