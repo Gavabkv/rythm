@@ -26,6 +26,34 @@ data class Workout(
         }
         return null
     }
+
+    /**
+     * Позиция повторения для голосового анонса следующего интервала.
+     * Непустая только если интервал [flatIndex] — ПЕРВЫЙ в блоке с числом повторов > 1:
+     * «первый из десяти», «третий из пяти»; на последнем повторе — «последний».
+     * В блоке из нескольких интервалов позиция — номер цикла повтора; внутри цикла не дублируется.
+     */
+    fun repeatAnnouncement(flatIndex: Int): String? {
+        var offset = 0
+        for (block in blocks) {
+            val size = block.intervals.size
+            if (size == 0) continue
+            val count = block.repeat * size
+            if (flatIndex < offset + count) {
+                if (block.repeat <= 1) return null
+                val inBlock = flatIndex - offset
+                if (inBlock % size != 0) return null
+                val cycle = inBlock / size + 1
+                return if (cycle == block.repeat) {
+                    "последний"
+                } else {
+                    "${RuNumerals.ordinal(cycle)} из ${RuNumerals.cardinalGenitive(block.repeat)}"
+                }
+            }
+            offset += count
+        }
+        return null
+    }
 }
 
 data class Interval(

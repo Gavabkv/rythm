@@ -57,6 +57,40 @@ class WorkoutModelsTest {
     }
 
     @Test
+    fun repeatAnnouncementOnlyOnFirstIntervalOfRepeatedBlock() {
+        val workout = Workout(
+            "id",
+            "Тест",
+            listOf(
+                WorkoutBlock(1, listOf(interval("Разминка"))),
+                WorkoutBlock(5, listOf(interval("Быстро"), interval("Медленно"))),
+                WorkoutBlock(1, listOf(interval("Заминка")))
+            )
+        )
+        // не повторяемый блок / заминка
+        assertNull(workout.repeatAnnouncement(0))
+        assertNull(workout.repeatAnnouncement(workout.intervals.size - 1))
+        // X = первый интервал блока с repeat>1
+        assertEquals("первый из пяти", workout.repeatAnnouncement(1))
+        assertEquals("второй из пяти", workout.repeatAnnouncement(3))
+        assertEquals("третий из пяти", workout.repeatAnnouncement(5))
+        assertEquals("последний", workout.repeatAnnouncement(9))
+        // внутри цикла (не первый интервал блока) позиция не дублируется
+        assertNull(workout.repeatAnnouncement(2))
+        assertNull(workout.repeatAnnouncement(4))
+        assertNull(workout.repeatAnnouncement(10))
+    }
+
+    @Test
+    fun repeatAnnouncementSingleIntervalBlock() {
+        val workout = Workout("id", "Тест", listOf(WorkoutBlock(3, listOf(interval("Отрезок")))))
+        assertEquals("первый из трёх", workout.repeatAnnouncement(0))
+        assertEquals("второй из трёх", workout.repeatAnnouncement(1))
+        assertEquals("последний", workout.repeatAnnouncement(2))
+        assertNull(workout.repeatAnnouncement(3))
+    }
+
+    @Test
     fun goalsSurviveExpansion() {
         val fast = Interval("f", "Быстро", 30, Goal.Speed(14f, 16f))
         val workout = Workout("id", "Тест", listOf(WorkoutBlock(2, listOf(fast))))

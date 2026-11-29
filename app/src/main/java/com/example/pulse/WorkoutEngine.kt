@@ -277,7 +277,8 @@ class WorkoutEngine(
                     }
                     if (pulse.settings.voiceCountdownEnabled.value) {
                         val nextName = state.workout.intervals.getOrNull(state.index + 1)?.name
-                        countdownLogic.onTick(now, state.intervalStartedAt, duration, nextName)?.let { say(it) }
+                        val nextRepeat = state.workout.repeatAnnouncement(state.index + 1)
+                        countdownLogic.onTick(now, state.intervalStartedAt, duration, nextName, nextRepeat)?.let { say(it) }
                     }
                     val metronomeTarget = if (pulse.settings.metronomeEnabled.value) {
                         metronomeLogic.onTick(

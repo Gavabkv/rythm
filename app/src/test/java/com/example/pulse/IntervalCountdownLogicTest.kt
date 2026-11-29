@@ -91,6 +91,33 @@ class IntervalCountdownLogicTest {
     }
 
     @Test
+    fun thirtySecondsAppendsRepeatPosition() {
+        val logic = IntervalCountdownLogic()
+        assertEquals(
+            "До конца интервала 30 секунд. Следующий интервал Быстро — третий из пяти",
+            logic.onTick(15_000, 0, 45, "Быстро", "третий из пяти")
+        )
+    }
+
+    @Test
+    fun thirtySecondsAppendsLastOnFinalRepeat() {
+        val logic = IntervalCountdownLogic()
+        assertEquals(
+            "До конца интервала 30 секунд. Следующий интервал Быстро — последний",
+            logic.onTick(15_000, 0, 45, "Быстро", "последний")
+        )
+    }
+
+    @Test
+    fun repeatPositionWithoutNextIntervalNameIgnored() {
+        val logic = IntervalCountdownLogic()
+        assertEquals(
+            "До конца интервала 30 секунд",
+            logic.onTick(15_000, 0, 45, null, "третий из пяти")
+        )
+    }
+
+    @Test
     fun thirtySecondsWithoutNextIntervalUnchanged() {
         val logic = IntervalCountdownLogic()
         assertEquals("До конца интервала 30 секунд", logic.onTick(15_000, 0, 45, null))

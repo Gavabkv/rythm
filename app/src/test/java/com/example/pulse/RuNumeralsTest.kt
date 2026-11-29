@@ -1,0 +1,64 @@
+package com.example.pulse
+
+import com.example.pulse.workout.RuNumerals
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RuNumeralsTest {
+
+    @Test
+    fun ordinalUnitsAndTeens() {
+        val expected = listOf(
+            "первый", "второй", "третий", "четвёртый", "пятый",
+            "шестой", "седьмой", "восьмой", "девятый", "десятый",
+            "одиннадцатый", "двенадцатый", "тринадцатый", "четырнадцатый", "пятнадцатый",
+            "шестнадцатый", "семнадцатый", "восемнадцатый", "девятнадцатый"
+        )
+        for ((i, word) in expected.withIndex()) assertEquals(word, RuNumerals.ordinal(i + 1))
+    }
+
+    @Test
+    fun ordinalTensAndCompounds() {
+        assertEquals("двадцатый", RuNumerals.ordinal(20))
+        assertEquals("двадцать первый", RuNumerals.ordinal(21))
+        assertEquals("двадцать второй", RuNumerals.ordinal(22))
+        assertEquals("двадцать третий", RuNumerals.ordinal(23))
+        assertEquals("двадцать пятый", RuNumerals.ordinal(25))
+        assertEquals("тридцатый", RuNumerals.ordinal(30))
+        assertEquals("тридцать первый", RuNumerals.ordinal(31))
+        assertEquals("сороковой", RuNumerals.ordinal(40))
+        assertEquals("сорок первый", RuNumerals.ordinal(41))
+        assertEquals("пятидесятый", RuNumerals.ordinal(50))
+        assertEquals("шестидесятый", RuNumerals.ordinal(60))
+        assertEquals("семидесятый", RuNumerals.ordinal(70))
+        assertEquals("восьмидесятый", RuNumerals.ordinal(80))
+        assertEquals("девяностый", RuNumerals.ordinal(90))
+        assertEquals("девяносто девятый", RuNumerals.ordinal(99))
+    }
+
+    @Test
+    fun cardinalGenitiveUnitsAndTeens() {
+        val expected = listOf(
+            "одного", "двух", "трёх", "четырёх", "пяти", "шести", "семи", "восьми", "девяти",
+            "десяти", "одиннадцати", "двенадцати", "тринадцати", "четырнадцати", "пятнадцати",
+            "шестнадцати", "семнадцати", "восемнадцати", "девятнадцати"
+        )
+        for ((i, word) in expected.withIndex()) assertEquals(word, RuNumerals.cardinalGenitive(i + 1))
+    }
+
+    @Test
+    fun cardinalGenitiveTensAndCompounds() {
+        assertEquals("двадцати", RuNumerals.cardinalGenitive(20))
+        assertEquals("двадцати одного", RuNumerals.cardinalGenitive(21))
+        assertEquals("двадцати пяти", RuNumerals.cardinalGenitive(25))
+        assertEquals("тридцати", RuNumerals.cardinalGenitive(30))
+        assertEquals("сорока", RuNumerals.cardinalGenitive(40))
+        assertEquals("сорока одного", RuNumerals.cardinalGenitive(41))
+        assertEquals("пятидесяти", RuNumerals.cardinalGenitive(50))
+        assertEquals("шестидесяти", RuNumerals.cardinalGenitive(60))
+        assertEquals("семидесяти", RuNumerals.cardinalGenitive(70))
+        assertEquals("восьмидесяти", RuNumerals.cardinalGenitive(80))
+        assertEquals("девяноста", RuNumerals.cardinalGenitive(90))
+        assertEquals("девяноста девяти", RuNumerals.cardinalGenitive(99))
+    }
+}

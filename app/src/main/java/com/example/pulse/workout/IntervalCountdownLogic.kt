@@ -8,7 +8,8 @@ class IntervalCountdownLogic {
         nowMs: Long,
         intervalStartedAt: Long,
         durationSeconds: Int?,
-        nextIntervalName: String? = null
+        nextIntervalName: String? = null,
+        nextRepeat: String? = null
     ): String? {
         if (durationSeconds == null) return null
         val remainingSec = durationSeconds - ((nowMs - intervalStartedAt) / 1000).toInt()
@@ -22,7 +23,8 @@ class IntervalCountdownLogic {
         return announce?.let { step ->
             val base = if (step.bare) step.label else "До конца интервала ${step.label}"
             if (step.seconds == 30 && nextIntervalName != null) {
-                "$base. Следующий интервал $nextIntervalName"
+                val repeat = if (nextRepeat != null) " — $nextRepeat" else ""
+                "$base. Следующий интервал $nextIntervalName$repeat"
             } else {
                 base
             }
