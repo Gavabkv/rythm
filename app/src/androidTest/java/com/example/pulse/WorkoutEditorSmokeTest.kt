@@ -21,13 +21,13 @@ class WorkoutEditorSmokeTest {
 
     @Test
     fun addBlockButtonIsShown() {
-        composeRule.setContent { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) }
+        composeRule.setContent { com.example.pulse.ui.theme.PulseTheme { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) } }
         composeRule.onAllNodesWithText("Добавить блок повторов").onFirst().assertIsDisplayed()
     }
 
     @Test
     fun addIntervalAddsNewCard() {
-        composeRule.setContent { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) }
+        composeRule.setContent { com.example.pulse.ui.theme.PulseTheme { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) } }
         composeRule.onNodeWithText("Добавить интервал в блок").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5000) {
             composeRule.onAllNodesWithText("Интервал 2").fetchSemanticsNodes().isNotEmpty()

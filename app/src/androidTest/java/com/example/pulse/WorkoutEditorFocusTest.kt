@@ -25,7 +25,7 @@ class WorkoutEditorFocusTest {
 
     @Test
     fun addIntervalScrollsFocusesAndSelectsName() {
-        composeRule.setContent { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) }
+        composeRule.setContent { com.example.pulse.ui.theme.PulseTheme { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) } }
         composeRule.onNodeWithText("Добавить интервал в блок").performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 5000) {
@@ -42,7 +42,7 @@ class WorkoutEditorFocusTest {
 
     @Test
     fun addBlockFocusesNewIntervalName() {
-        composeRule.setContent { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) }
+        composeRule.setContent { com.example.pulse.ui.theme.PulseTheme { WorkoutEditor(workout = null, onSave = {}, onCancel = {}) } }
         composeRule.onAllNodesWithText("Добавить блок повторов").onFirst().performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 5000) {
