@@ -167,6 +167,7 @@ class WorkoutEngine(
         scope.launch { voice.speechActive.collect { metronome.setSuppressed(it) } }
         // метроном приглушает фоновую музыку только если включено в настройках (по умолчанию выкл.)
         scope.launch { pulse.settings.metronomeDuck.collect { metronome.setDuckOthers(it) } }
+        scope.launch { pulse.settings.metronomeClickMode.collect { metronome.setClickMode(it) } }
     }
 
     fun dismissRecoveredRecordings() {

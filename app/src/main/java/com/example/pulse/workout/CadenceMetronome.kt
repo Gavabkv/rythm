@@ -18,11 +18,26 @@ import java.io.File
 import kotlin.math.exp
 import kotlin.math.sin
 
+/** Режим щелчка метронома. */
+enum class MetronomeClickMode {
+    /** один щелчок на шаг (целевой период); */
+    STEP,
+    /** вдвое реже, щелчок каждый раз на одну и ту же ногу (период ×2 / каждый 2-й); */
+    PAIR,
+    /** щелчок на каждый шаг, левая и правая нога звучат по-разному (два тембра); */
+    TWO_TONES
+}
+
+/** Период щелчка в мс с учётом режима: «пара шагов» вдвое реже. */
+fun metronomePeriodMs(basePeriodMs: Long, mode: MetronomeClickMode): Long =
+    if (mode == MetronomeClickMode.PAIR) basePeriodMs * 2 else basePeriodMs
+
 class CadenceMetronome(context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val soundPool: SoundPool
     private val soundId: Int
+    private val soundId2: Int
     private var job: Job? = null
 
     @Volatile
@@ -50,16 +65,31 @@ class CadenceMetronome(context: Context) {
     private var suppressed = false
 
     @Volatile
+    private var clickMode = MetronomeClickMode.STEP
+
+    @Volatile
+    private var clickCount = 0L
+
+    @Volatile
     private var hasFocus = false
 
     init {
         soundPool = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(metronomeAttrs).build()
-        soundId = soundPool.load(clickFile(context).absolutePath, 1)
+        soundId = soundPool.load(clickFile(context, "metronome_click.wav", 1800.0).absolutePath, 1)
+        // второй тембр для режима «два тембра» (левая/правая нога звучат по-разному)
+        soundId2 = soundPool.load(clickFile(context, "metronome_click2.wav", 1200.0).absolutePath, 1)
     }
 
     fun setDuckOthers(enabled: Boolean) {
         duckOthers = enabled
         updateFocus()
+    }
+
+    /** Режим щелчка: «шаг» / «пара шагов» / «два тембра». */
+    fun setClickMode(mode: MetronomeClickMode) {
+        if (clickMode == mode) return
+        clickMode = mode
+        clickCount = 0L
     }
 
     /** Приглушать щелчки на время речи помощника. */
@@ -87,7 +117,8 @@ class CadenceMetronome(context: Context) {
             stopPlayback()
             return
         }
-        val period = 60_000L / bpm
+        // метроном диктует ЦЕЛЕВОЙ ритм, а не повторяет фактические шаги; «пара» вдвое реже
+        val period = metronomePeriodMs(60_000L / bpm, clickMode)
         if (period != periodMs) Log.d(TAG, "rate=$bpm")
         periodMs = period
         if (job == null) {
@@ -96,7 +127,12 @@ class CadenceMetronome(context: Context) {
                 while (isActive) {
                     val volume = playbackVolume
                     // по умолчанию щелчки подмешиваются и не глушат музыку; на время речи приглушаются
-                    if (volume > 0f && !suppressed) soundPool.play(soundId, volume, volume, 1, 0, 1f)
+                    if (volume > 0f && !suppressed) {
+                        // «два тембра»: каждый щелчок чередует два звука (левая/правая нога звучат по-разному)
+                        val sound = if (clickMode == MetronomeClickMode.TWO_TONES && (clickCount % 2L) == 1L) soundId2 else soundId
+                        soundPool.play(sound, volume, volume, 1, 0, 1f)
+                        clickCount++
+                    }
                     next += periodMs
                     val wait = next - SystemClock.elapsedRealtime()
                     if (wait > 0) delay(wait) else next = SystemClock.elapsedRealtime()
@@ -110,6 +146,7 @@ class CadenceMetronome(context: Context) {
         job?.cancel()
         job = null
         periodMs = 0L
+        clickCount = 0L
         updateFocus()
     }
 
@@ -123,19 +160,19 @@ class CadenceMetronome(context: Context) {
         soundPool.release()
     }
 
-    private fun clickFile(context: Context): File {
-        val file = File(context.cacheDir, "metronome_click.wav")
-        if (!file.exists()) file.writeBytes(buildClickWav())
+    private fun clickFile(context: Context, name: String, freqHz: Double): File {
+        val file = File(context.cacheDir, name)
+        if (!file.exists()) file.writeBytes(buildClickWav(freqHz))
         return file
     }
 
-    private fun buildClickWav(): ByteArray {
+    private fun buildClickWav(freqHz: Double = 1800.0): ByteArray {
         val rate = 44100
         val n = (rate * 0.06).toInt()
         val pcm = ByteArrayOutputStream()
         for (i in 0 until n) {
             val t = i.toDouble() / rate
-            val v = (sin(2 * Math.PI * 1800 * t) * exp(-t * 70) * 0.9 * Short.MAX_VALUE).toInt()
+            val v = (sin(2 * Math.PI * freqHz * t) * exp(-t * 70) * 0.9 * Short.MAX_VALUE).toInt()
             pcm.write(v and 0xff)
             pcm.write((v shr 8) and 0xff)
         }

@@ -160,6 +160,13 @@ class AppSettings(context: Context) {
     private val _metronomeStepPercent = MutableStateFlow(sanitizeMetronomeStep(prefs.getInt(KEY_METRONOME_STEP_PERCENT, DEFAULT_METRONOME_STEP_PERCENT)))
     val metronomeStepPercent: StateFlow<Int> = _metronomeStepPercent.asStateFlow()
 
+    // Режим щелчка метронома: «шаг» / «пара шагов» / «два тембра»; по умолчанию «шаг».
+    private val _metronomeClickMode = MutableStateFlow(
+        runCatching { com.example.pulse.workout.MetronomeClickMode.valueOf(prefs.getString(KEY_METRONOME_CLICK_MODE, com.example.pulse.workout.MetronomeClickMode.STEP.name)!!) }
+            .getOrDefault(com.example.pulse.workout.MetronomeClickMode.STEP)
+    )
+    val metronomeClickMode: StateFlow<com.example.pulse.workout.MetronomeClickMode> = _metronomeClickMode.asStateFlow()
+
     private val _autoPauseEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTO_PAUSE_ENABLED, true))
     val autoPauseEnabled: StateFlow<Boolean> = _autoPauseEnabled.asStateFlow()
 
@@ -458,6 +465,11 @@ class AppSettings(context: Context) {
         _metronomeStepPercent.value = step
     }
 
+    fun setMetronomeClickMode(mode: com.example.pulse.workout.MetronomeClickMode) {
+        prefs.edit().putString(KEY_METRONOME_CLICK_MODE, mode.name).apply()
+        _metronomeClickMode.value = mode
+    }
+
     fun setAutoPauseEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_PAUSE_ENABLED, value).apply()
         _autoPauseEnabled.value = value
@@ -607,6 +619,7 @@ class AppSettings(context: Context) {
             .put(KEY_SENSOR_PERIOD_MS, _sensorPeriodMs.value)
             .put(KEY_METRONOME_ENABLED, _metronomeEnabled.value)
             .put(KEY_METRONOME_STEP_PERCENT, _metronomeStepPercent.value)
+            .put(KEY_METRONOME_CLICK_MODE, _metronomeClickMode.value.name)
             .put(KEY_AUTO_PAUSE_ENABLED, _autoPauseEnabled.value)
             .put(KEY_AGE, _age.value)
             .apply {
@@ -754,6 +767,9 @@ class AppSettings(context: Context) {
         _sensorPeriodMs.value = values.getLong(KEY_SENSOR_PERIOD_MS)
         _metronomeEnabled.value = values.getBoolean(KEY_METRONOME_ENABLED)
         _metronomeStepPercent.value = sanitizeMetronomeStep(values.getInt(KEY_METRONOME_STEP_PERCENT))
+        _metronomeClickMode.value = runCatching {
+            com.example.pulse.workout.MetronomeClickMode.valueOf(values.getString(KEY_METRONOME_CLICK_MODE))
+        }.getOrDefault(com.example.pulse.workout.MetronomeClickMode.STEP)
         _autoPauseEnabled.value = values.getBoolean(KEY_AUTO_PAUSE_ENABLED)
         _age.value = values.getInt(KEY_AGE)
         _hrZonesManual.value = if (values.has(KEY_HR_ZONES_MANUAL)) values.getString(KEY_HR_ZONES_MANUAL) else null
@@ -799,6 +815,7 @@ class AppSettings(context: Context) {
         const val KEY_SENSOR_PERIOD_MS = "sensor_period_ms"
         const val KEY_METRONOME_ENABLED = "metronome_enabled"
         const val KEY_METRONOME_STEP_PERCENT = "metronome_step_percent"
+        const val KEY_METRONOME_CLICK_MODE = "metronome_click_mode"
         const val KEY_AUTO_PAUSE_ENABLED = "auto_pause_enabled"
         const val KEY_VOICE_COUNTDOWN_ENABLED = "voice_countdown_enabled"
         const val KEY_GPS_QUALITY_ENABLED = "gps_quality_enabled"

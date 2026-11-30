@@ -757,6 +757,7 @@ private fun KilometerVoiceSettings(viewModel: PulseViewModel) {
 private fun MetronomeSettings(viewModel: PulseViewModel) {
     val enabled by viewModel.settings.metronomeEnabled.collectAsStateWithLifecycle()
     val stepPercent by viewModel.settings.metronomeStepPercent.collectAsStateWithLifecycle()
+    val clickMode by viewModel.settings.metronomeClickMode.collectAsStateWithLifecycle()
     SettingSwitch(
         title = "Метроном каденса",
         description = "Для всех целей — пульса, темпа и скорости: включается, если показатель вне цели больше минуты подряд, выключается после минуты подряд внутри цели. При пульсе ниже цели повышает каденс, выше — снижает; между коррекциями в одну сторону выдерживает 30 секунд",
@@ -777,6 +778,18 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
         options = listOf(2 to "2%", 3 to "3%", 4 to "4%", 5 to "5%"),
         selected = stepPercent,
         onSelect = viewModel.settings::setMetronomeStepPercent
+    )
+    Spacer(Modifier.height(8.dp))
+    ChipSetting(
+        title = "Щелчок на каждый шаг / каждую ногу",
+        description = "«шаг» — один щелчок на шаг; «пара шагов» — вдвое реже, каждый раз на одну и ту же ногу; «два тембра» — щелчок на каждый шаг, левая и правая нога звучат по-разному",
+        options = listOf(
+            com.example.pulse.workout.MetronomeClickMode.STEP to "шаг",
+            com.example.pulse.workout.MetronomeClickMode.PAIR to "пара шагов",
+            com.example.pulse.workout.MetronomeClickMode.TWO_TONES to "два тембра"
+        ),
+        selected = clickMode,
+        onSelect = viewModel.settings::setMetronomeClickMode
     )
 }
 
