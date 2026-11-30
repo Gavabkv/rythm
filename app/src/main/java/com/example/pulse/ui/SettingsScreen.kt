@@ -599,10 +599,34 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
         onCheckedChange = viewModel.settings::setDuckKilometer
     )
     SettingSwitch(
-        title = "Прочие сообщения",
-        description = "Старт/финиш, интервалы, отсчёт, пауза, похвала заглушают остальные звуки",
-        checked = viewModel.settings.duckOther.collectAsStateWithLifecycle().value,
-        onCheckedChange = viewModel.settings::setDuckOther
+        title = "Старт / финиш",
+        description = "Начало и конец тренировки заглушают остальные звуки",
+        checked = viewModel.settings.duckStartFinish.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckStartFinish
+    )
+    SettingSwitch(
+        title = "Интервалы",
+        description = "Объявление начала интервала заглушает остальные звуки",
+        checked = viewModel.settings.duckInterval.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckInterval
+    )
+    SettingSwitch(
+        title = "Отсчёт",
+        description = "Обратный отсчёт до конца интервала заглушает остальные звуки",
+        checked = viewModel.settings.duckCountdown.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckCountdown
+    )
+    SettingSwitch(
+        title = "Пауза",
+        description = "Сообщения о паузе и продолжении заглушают остальные звуки",
+        checked = viewModel.settings.duckPause.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckPause
+    )
+    SettingSwitch(
+        title = "Похвала",
+        description = "Похвала за удержание цели и рекорды заглушают остальные звуки",
+        checked = viewModel.settings.duckPraise.collectAsStateWithLifecycle().value,
+        onCheckedChange = viewModel.settings::setDuckPraise
     )
 }
 

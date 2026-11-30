@@ -219,7 +219,7 @@ class WorkoutEngine(
         pulse.setWorkoutActive(true)
         WorkoutService.start(app)
         voice.clear()
-        say("Тренировка началась. ${intervalAnnouncement(_runner.value!!)}")
+        say("Тренировка началась. ${intervalAnnouncement(_runner.value!!)}", duck = pulse.settings.duckStartFinish.value)
         if (ticker == null) {
             ticker = scope.launch {
                 while (isActive) {
@@ -278,13 +278,14 @@ class WorkoutEngine(
                         )?.let { say(it, pulse.settings.voiceGuidanceVolumePercent.value, pulse.settings.duckGuidance.value) }
                         praiseLogic.onTick(now, guidance.kind, interval.goal) {
                             windowAverages(now)
-                        }?.let { say(it) }
+                        }?.let { say(it, duck = pulse.settings.duckPraise.value) }
                         announceNewKm()
                     }
                     if (pulse.settings.voiceCountdownEnabled.value) {
                         val nextName = state.workout.intervals.getOrNull(state.index + 1)?.name
                         val nextRepeat = state.workout.repeatAnnouncement(state.index + 1)
-                        countdownLogic.onTick(now, state.intervalStartedAt, duration, nextName, nextRepeat)?.let { say(it) }
+                        countdownLogic.onTick(now, state.intervalStartedAt, duration, nextName, nextRepeat)
+                            ?.let { say(it, duck = pulse.settings.duckCountdown.value) }
                     }
                     val metronomeTarget = if (pulse.settings.metronomeEnabled.value) {
                         metronomeLogic.onTick(
@@ -326,7 +327,7 @@ class WorkoutEngine(
         metronomeLogic.reset()
         metronome.update(null)
         voice.clear()
-        say(if (auto) "Автопауза" else "Пауза")
+        say(if (auto) "Автопауза" else "Пауза", duck = pulse.settings.duckPause.value)
     }
 
     private fun resume(now: Long) {
@@ -352,7 +353,7 @@ class WorkoutEngine(
         praiseLogic.reset()
         autoPauseLogic.reset()
         voice.clear()
-        say("Продолжаем")
+        say("Продолжаем", duck = pulse.settings.duckPause.value)
     }
 
     private fun freshSpeedMps(now: Long): Float? {
@@ -673,10 +674,10 @@ class WorkoutEngine(
         voice.clear()
         val next = advanced
         if (next != null) {
-            say(intervalAnnouncement(next))
+            say(intervalAnnouncement(next), duck = pulse.settings.duckInterval.value)
             announceNewKm()
         } else if (finished) {
-            say("Тренировка завершена")
+            say("Тренировка завершена", duck = pulse.settings.duckStartFinish.value)
             announceNewKm()
             pulse.setWorkoutActive(false)
             WorkoutService.stop(app)
@@ -710,7 +711,7 @@ class WorkoutEngine(
         metronome.update(null)
         voice.clear()
         if (wasRunning) {
-            say("Тренировка завершена")
+            say("Тренировка завершена", duck = pulse.settings.duckStartFinish.value)
             announceNewKm()
             pulse.setWorkoutActive(false)
             WorkoutService.stop(app)
@@ -767,7 +768,7 @@ class WorkoutEngine(
     private fun say(
         text: String,
         volumePercent: Int = pulse.settings.voiceOtherVolumePercent.value,
-        duck: Boolean = pulse.settings.duckOther.value
+        duck: Boolean = true
     ) {
         if (pulse.settings.voiceEnabled.value) voice.speak(text, volumePercent / 100f, duck)
     }

@@ -41,8 +41,17 @@ class AppSettings(context: Context) {
     val duckGuidance: StateFlow<Boolean> = _duckGuidance.asStateFlow()
     private val _duckKilometer = MutableStateFlow(prefs.getBoolean(KEY_DUCK_KILOMETER, true))
     val duckKilometer: StateFlow<Boolean> = _duckKilometer.asStateFlow()
-    private val _duckOther = MutableStateFlow(prefs.getBoolean(KEY_DUCK_OTHER, true))
-    val duckOther: StateFlow<Boolean> = _duckOther.asStateFlow()
+    // «прочие» сообщения разделены по типам; каждый — отдельный переключатель, по умолчанию вкл.
+    private val _duckStartFinish = MutableStateFlow(prefs.getBoolean(KEY_DUCK_START_FINISH, true))
+    val duckStartFinish: StateFlow<Boolean> = _duckStartFinish.asStateFlow()
+    private val _duckInterval = MutableStateFlow(prefs.getBoolean(KEY_DUCK_INTERVAL, true))
+    val duckInterval: StateFlow<Boolean> = _duckInterval.asStateFlow()
+    private val _duckCountdown = MutableStateFlow(prefs.getBoolean(KEY_DUCK_COUNTDOWN, true))
+    val duckCountdown: StateFlow<Boolean> = _duckCountdown.asStateFlow()
+    private val _duckPause = MutableStateFlow(prefs.getBoolean(KEY_DUCK_PAUSE, true))
+    val duckPause: StateFlow<Boolean> = _duckPause.asStateFlow()
+    private val _duckPraise = MutableStateFlow(prefs.getBoolean(KEY_DUCK_PRAISE, true))
+    val duckPraise: StateFlow<Boolean> = _duckPraise.asStateFlow()
     // Метроном — наоборот: по умолчанию НЕ глушит музыку
     private val _metronomeDuck = MutableStateFlow(prefs.getBoolean(KEY_METRONOME_DUCK, false))
     val metronomeDuck: StateFlow<Boolean> = _metronomeDuck.asStateFlow()
@@ -262,9 +271,29 @@ class AppSettings(context: Context) {
         _duckKilometer.value = value
     }
 
-    fun setDuckOther(value: Boolean) {
-        prefs.edit().putBoolean(KEY_DUCK_OTHER, value).apply()
-        _duckOther.value = value
+    fun setDuckStartFinish(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_START_FINISH, value).apply()
+        _duckStartFinish.value = value
+    }
+
+    fun setDuckInterval(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_INTERVAL, value).apply()
+        _duckInterval.value = value
+    }
+
+    fun setDuckCountdown(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_COUNTDOWN, value).apply()
+        _duckCountdown.value = value
+    }
+
+    fun setDuckPause(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_PAUSE, value).apply()
+        _duckPause.value = value
+    }
+
+    fun setDuckPraise(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DUCK_PRAISE, value).apply()
+        _duckPraise.value = value
     }
 
     fun setMetronomeDuck(value: Boolean) {
@@ -525,7 +554,11 @@ class AppSettings(context: Context) {
             .put(KEY_METRONOME_VOLUME_PERCENT, _metronomeVolumePercent.value)
             .put(KEY_DUCK_GUIDANCE, _duckGuidance.value)
             .put(KEY_DUCK_KILOMETER, _duckKilometer.value)
-            .put(KEY_DUCK_OTHER, _duckOther.value)
+            .put(KEY_DUCK_START_FINISH, _duckStartFinish.value)
+            .put(KEY_DUCK_INTERVAL, _duckInterval.value)
+            .put(KEY_DUCK_COUNTDOWN, _duckCountdown.value)
+            .put(KEY_DUCK_PAUSE, _duckPause.value)
+            .put(KEY_DUCK_PRAISE, _duckPraise.value)
             .put(KEY_METRONOME_DUCK, _metronomeDuck.value)
             .put(KEY_VOICE_FASTER_WORD, _voiceFasterWord.value)
             .put(KEY_VOICE_SLOWER_WORD, _voiceSlowerWord.value)
@@ -669,7 +702,11 @@ class AppSettings(context: Context) {
         _metronomeVolumePercent.value = values.getInt(KEY_METRONOME_VOLUME_PERCENT)
         _duckGuidance.value = values.getBoolean(KEY_DUCK_GUIDANCE)
         _duckKilometer.value = values.getBoolean(KEY_DUCK_KILOMETER)
-        _duckOther.value = values.getBoolean(KEY_DUCK_OTHER)
+        _duckStartFinish.value = values.getBoolean(KEY_DUCK_START_FINISH)
+        _duckInterval.value = values.getBoolean(KEY_DUCK_INTERVAL)
+        _duckCountdown.value = values.getBoolean(KEY_DUCK_COUNTDOWN)
+        _duckPause.value = values.getBoolean(KEY_DUCK_PAUSE)
+        _duckPraise.value = values.getBoolean(KEY_DUCK_PRAISE)
         _metronomeDuck.value = values.getBoolean(KEY_METRONOME_DUCK)
         _voiceFasterWord.value = values.getString(KEY_VOICE_FASTER_WORD)
         _voiceSlowerWord.value = values.getString(KEY_VOICE_SLOWER_WORD)
@@ -723,7 +760,11 @@ class AppSettings(context: Context) {
         const val KEY_METRONOME_VOLUME_PERCENT = "metronome_volume_percent"
         const val KEY_DUCK_GUIDANCE = "duck_guidance"
         const val KEY_DUCK_KILOMETER = "duck_kilometer"
-        const val KEY_DUCK_OTHER = "duck_other"
+        const val KEY_DUCK_START_FINISH = "duck_start_finish"
+        const val KEY_DUCK_INTERVAL = "duck_interval"
+        const val KEY_DUCK_COUNTDOWN = "duck_countdown"
+        const val KEY_DUCK_PAUSE = "duck_pause"
+        const val KEY_DUCK_PRAISE = "duck_praise"
         const val KEY_METRONOME_DUCK = "metronome_duck"
         const val KEY_VOICE_FASTER_WORD = "voice_faster_word"
         const val KEY_VOICE_SLOWER_WORD = "voice_slower_word"
