@@ -156,7 +156,8 @@ class AppSettings(context: Context) {
     private val _metronomeEnabled = MutableStateFlow(prefs.getBoolean(KEY_METRONOME_ENABLED, true))
     val metronomeEnabled: StateFlow<Boolean> = _metronomeEnabled.asStateFlow()
 
-    private val _metronomeStepPercent = MutableStateFlow(prefs.getInt(KEY_METRONOME_STEP_PERCENT, 5))
+    // Шаг изменения метронома: варианты 2/3/4/5 %, по умолчанию 5 %; старые 8 % приводим к 5 %.
+    private val _metronomeStepPercent = MutableStateFlow(sanitizeMetronomeStep(prefs.getInt(KEY_METRONOME_STEP_PERCENT, DEFAULT_METRONOME_STEP_PERCENT)))
     val metronomeStepPercent: StateFlow<Int> = _metronomeStepPercent.asStateFlow()
 
     private val _autoPauseEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTO_PAUSE_ENABLED, true))
@@ -452,8 +453,9 @@ class AppSettings(context: Context) {
     }
 
     fun setMetronomeStepPercent(value: Int) {
-        prefs.edit().putInt(KEY_METRONOME_STEP_PERCENT, value).apply()
-        _metronomeStepPercent.value = value
+        val step = sanitizeMetronomeStep(value)
+        prefs.edit().putInt(KEY_METRONOME_STEP_PERCENT, step).apply()
+        _metronomeStepPercent.value = step
     }
 
     fun setAutoPauseEnabled(value: Boolean) {
@@ -540,6 +542,13 @@ class AppSettings(context: Context) {
             .remove(KEY_DEVICE_ADDRESS)
             .remove(KEY_DEVICE_NAME)
             .apply()
+    }
+
+    init {
+        // миграция: сохранённый шаг 8 % приводим к 5 % при загрузке
+        if (prefs.getInt(KEY_METRONOME_STEP_PERCENT, DEFAULT_METRONOME_STEP_PERCENT) != _metronomeStepPercent.value) {
+            prefs.edit().putInt(KEY_METRONOME_STEP_PERCENT, _metronomeStepPercent.value).apply()
+        }
     }
 
     fun exportJson(): JSONObject {
@@ -658,6 +667,7 @@ class AppSettings(context: Context) {
                 GpsQualityConfig.MAX_JUMP_SPEED_KMH.toInt()
             )
         )
+        values.put(KEY_METRONOME_STEP_PERCENT, sanitizeMetronomeStep(values.getInt(KEY_METRONOME_STEP_PERCENT)))
         require(values.getInt(KEY_CADENCE_SMOOTHING_SEC) >= 0 && values.getInt(KEY_SPEED_SMOOTHING_SEC) >= 0)
         require(values.getInt(KEY_VOICE_START_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_REPEAT_SEC) >= 0)
         require(values.getInt(KEY_VOICE_VALUE_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_TARGET_DELAY_SEC) >= 0)
@@ -743,7 +753,7 @@ class AppSettings(context: Context) {
         _demoUnlocked.value = values.getBoolean(KEY_DEMO_UNLOCKED)
         _sensorPeriodMs.value = values.getLong(KEY_SENSOR_PERIOD_MS)
         _metronomeEnabled.value = values.getBoolean(KEY_METRONOME_ENABLED)
-        _metronomeStepPercent.value = values.getInt(KEY_METRONOME_STEP_PERCENT)
+        _metronomeStepPercent.value = sanitizeMetronomeStep(values.getInt(KEY_METRONOME_STEP_PERCENT))
         _autoPauseEnabled.value = values.getBoolean(KEY_AUTO_PAUSE_ENABLED)
         _age.value = values.getInt(KEY_AGE)
         _hrZonesManual.value = if (values.has(KEY_HR_ZONES_MANUAL)) values.getString(KEY_HR_ZONES_MANUAL) else null
@@ -809,6 +819,15 @@ class AppSettings(context: Context) {
         const val KEY_DEVICE_NAME = "device_name"
         const val KEY_AGE = "age"
         const val KEY_HR_ZONES_MANUAL = "hr_zones_manual"
+
+        const val DEFAULT_METRONOME_STEP_PERCENT = 5
+        val METRONOME_STEP_OPTIONS = listOf(2, 3, 4, 5)
+
+        /** Шаг метронома 2–5 %; старые сохранённые 8 % приводим к 5 %. */
+        fun sanitizeMetronomeStep(value: Int): Int = when (value) {
+            in METRONOME_STEP_OPTIONS -> value
+            else -> DEFAULT_METRONOME_STEP_PERCENT
+        }
     }
 }
 

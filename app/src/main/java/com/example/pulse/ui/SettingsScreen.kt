@@ -774,7 +774,7 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
     ChipSetting(
         title = "Максимальный шаг изменения",
         description = "Насколько целевой каденс может отличаться от текущего — чтобы бежать ровно, без рывков",
-        options = listOf(3 to "3%", 5 to "5%", 8 to "8%"),
+        options = listOf(2 to "2%", 3 to "3%", 4 to "4%", 5 to "5%"),
         selected = stepPercent,
         onSelect = viewModel.settings::setMetronomeStepPercent
     )

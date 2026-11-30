@@ -1,5 +1,6 @@
 package com.example.pulse
 
+
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.example.pulse.backup.BackupFormat
@@ -14,6 +15,27 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class TrackSettingsTest {
+
+    @Test
+    fun metronomeStepTwoToFiveAndOldEightBecomesFive() {
+        val s = settings(MemoryPreferences())
+        s.setMetronomeStepPercent(2); assertEquals(2, s.metronomeStepPercent.value)
+        s.setMetronomeStepPercent(3); assertEquals(3, s.metronomeStepPercent.value)
+        s.setMetronomeStepPercent(4); assertEquals(4, s.metronomeStepPercent.value)
+        s.setMetronomeStepPercent(5); assertEquals(5, s.metronomeStepPercent.value)
+        s.setMetronomeStepPercent(8); assertEquals(5, s.metronomeStepPercent.value) // старые 8% -> 5%
+        s.setMetronomeStepPercent(6); assertEquals(5, s.metronomeStepPercent.value)
+    }
+
+    @Test
+    fun metronomeStepOldEightSavedMigratedToFiveOnLoad() {
+        val prefs = MemoryPreferences()
+        prefs.edit().putInt("metronome_step_percent", 8).apply()
+        val s = settings(prefs)
+        assertEquals(5, s.metronomeStepPercent.value)
+        assertEquals(5, prefs.getInt("metronome_step_percent", -1)) // персистентно приведён к 5%
+    }
+
     private val prefs = MemoryPreferences()
 
     private fun settings(preferences: SharedPreferences = prefs) = AppSettings(
