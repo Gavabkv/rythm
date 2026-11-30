@@ -108,8 +108,11 @@ class CadenceMetronomeLogicTest {
     @Test
     fun matchingMetronomeCadenceDoesNotTurnItOff() {
         activate()
-        assertEquals(176, tick(61_000, cadence = 168, pace = 390))
-        assertEquals(185, tick(62_000, cadence = 176, pace = 390))
+        // выдержка 30 с после коррекции: слишком рано — цель не меняется, метроном не выключается
+        assertEquals(168, tick(61_000, cadence = 168, pace = 390))
+        // после 30 с — коррекция, метроном продолжает работать
+        assertEquals(176, tick(90_001, cadence = 168, pace = 390))
+        assertEquals(176, tick(91_000, cadence = 176, pace = 390))
     }
 
     @Test
@@ -192,7 +195,9 @@ class CadenceMetronomeLogicTest {
     @Test
     fun targetRampsWithinConfiguredStep() {
         activate()
-        val next = tick(61_000, cadence = 164, pace = 385)!!
+        // выдержка 30 с после коррекции: коррекция не раньше чем через 30 с
+        assertEquals(168, tick(61_000, cadence = 164, pace = 385))
+        val next = tick(90_001, cadence = 164, pace = 385)!!
         assertTrue(next > 168)
         assertTrue(next <= 164 * 1.05 + 1)
     }
