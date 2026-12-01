@@ -842,7 +842,7 @@ private fun buildWorkout(
                 1 -> {
                     val min = PaceFormat.parse(draft.paceFrom)
                     val max = PaceFormat.parse(draft.paceTo)
-                    if (min == null || max == null || min > max) {
+                    if (min == null || max == null || !PaceFormat.isValidGoalRange(min, max)) {
                         return null to "$label: некорректный темп (формат м:сс, от ≤ до)."
                     }
                     Goal.Pace(min, max)

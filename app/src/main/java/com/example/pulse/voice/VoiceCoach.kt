@@ -121,7 +121,13 @@ class VoiceCoach(context: Context) {
         val params = Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, utterance.volume)
         }
-        tts?.speak(utterance.text, TextToSpeech.QUEUE_ADD, params, id)
+        val queued = tts?.speak(utterance.text, TextToSpeech.QUEUE_ADD, params, id)
+            ?: TextToSpeech.ERROR
+        if (queued != TextToSpeech.SUCCESS) {
+            // Фраза не принята движком — колбэков onDone/onError не будет.
+            // Откатываем учёт, иначе speechActive навсегда заглушит метроном.
+            utteranceFinished(id)
+        }
     }
 
     private fun utteranceFinished(utteranceId: String?) {

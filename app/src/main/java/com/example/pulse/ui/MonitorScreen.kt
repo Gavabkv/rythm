@@ -95,6 +95,7 @@ fun MonitorLive(
     onToggleSpeed: () -> Unit,
     onTogglePace: () -> Unit,
     recordingActive: Boolean,
+    recordingFinished: Boolean,
     onStartRecording: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -194,7 +195,13 @@ fun MonitorLive(
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Text(if (recordingActive) "К тренировке" else "Начать запись")
+            Text(
+                when {
+                    recordingFinished -> "К итогам"
+                    recordingActive -> "К тренировке"
+                    else -> "Начать запись"
+                }
+            )
         }
     }
 }

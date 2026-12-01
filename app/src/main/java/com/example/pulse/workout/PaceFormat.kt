@@ -4,6 +4,12 @@ import java.util.Locale
 
 object PaceFormat {
 
+    /** Самый медленный допустимый темп цели, с/км: 30:00 (2 км/ч) — медленнее уже не бег. */
+    const val MAX_GOAL_SEC_PER_KM = 30 * 60
+
+    fun isValidGoalRange(minSecPerKm: Int, maxSecPerKm: Int): Boolean =
+        minSecPerKm > 0 && maxSecPerKm <= MAX_GOAL_SEC_PER_KM && minSecPerKm <= maxSecPerKm
+
     fun format(totalSeconds: Int): String = "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 
     fun spoken(totalSeconds: Int): String = "%d %02d".format(totalSeconds / 60, totalSeconds % 60)

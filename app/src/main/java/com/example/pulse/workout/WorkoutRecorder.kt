@@ -176,7 +176,9 @@ class WorkoutRecordingStore(
             if (cached != null && cached.length == file.length() &&
                 cached.modifiedAt == file.lastModified()
             ) {
-                return@mapNotNull cached.summary
+                // accel.csv появляется после JSON, поэтому наличие проверяем
+                // каждый раз, а не берём из кэша.
+                return@mapNotNull cached.summary.copy(hasAccel = accelFile(file).isFile)
             }
             val recording = readOrQuarantine(file) ?: return@mapNotNull null
             val summary = RecordingSummary(

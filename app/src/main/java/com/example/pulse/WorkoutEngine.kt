@@ -600,7 +600,6 @@ class WorkoutEngine(
                 exitAfterSave = false
                 exit()
             }
-            _recording.value = RecordingState.Saved
         }
     }
 

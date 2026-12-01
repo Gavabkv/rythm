@@ -2,7 +2,9 @@ package com.example.pulse
 
 import com.example.pulse.workout.PaceFormat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -27,6 +29,14 @@ class PaceFormatTest {
         assertEquals(45, PaceFormat.parse("0:45"))
         assertEquals(600, PaceFormat.parse("10:00"))
         assertEquals(330, PaceFormat.parse(" 5:30 "))
+    }
+
+    @Test
+    fun rejectsImpossibleGoalRanges() {
+        assertFalse(PaceFormat.isValidGoalRange(0, 0))
+        assertFalse(PaceFormat.isValidGoalRange(300, PaceFormat.MAX_GOAL_SEC_PER_KM + 1))
+        assertFalse(PaceFormat.isValidGoalRange(360, 300))
+        assertTrue(PaceFormat.isValidGoalRange(300, 360))
     }
 
     @Test

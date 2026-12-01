@@ -136,6 +136,23 @@ class RecordingJournalTest {
     }
 
     @Test
+    fun summaryRefreshesAccelPresenceAfterCacheHit() {
+        val store = store()
+        val recording = store.save(
+            workoutName = "С логом позже",
+            startedAt = 16000,
+            finishedAt = 17000,
+            periodMs = 1000,
+            samples = listOf(RecordedSample(0, 120, null, null, null, timestampMs = 16000))
+        )
+
+        assertFalse(store.summaries().single().hasAccel)
+        store.accelFile(recording).writeText("t_ms,x_milli,y_milli,z_milli\\n")
+
+        assertTrue(store.summaries().single().hasAccel)
+    }
+
+    @Test
     fun recoveryMovesAccelNextToRecording() {
         val store = store()
         val dir = File(store.pendingDir, "17000")
