@@ -224,6 +224,13 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
+    // Итоговая сводка — часть вкладки «Тренировки»: уходя с неё, тренировку закрываем,
+    // чтобы при возврате открывался список, а не сводка завершённой тренировки.
+    // Незаписанные данные при этом сохраняются (exit сам дописывает запись).
+    LaunchedEffect(tab, runner?.finished) {
+        if (tab != 1 && runner?.finished == true) workoutsViewModel.exit()
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -295,7 +302,6 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                         onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
                         onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) },
                         recordingActive = runner != null,
-                        recordingFinished = runner?.finished == true,
                         onStartRecording = {
                             if (runner != null) tab = 1 else requestQuickRecording()
                         }
