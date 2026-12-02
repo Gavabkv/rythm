@@ -274,12 +274,30 @@ fun WorkoutEditor(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            // Пиктограмма «не учитывать»: только на первом и последнем ещё не исключённых блоках
+                            val exclusionFlags = blocks.map { it.excludedFromStats }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "Блок ${blockIndex + 1}",
                                     style = MaterialTheme.typography.titleSmall,
                                     modifier = Modifier.weight(1f)
                                 )
+                                if (canToggleExclusion(exclusionFlags, blockIndex)) {
+                                    IconButton(
+                                        onClick = {
+                                            blocks[blockIndex] = block.copy(excludedFromStats = !block.excludedFromStats)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Block,
+                                            contentDescription = if (block.excludedFromStats) "Считать блок ${blockIndex + 1}"
+                                                else "Не учитывать блок ${blockIndex + 1}",
+                                            tint = if (block.excludedFromStats) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, -1) },
                                     enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
@@ -334,24 +352,6 @@ fun WorkoutEditor(
                                 }
                             }
 
-                            // Пиктограмма «не учитывать»: только на первом и последнем ещё не исключённых блоках
-                            val exclusionFlags = blocks.map { it.excludedFromStats }
-                            if (canToggleExclusion(exclusionFlags, blockIndex)) {
-                                IconButton(
-                                    onClick = {
-                                        blocks[blockIndex] = block.copy(excludedFromStats = !block.excludedFromStats)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Block,
-                                        contentDescription = if (block.excludedFromStats) "Считать блок ${blockIndex + 1}"
-                                            else "Не учитывать блок ${blockIndex + 1}",
-                                        tint = if (block.excludedFromStats) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
                             // включённая пометка — пояснение, что блок не будет учтён
                             if (block.excludedFromStats) {
                                 Text(
