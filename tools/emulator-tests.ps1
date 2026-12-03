@@ -32,7 +32,8 @@ $env:Path = ($env:Path -split ';' | Where-Object { $_ -notmatch 'PyCharm' }) -jo
 
 # start emulator DETACHED (do NOT kill it when this shell exits; no -no-audio)
 Start-Process -FilePath $emulator -ArgumentList @(
-    "-avd", $Avd, "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader_indirect"
+    # -gpu host uses the real GPU (RTX 3060 Ti); swiftshader_indirect needs opengl32sw.dll (not shipped)
+    "-avd", $Avd, "-no-snapshot", "-no-boot-anim", "-gpu", "host"
 ) | Out-Null
 
 & $adb wait-for-device | Out-Null
