@@ -143,10 +143,6 @@ class AppSettings(context: Context) {
     private val _speedSmoothingSec = MutableStateFlow(prefs.getInt(KEY_SPEED_SMOOTHING_SEC, 10))
     val speedSmoothingSec: StateFlow<Int> = _speedSmoothingSec.asStateFlow()
 
-    /** Фильтр коротких интервалов каденса (отсев «подскоков»); выключение — каденс по сырым шагам. */
-    private val _cadenceFilterEnabled = MutableStateFlow(prefs.getBoolean(KEY_CADENCE_FILTER_ENABLED, true))
-    val cadenceFilterEnabled: StateFlow<Boolean> = _cadenceFilterEnabled.asStateFlow()
-
     private val _demoUnlocked = MutableStateFlow(prefs.getBoolean(KEY_DEMO_UNLOCKED, false))
     val demoUnlocked: StateFlow<Boolean> = _demoUnlocked.asStateFlow()
 
@@ -439,11 +435,6 @@ class AppSettings(context: Context) {
         _speedSmoothingSec.value = value
     }
 
-    fun setCadenceFilterEnabled(value: Boolean) {
-        prefs.edit().putBoolean(KEY_CADENCE_FILTER_ENABLED, value).apply()
-        _cadenceFilterEnabled.value = value
-    }
-
     fun setDemoUnlocked(value: Boolean) {
         prefs.edit().putBoolean(KEY_DEMO_UNLOCKED, value).apply()
         _demoUnlocked.value = value
@@ -614,7 +605,6 @@ class AppSettings(context: Context) {
             .put(KEY_MAP_DIM_PERCENT, _mapDimPercent.value)
             .put(KEY_CADENCE_SMOOTHING_SEC, _cadenceSmoothingSec.value)
             .put(KEY_SPEED_SMOOTHING_SEC, _speedSmoothingSec.value)
-            .put(KEY_CADENCE_FILTER_ENABLED, _cadenceFilterEnabled.value)
             .put(KEY_DEMO_UNLOCKED, _demoUnlocked.value)
             .put(KEY_SENSOR_PERIOD_MS, _sensorPeriodMs.value)
             .put(KEY_METRONOME_ENABLED, _metronomeEnabled.value)
@@ -762,7 +752,6 @@ class AppSettings(context: Context) {
         _mapDimPercent.value = values.getInt(KEY_MAP_DIM_PERCENT)
         _cadenceSmoothingSec.value = values.getInt(KEY_CADENCE_SMOOTHING_SEC)
         _speedSmoothingSec.value = values.getInt(KEY_SPEED_SMOOTHING_SEC)
-        _cadenceFilterEnabled.value = values.getBoolean(KEY_CADENCE_FILTER_ENABLED)
         _demoUnlocked.value = values.getBoolean(KEY_DEMO_UNLOCKED)
         _sensorPeriodMs.value = values.getLong(KEY_SENSOR_PERIOD_MS)
         _metronomeEnabled.value = values.getBoolean(KEY_METRONOME_ENABLED)
@@ -810,7 +799,6 @@ class AppSettings(context: Context) {
         const val KEY_MAP_DIM_PERCENT = "map_dim_percent"
         const val KEY_CADENCE_SMOOTHING_SEC = "cadence_smoothing_sec"
         const val KEY_SPEED_SMOOTHING_SEC = "speed_smoothing_sec"
-        const val KEY_CADENCE_FILTER_ENABLED = "cadence_filter_enabled"
         const val KEY_DEMO_UNLOCKED = "demo_unlocked"
         const val KEY_SENSOR_PERIOD_MS = "sensor_period_ms"
         const val KEY_METRONOME_ENABLED = "metronome_enabled"

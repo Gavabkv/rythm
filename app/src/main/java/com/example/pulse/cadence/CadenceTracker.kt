@@ -16,14 +16,13 @@ class CadenceTracker(
     context: Context,
     private val periodMs: () -> Long = { 1000L },
     private val onCadence: (Int) -> Unit,
-    private val onRawSample: (Long, Float, Float, Float) -> Unit = { _, _, _, _ -> },
-    private val filterEnabled: () -> Boolean = { true }
+    private val onRawSample: (Long, Float, Float, Float) -> Unit = { _, _, _, _ -> }
 ) : SensorEventListener {
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val detector = StepDetector()
-    private val estimator = CadenceEstimator(filterEnabled = filterEnabled)
+    private val estimator = CadenceEstimator()
     private val lock = Any()
     private var ticker: Job? = null
 
