@@ -276,73 +276,20 @@ fun WorkoutEditor(
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                             // Пиктограмма «не учитывать»: только на первом и последнем ещё не исключённых блоках
                             val exclusionFlags = blocks.map { it.excludedFromStats }
-                            Box(Modifier.fillMaxWidth()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "Блок ${blockIndex + 1}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(
-                                        onClick = { adjustRepeat(blocks, blockIndex, -1) },
-                                        enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Remove,
-                                            contentDescription = "Уменьшить повторы блока ${blockIndex + 1}"
-                                        )
-                                    }
-                                    CompactField(
-                                        value = block.repeat,
-                                        onValueChange = { entered ->
-                                            val digits = entered.filter { it.isDigit() }.take(2)
-                                            blocks.getOrNull(blockIndex)?.let { current ->
-                                                blocks[blockIndex] = current.copy(repeat = digits)
-                                            }
-                                        },
-                                        textAlign = TextAlign.Center,
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = KeyboardType.Number,
-                                            imeAction = ImeAction.Next
-                                        ),
-                                        contentDescription = "Количество повторов блока ${blockIndex + 1}",
-                                        modifier = Modifier.width(40.dp)
-                                    )
-                                    Text(
-                                        repeatWord(block.repeat.toIntOrNull() ?: 1),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 4.dp)
-                                    )
-                                    IconButton(
-                                        onClick = { adjustRepeat(blocks, blockIndex, 1) },
-                                        enabled = (block.repeat.toIntOrNull() ?: 1) < 99,
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Add,
-                                            contentDescription = "Увеличить повторы блока ${blockIndex + 1}"
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { blocks.removeAt(blockIndex) },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Delete,
-                                            contentDescription = "Удалить блок ${blockIndex + 1}",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                // Переключатель вынесен поверх шапки и центрируется по её ширине
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Блок ${blockIndex + 1}",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
                                 if (canToggleExclusion(exclusionFlags, blockIndex)) {
                                     IconButton(
                                         onClick = {
                                             blocks[blockIndex] = block.copy(excludedFromStats = !block.excludedFromStats)
                                         },
-                                        modifier = Modifier.size(32.dp).align(Alignment.Center)
+                                        modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
                                             Icons.Filled.Block,
@@ -352,6 +299,59 @@ fun WorkoutEditor(
                                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                IconButton(
+                                    onClick = { adjustRepeat(blocks, blockIndex, -1) },
+                                    enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Remove,
+                                        contentDescription = "Уменьшить повторы блока ${blockIndex + 1}"
+                                    )
+                                }
+                                CompactField(
+                                    value = block.repeat,
+                                    onValueChange = { entered ->
+                                        val digits = entered.filter { it.isDigit() }.take(2)
+                                        blocks.getOrNull(blockIndex)?.let { current ->
+                                            blocks[blockIndex] = current.copy(repeat = digits)
+                                        }
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    contentDescription = "Количество повторов блока ${blockIndex + 1}",
+                                    modifier = Modifier.width(40.dp)
+                                )
+                                Text(
+                                    repeatWord(block.repeat.toIntOrNull() ?: 1),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
+                                IconButton(
+                                    onClick = { adjustRepeat(blocks, blockIndex, 1) },
+                                    enabled = (block.repeat.toIntOrNull() ?: 1) < 99,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = "Увеличить повторы блока ${blockIndex + 1}"
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { blocks.removeAt(blockIndex) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "Удалить блок ${blockIndex + 1}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
 
