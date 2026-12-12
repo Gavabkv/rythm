@@ -253,10 +253,17 @@ private fun EntryTitleRow(entry: HistoryEntry) {
     BoxWithConstraints {
         val maxWidthPx = constraints.maxWidth.toFloat()
         val gapPx = with(density) { 8.dp.toPx() }
-        val minDatePx = measurer.measure(variants.last(), dateStyle, softWrap = false, maxLines = 1)
-            .size.width.toFloat()
-        val nameWidthPx = measurer.measure(name, nameStyle, softWrap = false, maxLines = 1)
-            .size.width.toFloat()
+        // Замеры текста кэшируем по входу: без этого каждая строка списка
+        // измеряла название и дату при каждой рекомпозиции.
+        val fontScale = density.fontScale
+        val minDatePx = remember(variants.last(), dateStyle, fontScale) {
+            measurer.measure(variants.last(), dateStyle, softWrap = false, maxLines = 1)
+                .size.width.toFloat()
+        }
+        val nameWidthPx = remember(name, nameStyle, fontScale) {
+            measurer.measure(name, nameStyle, softWrap = false, maxLines = 1)
+                .size.width.toFloat()
+        }
         // Название ужимаем ровно настолько, чтобы влезла хотя бы короткая дата.
         val nameMaxPx = (maxWidthPx - gapPx - minDatePx).coerceAtLeast(0f)
         val dateSpacePx = (maxWidthPx - gapPx - nameWidthPx.coerceAtMost(nameMaxPx)).coerceAtLeast(0f)
@@ -306,6 +313,57 @@ private fun metricsSummary(entry: HistoryEntry): String {
     ).joinToString(" ")
 }
 
+/** Производные данные детали записи: считаются в фоне, а не в композиции на главном потоке. */
+private data class DetailDerived(
+    val track: List<LocationFix>,
+    val speedTrack: SpeedTrack,
+    val avgTempC: Float?,
+    val zoneTimes: List<ZoneTime>,
+    val hrPoints: List<SeriesPoint>,
+    val cadencePoints: List<SeriesPoint>,
+    val speedPoints: List<SeriesPoint>,
+    val highlightText: String?
+)
+
+private fun computeDetailDerived(
+    rec: SavedRecording,
+    entries: List<HistoryEntry>,
+    entry: HistoryEntry,
+    praiseWords: String,
+    hrZones: List<HrZone>,
+    trackStyle: TrackStyle
+): DetailDerived {
+    val highlightText = run {
+        val current = entry.toHighlightWorkout()
+        val others = entries
+            .filter { it.file.name != entry.file.name }
+            .map { it.toHighlightWorkout() }
+        WorkoutHighlights.detect(current, others, ZoneId.systemDefault())
+            ?.let { WorkoutHighlights.describe(it, pickRandomWord(praiseWords)) }
+    }
+    val track = rec.samples.mapNotNull { sample ->
+        val lat = sample.latitude ?: return@mapNotNull null
+        val lon = sample.longitude ?: return@mapNotNull null
+        LocationFix(lat, lon)
+    }
+    val speedTrack = speedTrackSegments(
+        rec.samples,
+        trackStyle.lineColorArgb,
+        ((100 - trackStyle.transparencyPercent) * 255f / 100).roundToInt()
+    )
+    val temps = rec.samples.mapNotNull { it.tempC }
+    return DetailDerived(
+        track = track,
+        speedTrack = speedTrack,
+        avgTempC = if (temps.isEmpty()) null else temps.average().toFloat(),
+        zoneTimes = HrZones.zoneTimes(rec.samples, hrZones, rec.periodMs),
+        hrPoints = rec.samples.mapNotNull { s -> s.hr?.let { SeriesPoint(s.elapsedMs, it.toFloat()) } },
+        cadencePoints = rec.samples.mapNotNull { s -> s.cadence?.let { SeriesPoint(s.elapsedMs, it.toFloat()) } },
+        speedPoints = rec.samples.mapNotNull { s -> s.speedKmh?.let { SeriesPoint(s.elapsedMs, it) } },
+        highlightText = highlightText
+    )
+}
+
 @Composable
 private fun HistoryDetail(
     entry: HistoryEntry,
@@ -323,24 +381,25 @@ private fun HistoryDetail(
     val scope = rememberCoroutineScope()
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
 
-    val highlightText = remember(entry.file, entries, praiseWords) {
-        val current = entry.toHighlightWorkout()
-        val others = entries
-            .filter { it.file.name != entry.file.name }
-            .map { it.toHighlightWorkout() }
-        WorkoutHighlights.detect(current, others, ZoneId.systemDefault())
-            ?.let { WorkoutHighlights.describe(it, pickRandomWord(praiseWords)) }
-    }
-
     var recording by remember(entry.file) { mutableStateOf<SavedRecording?>(null) }
     var loadFailed by remember(entry.file) { mutableStateOf(false) }
+    var derived by remember(entry.file) { mutableStateOf<DetailDerived?>(null) }
     LaunchedEffect(entry.file) {
         recording = viewModel.loadRecording(entry)
         loadFailed = recording == null
     }
+    // Тяжёлые производные (трек, зоны, серии, рекорд) считаем в фоне:
+    // в композиции на длинной записи это фризило открытие детали.
+    LaunchedEffect(recording, hrZones, entries, praiseWords, trackStyle) {
+        val r = recording ?: return@LaunchedEffect
+        derived = withContext(Dispatchers.Default) {
+            computeDetailDerived(r, entries, entry, praiseWords, hrZones, trackStyle)
+        }
+    }
 
     val rec = recording
-    if (rec == null) {
+    val derivedData = derived
+    if (rec == null || derivedData == null) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
@@ -369,36 +428,14 @@ private fun HistoryDetail(
     var mapView by remember(rec) { mutableStateOf<MapView?>(null) }
     var contentWidthPx by remember(rec) { mutableStateOf(0) }
 
-    val track = remember(rec) {
-        rec.samples.mapNotNull { sample ->
-            val lat = sample.latitude ?: return@mapNotNull null
-            val lon = sample.longitude ?: return@mapNotNull null
-            LocationFix(lat, lon)
-        }
-    }
-    val speedTrack = remember(rec, trackStyle) {
-        speedTrackSegments(
-            rec.samples,
-            trackStyle.lineColorArgb,
-            ((100 - trackStyle.transparencyPercent) * 255f / 100).roundToInt()
-        )
-    }
-    val avgTempC = remember(rec) {
-        val values = rec.samples.mapNotNull { it.tempC }
-        if (values.isEmpty()) null else values.average().toFloat()
-    }
-    val zoneTimes = remember(rec, hrZones) {
-        HrZones.zoneTimes(rec.samples, hrZones, rec.periodMs)
-    }
-    val hrPoints = remember(rec) {
-        rec.samples.mapNotNull { s -> s.hr?.let { SeriesPoint(s.elapsedMs, it.toFloat()) } }
-    }
-    val cadencePoints = remember(rec) {
-        rec.samples.mapNotNull { s -> s.cadence?.let { SeriesPoint(s.elapsedMs, it.toFloat()) } }
-    }
-    val speedPoints = remember(rec) {
-        rec.samples.mapNotNull { s -> s.speedKmh?.let { SeriesPoint(s.elapsedMs, it) } }
-    }
+    val track = derivedData.track
+    val speedTrack = derivedData.speedTrack
+    val avgTempC = derivedData.avgTempC
+    val zoneTimes = derivedData.zoneTimes
+    val hrPoints = derivedData.hrPoints
+    val cadencePoints = derivedData.cadencePoints
+    val speedPoints = derivedData.speedPoints
+    val highlightText = derivedData.highlightText
     val graphEndMs = rec.samples.lastOrNull()?.elapsedMs ?: 0L
     val hasGraphData = hrPoints.isNotEmpty() || cadencePoints.isNotEmpty() || speedPoints.isNotEmpty()
     var graphState by rememberSaveable(rec.file.name, stateSaver = historyGraphSaver) {

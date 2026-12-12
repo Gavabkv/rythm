@@ -287,7 +287,12 @@ fun WorkoutEditor(
                                 if (canToggleExclusion(exclusionFlags, blockIndex)) {
                                     IconButton(
                                         onClick = {
-                                            blocks[blockIndex] = block.copy(excludedFromStats = !block.excludedFromStats)
+                                            val idx = blocks.indexOfFirst { it.id == block.id }
+                                            if (idx >= 0) {
+                                                blocks[idx] = blocks[idx].copy(
+                                                    excludedFromStats = !blocks[idx].excludedFromStats
+                                                )
+                                            }
                                         },
                                         modifier = Modifier.size(32.dp)
                                     ) {
@@ -344,7 +349,10 @@ fun WorkoutEditor(
                                     )
                                 }
                                 IconButton(
-                                    onClick = { blocks.removeAt(blockIndex) },
+                                    onClick = {
+                                        val idx = blocks.indexOfFirst { it.id == block.id }
+                                        if (idx >= 0) blocks.removeAt(idx)
+                                    },
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
@@ -370,14 +378,32 @@ fun WorkoutEditor(
                                     IntervalDraftCard(
                                         draft = draft,
                                         onChange = { updated ->
-                                            blocks[blockIndex] = block.copy(
-                                                intervals = block.intervals.toMutableList().also { it[index] = updated }
-                                            )
+                                            // Резолвим актуальные блок/интервал по id в момент события:
+                                            // захваченные block/index могут устареть после других правок.
+                                            val bIdx = blocks.indexOfFirst { it.id == block.id }
+                                            if (bIdx >= 0) {
+                                                val current = blocks[bIdx]
+                                                val iIdx = current.intervals.indexOfFirst { it.id == draft.id }
+                                                if (iIdx >= 0) {
+                                                    blocks[bIdx] = current.copy(
+                                                        intervals = current.intervals.toMutableList()
+                                                            .also { it[iIdx] = updated }
+                                                    )
+                                                }
+                                            }
                                         },
                                         onDelete = {
-                                            blocks[blockIndex] = block.copy(
-                                                intervals = block.intervals.toMutableList().also { it.removeAt(index) }
-                                            )
+                                            val bIdx = blocks.indexOfFirst { it.id == block.id }
+                                            if (bIdx >= 0) {
+                                                val current = blocks[bIdx]
+                                                val iIdx = current.intervals.indexOfFirst { it.id == draft.id }
+                                                if (iIdx >= 0) {
+                                                    blocks[bIdx] = current.copy(
+                                                        intervals = current.intervals.toMutableList()
+                                                            .also { it.removeAt(iIdx) }
+                                                    )
+                                                }
+                                            }
                                         },
                                         autoFocusName = pendingFocusId == draft.id,
                                         onAutoFocusConsumed = { pendingFocusId = null },
@@ -388,9 +414,14 @@ fun WorkoutEditor(
 
                             OutlinedButton(
                                 onClick = {
-                                    val nd = newDraft(block.intervals.size + 1)
-                                    blocks[blockIndex] = block.copy(intervals = block.intervals + nd)
-                                    pendingFocusId = nd.id
+                                    val bIdx = blocks.indexOfFirst { it.id == block.id }
+                                    if (bIdx >= 0) {
+                                        val nd = newDraft(blocks[bIdx].intervals.size + 1)
+                                        blocks[bIdx] = blocks[bIdx].copy(
+                                            intervals = blocks[bIdx].intervals + nd
+                                        )
+                                        pendingFocusId = nd.id
+                                    }
                                 },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                 modifier = Modifier.fillMaxWidth().height(32.dp)

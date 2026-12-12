@@ -58,23 +58,9 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     )
     val historyViewModel: HistoryViewModel = viewModel()
 
-    val bpm by pulseViewModel.bpm.collectAsStateWithLifecycle()
-    val cadence by pulseViewModel.cadence.collectAsStateWithLifecycle()
-    val speed by pulseViewModel.speed.collectAsStateWithLifecycle()
-    val location by pulseViewModel.location.collectAsStateWithLifecycle()
-    val connection by pulseViewModel.connection.collectAsStateWithLifecycle()
-    val gpsEnabled by pulseViewModel.gpsEnabled.collectAsStateWithLifecycle()
-    val ambientTemp by pulseViewModel.ambientTemp.collectAsStateWithLifecycle()
-    val hrPoints by pulseViewModel.hrPoints.collectAsStateWithLifecycle()
-    val cadencePoints by pulseViewModel.cadencePoints.collectAsStateWithLifecycle()
-    val speedPoints by pulseViewModel.speedPoints.collectAsStateWithLifecycle()
+    // Потоки монитора подписаны внутри MonitorTab: иначе каждый тик сенсоров
+    // рекомпонует весь PulseApp, включая невидимые вкладки.
     val keepScreenOn by pulseViewModel.settings.keepScreenOn.collectAsStateWithLifecycle()
-    val showHr by pulseViewModel.settings.showHr.collectAsStateWithLifecycle()
-    val showCadence by pulseViewModel.settings.showCadence.collectAsStateWithLifecycle()
-    val showSpeed by pulseViewModel.settings.showSpeed.collectAsStateWithLifecycle()
-    val showPace by pulseViewModel.settings.showPace.collectAsStateWithLifecycle()
-    val showGraphs by pulseViewModel.settings.showGraphs.collectAsStateWithLifecycle()
-    val track by workoutsViewModel.track.collectAsStateWithLifecycle()
     val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
     val trackStyle by pulseViewModel.settings.trackStyle.collectAsStateWithLifecycle()
     val mapDimPercent by pulseViewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
@@ -288,53 +274,32 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                 .padding(top = if (tab != 3) 12.dp else 0.dp)
         ) {
             when (tab) {
-                0 -> {
-                    DisposableEffect(Unit) {
-                        pulseViewModel.setMonitorVisible(true)
-                        onDispose { pulseViewModel.setMonitorVisible(false) }
+                0 -> MonitorTab(
+                    pulseViewModel = pulseViewModel,
+                    workoutsViewModel = workoutsViewModel,
+                    recordingActive = runner != null,
+                    onStartRecording = {
+                        if (runner != null) tab = 1 else requestQuickRecording()
                     }
-                    MonitorLive(
-                        bpm = bpm,
-                        cadence = cadence,
-                        speed = speed,
-                        location = location,
-                        hrPoints = hrPoints,
-                        cadencePoints = cadencePoints,
-                        speedPoints = speedPoints,
-                        showHr = showHr,
-                        showCadence = showCadence,
-                        showSpeed = showSpeed,
-                        showPace = showPace,
-                        showGraphs = showGraphs,
-                        track = track,
-                        trackStyle = trackStyle,
-                        mapDimPercent = mapDimPercent,
-                        connection = connection,
-                        gpsEnabled = gpsEnabled,
-                        ambientTemp = ambientTemp,
-                        mapCamera = pulseViewModel.mapCamera,
-                        onMapCameraChange = { pulseViewModel.mapCamera = it },
-                        onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
-                        onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
-                        onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
-                        onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) },
-                        recordingActive = runner != null,
-                        onStartRecording = {
-                            if (runner != null) tab = 1 else requestQuickRecording()
-                        }
-                    )
-                }
+                )
                 1 -> WorkoutsScreen(
                     pulseViewModel = pulseViewModel,
                     workoutsViewModel = workoutsViewModel
                 )
-                2 -> HistoryScreen(
-                    viewModel = historyViewModel,
-                    hrZones = pulseViewModel.settings.hrZones(),
-                    trackStyle = trackStyle,
-                    mapDimPercent = mapDimPercent,
-                    praiseWords = praiseWords
-                )
+                2 -> {
+                    val ageForZones by pulseViewModel.settings.age.collectAsStateWithLifecycle()
+                    val manualZones by pulseViewModel.settings.hrZonesManual.collectAsStateWithLifecycle()
+                    val hrZones = remember(ageForZones, manualZones) {
+                        pulseViewModel.settings.hrZones()
+                    }
+                    HistoryScreen(
+                        viewModel = historyViewModel,
+                        hrZones = hrZones,
+                        trackStyle = trackStyle,
+                        mapDimPercent = mapDimPercent,
+                        praiseWords = praiseWords
+                    )
+                }
                 else -> settingsStateHolder.SaveableStateProvider("settings") {
                     SettingsScreen(
                         viewModel = pulseViewModel,
@@ -345,4 +310,65 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
             }
         }
     }
+}
+
+/** Вкладка монитора: подписки на сенсоры живут здесь, а не в корне, чтобы тики не рекомпонули остальные вкладки. */
+@Composable
+private fun MonitorTab(
+    pulseViewModel: PulseViewModel,
+    workoutsViewModel: WorkoutsViewModel,
+    recordingActive: Boolean,
+    onStartRecording: () -> Unit
+) {
+    val bpm by pulseViewModel.bpm.collectAsStateWithLifecycle()
+    val cadence by pulseViewModel.cadence.collectAsStateWithLifecycle()
+    val speed by pulseViewModel.speed.collectAsStateWithLifecycle()
+    val location by pulseViewModel.location.collectAsStateWithLifecycle()
+    val connection by pulseViewModel.connection.collectAsStateWithLifecycle()
+    val gpsEnabled by pulseViewModel.gpsEnabled.collectAsStateWithLifecycle()
+    val ambientTemp by pulseViewModel.ambientTemp.collectAsStateWithLifecycle()
+    val hrPoints by pulseViewModel.hrPoints.collectAsStateWithLifecycle()
+    val cadencePoints by pulseViewModel.cadencePoints.collectAsStateWithLifecycle()
+    val speedPoints by pulseViewModel.speedPoints.collectAsStateWithLifecycle()
+    val showHr by pulseViewModel.settings.showHr.collectAsStateWithLifecycle()
+    val showCadence by pulseViewModel.settings.showCadence.collectAsStateWithLifecycle()
+    val showSpeed by pulseViewModel.settings.showSpeed.collectAsStateWithLifecycle()
+    val showPace by pulseViewModel.settings.showPace.collectAsStateWithLifecycle()
+    val showGraphs by pulseViewModel.settings.showGraphs.collectAsStateWithLifecycle()
+    val track by workoutsViewModel.track.collectAsStateWithLifecycle()
+    val trackStyle by pulseViewModel.settings.trackStyle.collectAsStateWithLifecycle()
+    val mapDimPercent by pulseViewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
+
+    DisposableEffect(Unit) {
+        pulseViewModel.setMonitorVisible(true)
+        onDispose { pulseViewModel.setMonitorVisible(false) }
+    }
+    MonitorLive(
+        bpm = bpm,
+        cadence = cadence,
+        speed = speed,
+        location = location,
+        hrPoints = hrPoints,
+        cadencePoints = cadencePoints,
+        speedPoints = speedPoints,
+        showHr = showHr,
+        showCadence = showCadence,
+        showSpeed = showSpeed,
+        showPace = showPace,
+        showGraphs = showGraphs,
+        track = track,
+        trackStyle = trackStyle,
+        mapDimPercent = mapDimPercent,
+        connection = connection,
+        gpsEnabled = gpsEnabled,
+        ambientTemp = ambientTemp,
+        mapCamera = pulseViewModel.mapCamera,
+        onMapCameraChange = { pulseViewModel.mapCamera = it },
+        onToggleHr = { pulseViewModel.settings.setShowHr(!showHr) },
+        onToggleCadence = { pulseViewModel.settings.setShowCadence(!showCadence) },
+        onToggleSpeed = { pulseViewModel.settings.setShowSpeed(!showSpeed) },
+        onTogglePace = { pulseViewModel.settings.setShowPace(!showPace) },
+        recordingActive = recordingActive,
+        onStartRecording = onStartRecording
+    )
 }

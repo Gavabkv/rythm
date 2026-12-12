@@ -75,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,13 +89,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
@@ -572,6 +576,14 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
         onChange = viewModel.settings::setMetronomeVolumePercent
     )
 
+    // Подписки поднимаем наверх один раз, а не инлайн в каждом свитче.
+    val duckGuidance by viewModel.settings.duckGuidance.collectAsStateWithLifecycle()
+    val duckKilometer by viewModel.settings.duckKilometer.collectAsStateWithLifecycle()
+    val duckStartFinish by viewModel.settings.duckStartFinish.collectAsStateWithLifecycle()
+    val duckInterval by viewModel.settings.duckInterval.collectAsStateWithLifecycle()
+    val duckCountdown by viewModel.settings.duckCountdown.collectAsStateWithLifecycle()
+    val duckPause by viewModel.settings.duckPause.collectAsStateWithLifecycle()
+    val duckPraise by viewModel.settings.duckPraise.collectAsStateWithLifecycle()
     Spacer(Modifier.height(16.dp))
     Text("Приглушение другой музыки", style = MaterialTheme.typography.titleSmall)
     Text(
@@ -582,54 +594,58 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
     SettingSwitch(
         title = "Быстрее / медленнее",
         description = "Подсказки по цели заглушают остальные звуки",
-        checked = viewModel.settings.duckGuidance.collectAsStateWithLifecycle().value,
+        checked = duckGuidance,
         onCheckedChange = viewModel.settings::setDuckGuidance
     )
     SettingSwitch(
         title = "Результаты на каждом километре",
         description = "Километровые сообщения заглушают остальные звуки",
-        checked = viewModel.settings.duckKilometer.collectAsStateWithLifecycle().value,
+        checked = duckKilometer,
         onCheckedChange = viewModel.settings::setDuckKilometer
     )
     SettingSwitch(
         title = "Старт / финиш",
         description = "Начало и конец тренировки заглушают остальные звуки",
-        checked = viewModel.settings.duckStartFinish.collectAsStateWithLifecycle().value,
+        checked = duckStartFinish,
         onCheckedChange = viewModel.settings::setDuckStartFinish
     )
     SettingSwitch(
         title = "Интервалы",
         description = "Объявление начала интервала заглушает остальные звуки",
-        checked = viewModel.settings.duckInterval.collectAsStateWithLifecycle().value,
+        checked = duckInterval,
         onCheckedChange = viewModel.settings::setDuckInterval
     )
     SettingSwitch(
         title = "Отсчёт",
         description = "Обратный отсчёт до конца интервала заглушает остальные звуки",
-        checked = viewModel.settings.duckCountdown.collectAsStateWithLifecycle().value,
+        checked = duckCountdown,
         onCheckedChange = viewModel.settings::setDuckCountdown
     )
     SettingSwitch(
         title = "Пауза",
         description = "Сообщения о паузе и продолжении заглушают остальные звуки",
-        checked = viewModel.settings.duckPause.collectAsStateWithLifecycle().value,
+        checked = duckPause,
         onCheckedChange = viewModel.settings::setDuckPause
     )
     SettingSwitch(
         title = "Похвала",
         description = "Похвала за удержание цели и рекорды заглушают остальные звуки",
-        checked = viewModel.settings.duckPraise.collectAsStateWithLifecycle().value,
+        checked = duckPraise,
         onCheckedChange = viewModel.settings::setDuckPraise
     )
 }
 
 @Composable
 private fun VolumeSlider(title: String, description: String, value: Int, onChange: (Int) -> Unit) {
-    Text("$title: $value%", style = MaterialTheme.typography.titleSmall)
+    // Во время драга двигаем только локальное значение: запись в настройки — на отпускании,
+    // иначе каждое событие слайдера пишет SharedPreferences и эмитит Flow.
+    var local by remember(value) { mutableStateOf(value.toFloat()) }
+    Text("$title: ${local.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
     Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Slider(
-        value = value.toFloat(),
-        onValueChange = { onChange(it.roundToInt()) },
+        value = local,
+        onValueChange = { local = it },
+        onValueChangeFinished = { onChange(local.roundToInt()) },
         valueRange = 0f..100f,
         steps = 99,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Громкость: $title" }
@@ -933,18 +949,22 @@ private fun TrackSettings(viewModel: PulseViewModel) {
         }
     }
     Spacer(Modifier.height(16.dp))
-    Text("Толщина: ${style.widthPx} пикс.", style = MaterialTheme.typography.titleSmall)
+    var localWidth by remember(style.widthPx) { mutableStateOf(style.widthPx.toFloat()) }
+    Text("Толщина: ${localWidth.roundToInt()} пикс.", style = MaterialTheme.typography.titleSmall)
     Slider(
-        value = style.widthPx.toFloat(),
-        onValueChange = { viewModel.settings.setTrackWidthPx(it.roundToInt()) },
+        value = localWidth,
+        onValueChange = { localWidth = it },
+        onValueChangeFinished = { viewModel.settings.setTrackWidthPx(localWidth.roundToInt()) },
         valueRange = TrackStyle.MIN_WIDTH_PX.toFloat()..TrackStyle.MAX_WIDTH_PX.toFloat(),
         steps = TrackStyle.MAX_WIDTH_PX - TrackStyle.MIN_WIDTH_PX - 1,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Толщина линии трека" }
     )
-    Text("Прозрачность: ${style.transparencyPercent}%", style = MaterialTheme.typography.titleSmall)
+    var localTransparency by remember(style.transparencyPercent) { mutableStateOf(style.transparencyPercent.toFloat()) }
+    Text("Прозрачность: ${localTransparency.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
     Slider(
-        value = style.transparencyPercent.toFloat(),
-        onValueChange = { viewModel.settings.setTrackTransparencyPercent(it.roundToInt()) },
+        value = localTransparency,
+        onValueChange = { localTransparency = it },
+        onValueChangeFinished = { viewModel.settings.setTrackTransparencyPercent(localTransparency.roundToInt()) },
         valueRange = 0f..100f,
         steps = 19,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Прозрачность линии трека" }
@@ -1033,10 +1053,12 @@ private fun MapSettings(viewModel: PulseViewModel) {
         }
     }
     Spacer(Modifier.height(16.dp))
-    Text("Затемнение карты: $dim%", style = MaterialTheme.typography.titleSmall)
+    var localDim by remember(dim) { mutableStateOf(dim.toFloat()) }
+    Text("Затемнение карты: ${localDim.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
     Slider(
-        value = dim.toFloat(),
-        onValueChange = { viewModel.settings.setMapDimPercent(it.roundToInt()) },
+        value = localDim,
+        onValueChange = { localDim = it },
+        onValueChangeFinished = { viewModel.settings.setMapDimPercent(localDim.roundToInt()) },
         valueRange = 0f..90f,
         steps = 8,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Затемнение карты" }
@@ -1358,16 +1380,27 @@ private fun SecondsSetting(
     Text(description, style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(8.dp))
-    var text by remember(value) { mutableStateOf(value.toString()) }
+    // Текст синхронизируем с внешним значением только без фокуса: иначе каждый
+    // валидный ввод пересоздаёт поле и курсор прыгает.
+    var focused by remember { mutableStateOf(false) }
+    var textValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(value.toString()))
+    }
+    LaunchedEffect(value) {
+        if (!focused && textValue.text.toIntOrNull() != value) {
+            val newText = value.toString()
+            textValue = TextFieldValue(newText, TextRange(newText.length))
+        }
+    }
     OutlinedTextField(
-        value = text,
+        value = textValue,
         onValueChange = {
-            text = it
-            it.toIntOrNull()?.let { parsed -> if (parsed in minValue..3600) onChange(parsed) }
+            textValue = it
+            it.text.toIntOrNull()?.let { parsed -> if (parsed in minValue..3600) onChange(parsed) }
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
     )
     Spacer(Modifier.height(12.dp))
 }
@@ -1419,16 +1452,25 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(8.dp))
-    var ageText by remember(age) { mutableStateOf(if (age > 0) age.toString() else "") }
+    var ageFocused by remember { mutableStateOf(false) }
+    var ageText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(if (age > 0) age.toString() else ""))
+    }
+    LaunchedEffect(age) {
+        if (!ageFocused && ageText.text.toIntOrNull() != age) {
+            val newText = if (age > 0) age.toString() else ""
+            ageText = TextFieldValue(newText, TextRange(newText.length))
+        }
+    }
     OutlinedTextField(
         value = ageText,
         onValueChange = {
             ageText = it
-            it.toIntOrNull()?.let { parsed -> if (parsed in 0..120) viewModel.settings.setAge(parsed) }
+            it.text.toIntOrNull()?.let { parsed -> if (parsed in 0..120) viewModel.settings.setAge(parsed) }
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().onFocusChanged { ageFocused = it.isFocused }
     )
     Spacer(Modifier.height(12.dp))
     if (!isManual && age > 0) {
@@ -1465,8 +1507,26 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
             viewModel.settings.setHrZonesManual(HrZones.encodeManual(fixed))
         }
         zones.forEachIndexed { i, zone ->
-            var minText by remember(zone.minBpm) { mutableStateOf(zone.minBpm.toString()) }
-            var maxText by remember(zone.maxBpm) { mutableStateOf(zone.maxBpm.toString()) }
+            var minFocused by remember(i) { mutableStateOf(false) }
+            var maxFocused by remember(i) { mutableStateOf(false) }
+            var minText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+                mutableStateOf(TextFieldValue(zone.minBpm.toString()))
+            }
+            var maxText by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+                mutableStateOf(TextFieldValue(zone.maxBpm.toString()))
+            }
+            LaunchedEffect(zone.minBpm) {
+                if (!minFocused && minText.text.toIntOrNull() != zone.minBpm) {
+                    val t = zone.minBpm.toString()
+                    minText = TextFieldValue(t, TextRange(t.length))
+                }
+            }
+            LaunchedEffect(zone.maxBpm) {
+                if (!maxFocused && maxText.text.toIntOrNull() != zone.maxBpm) {
+                    val t = zone.maxBpm.toString()
+                    maxText = TextFieldValue(t, TextRange(t.length))
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1477,7 +1537,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
                     value = minText,
                     onValueChange = {
                         minText = it
-                        it.toIntOrNull()?.let { parsed ->
+                        it.text.toIntOrNull()?.let { parsed ->
                             val lower = if (i > 0) zones[i - 1].minBpm else 30
                             val v = parsed.coerceIn(30, 229).coerceAtLeast(lower)
                             val updated = zones.toMutableList()
@@ -1488,13 +1548,13 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
                     label = { Text("от") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).onFocusChanged { minFocused = it.isFocused }
                 )
                 OutlinedTextField(
                     value = maxText,
                     onValueChange = {
                         maxText = it
-                        it.toIntOrNull()?.let { parsed ->
+                        it.text.toIntOrNull()?.let { parsed ->
                             val v = parsed.coerceIn(31, 230).coerceAtLeast(zone.minBpm + 1)
                             val updated = zones.toMutableList()
                             updated[i] = zone.copy(maxBpm = v)
@@ -1504,7 +1564,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
                     label = { Text("до") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).onFocusChanged { maxFocused = it.isFocused }
                 )
             }
         }

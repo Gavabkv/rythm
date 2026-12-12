@@ -69,6 +69,11 @@ private class AppliedTrack {
     var count = 0
     var last: LocationFix? = null
     val lines = ArrayList<Polyline>()
+    /** Ссылки на последние применённые данные: update без изменений пропускаем целиком. */
+    var trackRef: List<LocationFix>? = null
+    var coloredRef: List<ColoredTrackSegment>? = null
+    var locationRef: LocationFix? = null
+    var styleKey: Int = 0
 }
 
 /** Затемняет тайлы карты, не трогая линию трека: рисуется до полилиний. */
@@ -128,9 +133,10 @@ fun OsmMap(
                     marker.isEnabled = false
                     overlays.add(marker)
                     overlays.add(CopyrightOverlay(ctx))
-                    setOnTouchListener { _, event ->
+                    setOnTouchListener { clickedView, event ->
                         // Любое перетаскивание пальцем — ручное управление: отключаем автопозиционирование.
                         if (event.actionMasked == MotionEvent.ACTION_MOVE) follow = false
+                        if (event.actionMasked == MotionEvent.ACTION_UP) clickedView.performClick()
                         false
                     }
                     mapView = this
@@ -139,6 +145,19 @@ fun OsmMap(
             },
             modifier = Modifier.fillMaxSize(),
             update = { view ->
+                // Тики сенсоров рекомпонуют экран с теми же данными: не перестраиваем и не инвалидируем зря.
+                val styleKey = trackColor * 31 + trackStyle.widthPx * 131 + mapDimPercent
+                if (track === applied.trackRef && coloredTrack === applied.coloredRef &&
+                    location === applied.locationRef && styleKey == applied.styleKey &&
+                    !fitTrack
+                ) {
+                    return@AndroidView
+                }
+                val styleChanged = styleKey != applied.styleKey
+                applied.trackRef = track
+                applied.coloredRef = coloredTrack
+                applied.locationRef = location
+                applied.styleKey = styleKey
                 view.overlays.filterIsInstance<DimOverlay>().firstOrNull()?.let { dim ->
                     if (dim.dimPercent != mapDimPercent) {
                         dim.dimPercent = mapDimPercent
@@ -146,8 +165,8 @@ fun OsmMap(
                     }
                 }
                 if (coloredTrack != null) {
-                    // Разноцветный трек истории статичен: пересобираем его только при смене данных.
-                    if (coloredTrack !== coloredApplied) {
+                    // Разноцветный трек истории статичен: пересобираем его только при смене данных или стиля.
+                    if (coloredTrack !== coloredApplied || styleChanged) {
                         view.overlays.removeAll { it is Polyline }
                         // Вставляем поверх слоя затемнения, иначе он приглушит и трек.
                         var index = view.overlays.indexOfFirst { it is DimOverlay }.let {
@@ -283,7 +302,18 @@ fun OsmMap(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> mapView?.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
+                Lifecycle.Event.ON_PAUSE -> {
+                    // Сохраняем камеру ещё на паузе: при убийстве процесса в фоне onDispose может не случиться.
+                    if (!fitTrack) {
+                        mapView?.let { view ->
+                            val center = view.mapCenter
+                            onCameraChange?.invoke(
+                                MapCameraState(view.zoomLevelDouble, center.latitude, center.longitude, follow)
+                            )
+                        }
+                    }
+                    mapView?.onPause()
+                }
                 else -> {}
             }
         }
