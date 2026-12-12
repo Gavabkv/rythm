@@ -139,6 +139,28 @@ class TrackSettingsTest {
     }
 
     @Test
+    fun importClampsHostileSettingsToUiRanges() {
+        val s = settings()
+        s.importJson(
+            JSONObject()
+                .put("sensor_period_ms", Long.MAX_VALUE)
+                .put("cadence_smoothing_sec", 999)
+                .put("speed_smoothing_sec", -50)
+                .put("voice_repeat_sec", 0)
+                .put("voice_start_delay_sec", 99999)
+                .put("age", 1000)
+                .put("voice_faster_word", "x".repeat(500))
+        )
+        assertEquals(1000L, s.sensorPeriodMs.value)
+        assertEquals(20, s.cadenceSmoothingSec.value)
+        assertEquals(0, s.speedSmoothingSec.value)
+        assertEquals(5, s.voiceRepeatSec.value)
+        assertEquals(3600, s.voiceStartDelaySec.value)
+        assertEquals(120, s.age.value)
+        assertEquals(200, s.voiceFasterWord.value.length)
+    }
+
+    @Test
     fun restoreClampsOutOfRangeAppearanceValues() {
         val settings = settings()
         settings.importJson(

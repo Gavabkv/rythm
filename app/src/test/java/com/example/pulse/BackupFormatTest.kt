@@ -134,6 +134,23 @@ class BackupFormatTest {
     }
 
     @Test
+    fun rejectsBackslashEntryNames() {
+        assertNull(read(zip(manifest(), "workouts.json" to "[]", "recordings\\evil.json" to "{}")))
+    }
+
+    @Test
+    fun rejectsOversizedSettingsEntry() {
+        val huge = JSONObject().put("voice_faster_word", "x".repeat(1_100_000)).toString()
+        assertNull(read(zip(manifest(), "workouts.json" to "[]", "settings.json" to huge)))
+    }
+
+    @Test
+    fun truncatedZipReturnsNullInsteadOfThrowing() {
+        val full = zip(manifest(), "workouts.json" to "[]", "settings.json" to """{"a":1}""")
+        assertNull(read(full.copyOf(full.size / 2)))
+    }
+
+    @Test
     fun ignoresUnknownEntries() {
         val content = read(zip(manifest(), "workouts.json" to "[]", "extra/readme.txt" to "hi"))!!
         assertEquals("[]", content.workouts)

@@ -41,8 +41,12 @@ class BackupManager(
     }
 
     fun readFrom(input: InputStream): RestoreResult {
-        val content = runCatching { BackupFormat.read(input) }.getOrNull()
-            ?: return RestoreResult(false, 0, "Файл не является резервной копией Ритм")
+        val content = try {
+            runCatching { BackupFormat.read(input) }.getOrNull()
+        } catch (_: OutOfMemoryError) {
+            // Большая/распакованная с высоким сжатием копия: честная ошибка вместо падения.
+            null
+        } ?: return RestoreResult(false, 0, "Файл не является резервной копией Ритм")
         val workouts = content.workouts
         if (workouts != null && !repository.validateJson(workouts)) {
             return RestoreResult(false, 0, "Планы тренировок в копии повреждены — ничего не изменено")
@@ -54,7 +58,9 @@ class BackupManager(
             return RestoreResult(false, 0, "Записи истории в копии повреждены — ничего не изменено")
         }
         return try {
-            val added = store.importFiles(content.recordings.map { it.name to it.text }) {
+            val added = store.importFiles(
+                content.recordings.map { it.name to it.text },
+                commit = {
                 if (workouts != null) {
                     check(repository.importJson(workouts) {
                         content.settings?.let { settings.importJson(it) }
@@ -62,7 +68,9 @@ class BackupManager(
                 } else {
                     content.settings?.let { settings.importJson(it) }
                 }
-            }
+                },
+                validate = false
+            )
             RestoreResult(true, added, scope = content.scope)
         } catch (error: Exception) {
             val message = if (error.suppressed.isEmpty()) {

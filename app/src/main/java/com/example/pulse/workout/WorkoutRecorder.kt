@@ -255,8 +255,16 @@ class WorkoutRecordingStore(
             runCatching { decodeRecording(File(dir, name), text) }.isSuccess
 
     @Synchronized
-    fun importFiles(recordings: List<Pair<String, String>>, commit: () -> Unit): Int {
-        require(recordings.all { (name, text) -> validateImport(name, text) })
+    fun importFiles(
+        recordings: List<Pair<String, String>>,
+        commit: () -> Unit,
+        validate: Boolean = true
+    ): Int {
+        // validate=false — вызывающий уже декодировал и проверил каждую запись;
+        // повторный разбор больших записей заметно дороже и не нужен.
+        if (validate) {
+            require(recordings.all { (name, text) -> validateImport(name, text) })
+        }
         val added = mutableListOf<File>()
         try {
             dir.mkdirs()

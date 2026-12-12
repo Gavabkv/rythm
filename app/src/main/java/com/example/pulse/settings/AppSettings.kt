@@ -637,10 +637,20 @@ class AppSettings(context: Context) {
         values.remove(KEY_HR_ZONES_MANUAL)
         values.remove(KEY_DEVICE_ADDRESS)
         values.remove(KEY_DEVICE_NAME)
-        if (obj.has(KEY_HR_ZONES_MANUAL)) values.put(KEY_HR_ZONES_MANUAL, obj.getString(KEY_HR_ZONES_MANUAL))
+        if (obj.has(KEY_HR_ZONES_MANUAL)) {
+            val rawZones = obj.getString(KEY_HR_ZONES_MANUAL)
+            // Битые ручные зоны не импортируем: откат к зонам по возрасту безопаснее мусора.
+            if (com.example.pulse.workout.HrZones.parseManual(rawZones) != null) {
+                values.put(KEY_HR_ZONES_MANUAL, rawZones)
+            }
+        }
         if (obj.has(KEY_DEVICE_ADDRESS) && obj.has(KEY_DEVICE_NAME)) {
-            values.put(KEY_DEVICE_ADDRESS, obj.getString(KEY_DEVICE_ADDRESS))
-            values.put(KEY_DEVICE_NAME, obj.getString(KEY_DEVICE_NAME))
+            val address = obj.getString(KEY_DEVICE_ADDRESS)
+            // Адрес BLE-датчика — MAC-адрес; всё остальное из копии не принимаем.
+            if (BLE_ADDRESS_REGEX.matches(address)) {
+                values.put(KEY_DEVICE_ADDRESS, address)
+                values.put(KEY_DEVICE_NAME, obj.getString(KEY_DEVICE_NAME).take(MAX_DEVICE_NAME_LENGTH))
+            }
         }
         values.put(KEY_TRACK_WIDTH_PX, values.getInt(KEY_TRACK_WIDTH_PX).coerceIn(TrackStyle.MIN_WIDTH_PX, TrackStyle.MAX_WIDTH_PX))
         values.put(KEY_TRACK_TRANSPARENCY_PERCENT, values.getInt(KEY_TRACK_TRANSPARENCY_PERCENT).coerceIn(0, 100))
@@ -649,7 +659,25 @@ class AppSettings(context: Context) {
         for (key in listOf(KEY_VOICE_GUIDANCE_VOLUME_PERCENT, KEY_VOICE_KILOMETER_VOLUME_PERCENT, KEY_VOICE_OTHER_VOLUME_PERCENT, KEY_METRONOME_VOLUME_PERCENT)) {
             values.put(key, values.getInt(key).coerceIn(0, 100))
         }
-        require(values.getLong(KEY_SENSOR_PERIOD_MS) > 0)
+        // Значения из копии приводим к тем же дискретным опциям, что и UI:
+        // период записи только 200/500/1000 мс, сглаживание только 0/10/20 с.
+        fun nearestLong(value: Long, allowed: List<Long>): Long =
+            allowed.minByOrNull { kotlin.math.abs(it - value) } ?: value
+        fun nearestInt(value: Int, allowed: List<Int>): Int =
+            allowed.minByOrNull { kotlin.math.abs(it - value) } ?: value
+        values.put(
+            KEY_SENSOR_PERIOD_MS,
+            nearestLong(values.getLong(KEY_SENSOR_PERIOD_MS), listOf(200L, 500L, 1000L))
+        )
+        if (values.has(KEY_AGE)) {
+            values.put(KEY_AGE, values.getInt(KEY_AGE).coerceIn(0, 120))
+        }
+        // Длинные строки из чужой копии обрезаем, а не тащим в SharedPreferences целиком.
+        for (key in listOf(KEY_VOICE_FASTER_WORD, KEY_VOICE_SLOWER_WORD, KEY_VOICE_PRAISE_WORD)) {
+            if (values.has(key)) {
+                values.put(key, values.getString(key).take(MAX_IMPORT_STRING_LENGTH))
+            }
+        }
         values.put(
             KEY_GPS_MAX_ACCURACY_M,
             values.getInt(KEY_GPS_MAX_ACCURACY_M).coerceIn(
@@ -672,9 +700,19 @@ class AppSettings(context: Context) {
             )
         )
         values.put(KEY_METRONOME_STEP_PERCENT, sanitizeMetronomeStep(values.getInt(KEY_METRONOME_STEP_PERCENT)))
-        require(values.getInt(KEY_CADENCE_SMOOTHING_SEC) >= 0 && values.getInt(KEY_SPEED_SMOOTHING_SEC) >= 0)
-        require(values.getInt(KEY_VOICE_START_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_REPEAT_SEC) >= 0)
-        require(values.getInt(KEY_VOICE_VALUE_DELAY_SEC) >= 0 && values.getInt(KEY_VOICE_TARGET_DELAY_SEC) >= 0)
+        values.put(
+            KEY_CADENCE_SMOOTHING_SEC,
+            nearestInt(values.getInt(KEY_CADENCE_SMOOTHING_SEC), listOf(0, 10, 20))
+        )
+        values.put(
+            KEY_SPEED_SMOOTHING_SEC,
+            nearestInt(values.getInt(KEY_SPEED_SMOOTHING_SEC), listOf(0, 10, 20))
+        )
+        // Задержки голоса: UI допускает 0..3600 с, повтор подсказок — не чаще раза в 5 с.
+        values.put(KEY_VOICE_START_DELAY_SEC, values.getInt(KEY_VOICE_START_DELAY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
+        values.put(KEY_VOICE_REPEAT_SEC, values.getInt(KEY_VOICE_REPEAT_SEC).coerceIn(MIN_VOICE_REPEAT_SEC, MAX_VOICE_DELAY_SEC))
+        values.put(KEY_VOICE_VALUE_DELAY_SEC, values.getInt(KEY_VOICE_VALUE_DELAY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
+        values.put(KEY_VOICE_TARGET_DELAY_SEC, values.getInt(KEY_VOICE_TARGET_DELAY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
         return values
     }
 
@@ -768,6 +806,12 @@ class AppSettings(context: Context) {
     private companion object {
         const val DEFAULT_MAP_DIM_PERCENT = 35
         const val MAX_MAP_DIM_PERCENT = 90
+        /** Пределы импорта из резервной копии — те же, что у полей в UI. */
+        const val MAX_IMPORT_STRING_LENGTH = 200
+        const val MAX_DEVICE_NAME_LENGTH = 128
+        const val MAX_VOICE_DELAY_SEC = 3600
+        const val MIN_VOICE_REPEAT_SEC = 5
+        val BLE_ADDRESS_REGEX = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_VOICE_ENABLED = "voice_enabled"
         const val KEY_VOICE_GUIDANCE_VOLUME_PERCENT = "voice_guidance_volume_percent"
