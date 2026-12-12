@@ -50,26 +50,35 @@ fun speedTrackSegments(
     val speeds = ArrayList<Float?>(samples.size)
     val starts = ArrayList<Boolean>(samples.size)
     var prevElapsedMs: Long? = null
+    var prevTimestampMs: Long? = null
     var broken = true
     for (sample in samples) {
         val prev = prevElapsedMs
+        val prevWall = prevTimestampMs
         prevElapsedMs = sample.elapsedMs
+        prevTimestampMs = sample.timestampMs
         // Пауза или разрыв сигнала: новый участок, прямую через него не рисуем.
+        // Пауза не попадает в elapsedMs — смотрим также wall-clock разрыв.
         if (prev != null && sample.elapsedMs - prev > TRACK_GAP_MS) broken = true
-        val lat = sample.latitude
-        val lon = sample.longitude
+        if (prevWall != null && sample.timestampMs != null &&
+            sample.timestampMs - prevWall > TRACK_GAP_MS
+        ) {
+            broken = true
+        }
+        val lat = sample.latitude?.takeIf { it.isFinite() && it in -90.0..90.0 }
+        val lon = sample.longitude?.takeIf { it.isFinite() && it in -180.0..180.0 }
         if (lat == null || lon == null) {
             broken = true
             continue
         }
         fixes.add(LocationFix(lat, lon))
-        speeds.add(sample.speedKmh)
+        speeds.add(sample.speedKmh?.takeIf { it.isFinite() && it >= 0f })
         starts.add(broken)
         broken = false
     }
     if (fixes.size < 2) return SpeedTrack(emptyList(), null, null)
 
-    val known = speeds.filterNotNull().filter { it >= MIN_BIN_SPEED_KMH }.sorted()
+    val known = speeds.filterNotNull().filter { it.isFinite() && it >= MIN_BIN_SPEED_KMH }.sorted()
     val lo = known.getOrNull((known.size * LOW_PERCENTILE).toInt().coerceAtMost(known.lastIndex))
     val hi = known.getOrNull((known.size * HIGH_PERCENTILE).toInt().coerceAtMost(known.lastIndex))
     val scale = if (lo != null && hi != null && hi - lo >= MIN_SPREAD_KMH) lo to hi else null
@@ -80,9 +89,10 @@ fun speedTrackSegments(
 
     var lastSpeed: Float? = null
     fun colorFor(speed: Float?): Int {
-        if (speed != null) lastSpeed = speed
+        val safeSpeed = speed?.takeIf { it.isFinite() && it >= 0f }
+        if (safeSpeed != null) lastSpeed = safeSpeed
         if (scale == null) return uniformColor
-        val value = (speed ?: lastSpeed) ?: scale.first
+        val value = (safeSpeed ?: lastSpeed) ?: scale.first
         val t = ((value - scale.first) / (scale.second - scale.first)).coerceIn(0f, 1f)
         val index = (t * (PALETTE.size - 1)).roundToInt()
         return applyAlpha(PALETTE[index], alpha)

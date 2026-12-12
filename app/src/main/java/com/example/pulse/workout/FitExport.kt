@@ -27,10 +27,16 @@ object FitExport {
         val samples = recording.samples
         if (samples.isEmpty()) return null
 
-        val start = recording.startedAt / 1000 - EPOCH_OFFSET
-        val timerSec = samples.last().elapsedMs / 1000
-        val elapsedSec = ((recording.finishedAt - recording.startedAt) / 1000).coerceAtLeast(timerSec)
-        val end = start + elapsedSec
+        // Таймлайн FIT ведём от первого учтённого сэмпла: исключённая разминка
+        // в запись не попадает, и её время не должно занижать среднюю скорость.
+        val firstSample = samples.first()
+        val firstElapsedMs = firstSample.elapsedMs
+        val firstWallMs = firstSample.timestampMs ?: (recording.startedAt + firstElapsedMs)
+        val start = firstWallMs / 1000 - EPOCH_OFFSET
+        val timerSec = ((samples.last().elapsedMs - firstElapsedMs).coerceAtLeast(0L)) / 1000
+        val elapsedSec = (((recording.finishedAt - firstWallMs).coerceAtLeast(0L)) / 1000)
+            .coerceAtLeast(timerSec)
+        var end = start + elapsedSec
 
         val data = ByteArrayOutputStream()
 
@@ -77,34 +83,48 @@ object FitExport {
         var distanceM = 0.0
         val distance = RecordedDistance()
         var prevElapsedMs: Long? = null
+        var lastRecordSec = Long.MIN_VALUE
         for (sample in samples) {
             val sampleAtMs = sample.timestampMs ?: (recording.startedAt + sample.elapsedMs)
             // Та же дистанция, что в истории и в GPX: по координатам трека,
             // а без GPS — по сохранённой скорости.
-            val step = distance.delta(sample, sampleAtMs) ?: prevElapsedMs?.let { prev ->
+            val stepRaw = distance.delta(sample, sampleAtMs) ?: prevElapsedMs?.let { prev ->
                 val dtMs = (sample.elapsedMs - prev).coerceAtLeast(0L)
-                sample.speedKmh?.let { it / 3.6f * dtMs / 1000.0 } ?: 0.0
+                sample.speedKmh
+                    ?.takeIf { it.isFinite() && it >= 0f }
+                    ?.let { it / 3.6f * dtMs / 1000.0 } ?: 0.0
             } ?: 0.0
+            val step = if (stepRaw.isFinite() && stepRaw >= 0.0) stepRaw else 0.0
             distanceM += step
             prevElapsedMs = sample.elapsedMs
-            val lat = sample.latitude
-            val lon = sample.longitude
+            val timestampSec = sample.timestampMs?.let { it / 1000 - EPOCH_OFFSET }
+                ?: (start + (sample.elapsedMs - firstElapsedMs).coerceAtLeast(0L) / 1000)
+            // FIT требует строго возрастающих таймстампов: при записи чаще 1 Гц
+            // несколько сэмплов попадают в одну секунду — лишние пропускаем,
+            // дистанция при этом уже накоплена и попадёт в следующую запись.
+            if (timestampSec <= lastRecordSec) continue
+            lastRecordSec = timestampSec
+            val lat = sample.latitude?.takeIf { it.isFinite() && it in -90.0..90.0 }
+            val lon = sample.longitude?.takeIf { it.isFinite() && it in -180.0..180.0 }
             val latRaw = if (lat == null) INVALID_S32 else (lat * SEMICIRCLES_PER_DEG).roundToInt()
             val lonRaw = if (lon == null) INVALID_S32 else (lon * SEMICIRCLES_PER_DEG).roundToInt()
-            val hrRaw = sample.hr?.coerceIn(0, 254) ?: INVALID_U8
+            val hrRaw = sample.hr?.takeIf { it in 0..255 }?.coerceIn(0, 254) ?: INVALID_U8
             // FIT хранит каденс бега в оборотах (полный цикл = два шага), приложения умножают на 2.
-            val cadRaw = sample.cadence?.let { (it / 2f).roundToInt().coerceIn(0, 254) } ?: INVALID_U8
+            val cadRaw = sample.cadence
+                ?.takeIf { it >= 0 }
+                ?.let { (it / 2f).roundToInt().coerceIn(0, 254) } ?: INVALID_U8
             val speedRaw = sample.speedKmh
+                ?.takeIf { it.isFinite() && it >= 0f }
                 ?.let { (it / 3.6f * 1000f).roundToInt().coerceIn(0, 0xFFFE) }
                 ?: INVALID_U16
-            val timestampSec = sample.timestampMs?.let { it / 1000 - EPOCH_OFFSET }
-                ?: (start + sample.elapsedMs / 1000)
             // FIT хранит высоту со смещением 500 м и шагом 0.2 м.
             val altRaw = sample.altitudeM
+                ?.takeIf { it.isFinite() }
                 ?.let { ((it + 500f) * 5f).roundToInt().coerceIn(0, 0xFFFE) }
                 ?: INVALID_U16
             val tempRaw = sample.tempC
-                ?.roundToInt()?.coerceIn(-128, 126)
+                ?.takeIf { it.isFinite() }
+                ?.let { it.roundToInt().coerceIn(-128, 126) }
                 ?: 0x7F
             msg(
                 2,
@@ -113,13 +133,14 @@ object FitExport {
                     u16(speedRaw) + s8(tempRaw)
             )
         }
+        if (end < lastRecordSec) end = lastRecordSec
 
         msg(1, u32(end) + u8(0) + u8(4))
 
-        val hrValues = samples.mapNotNull { it.hr }
-        val cadValues = samples.mapNotNull { it.cadence }
-        val avgHr = if (hrValues.isEmpty()) INVALID_U8 else hrValues.average().roundToInt().coerceIn(0, 254)
-        val avgCad = if (cadValues.isEmpty()) INVALID_U8 else (cadValues.average() / 2).roundToInt().coerceIn(0, 254)
+        val weightedHr = weightedAverage(samples, recording.periodMs) { it.hr }
+        val weightedCadence = weightedAverage(samples, recording.periodMs) { it.cadence }
+        val avgHr = weightedHr?.let { it.roundToInt().coerceIn(0, 254) } ?: INVALID_U8
+        val avgCad = weightedCadence?.let { (it / 2).roundToInt().coerceIn(0, 254) } ?: INVALID_U8
         val avgSpeed = if (timerSec <= 0) {
             INVALID_U16
         } else {
@@ -174,6 +195,36 @@ object FitExport {
 
         val file = header + body
         return file + u16(crc(file))
+    }
+
+    /**
+     * Среднее, взвешенное по длительности до следующего сэмпла, как в истории:
+     * при смене частоты записи простое среднее по сэмплам расходится с историей.
+     * Для последнего сэмпла вес — период записи.
+     */
+    private fun weightedAverage(
+        samples: List<RecordedSample>,
+        periodMs: Long,
+        value: (RecordedSample) -> Int?
+    ): Double? {
+        var weightedSum = 0.0
+        var totalWeightMs = 0L
+        for (i in samples.indices) {
+            val v = value(samples[i]) ?: continue
+            if (v < 0) continue
+            val weightMs = if (i + 1 < samples.size) {
+                (samples[i + 1].elapsedMs - samples[i].elapsedMs).coerceAtLeast(0L)
+            } else {
+                periodMs.coerceAtLeast(0L)
+            }
+            weightedSum += v * weightMs
+            totalWeightMs += weightMs
+        }
+        if (totalWeightMs <= 0L) {
+            val values = samples.mapNotNull(value).filter { it >= 0 }
+            return if (values.isEmpty()) null else values.average()
+        }
+        return weightedSum / totalWeightMs
     }
 
     private fun u8(value: Int) = byteArrayOf((value and 0xFF).toByte())

@@ -10,6 +10,7 @@ object ExportNaming {
     private val illegal = Regex("[\\\\/:*?\"<>|]")
 
     fun displayName(workoutName: String): String = workoutName
+        .filter { it.code >= 0x20 && it.code != 0x7F }
         .trim()
         .replace(Regex("\\s+"), " ")
         .ifBlank { FALLBACK }

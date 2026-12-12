@@ -85,6 +85,28 @@ class SpeedTrackTest {
     }
 
     @Test
+    fun nanSpeedDoesNotCrashAndFallsBackToKnownColor() {
+        val samples = listOf(
+            sample(0, 5f), sample(1, Float.NaN),
+            sample(2, Float.POSITIVE_INFINITY), sample(3, 15f)
+        )
+        val track = speedTrackSegments(samples, fallbackColorArgb = 0)
+        assertEquals(1, track.segments.size)
+    }
+
+    @Test
+    fun wallClockPauseBreaksTrack() {
+        val samples = listOf(
+            RecordedSample(0, null, 55.7, 37.6, 10f, timestampMs = 0),
+            RecordedSample(1000, null, 55.7001, 37.6, 10f, timestampMs = 1000),
+            RecordedSample(2000, null, 55.7002, 37.6, 10f, timestampMs = 301_000),
+            RecordedSample(3000, null, 55.7003, 37.6, 10f, timestampMs = 302_000)
+        )
+        val track = speedTrackSegments(samples, fallbackColorArgb = 0)
+        assertEquals(2, track.segments.size)
+    }
+
+    @Test
     fun breaksTrackAtLongPause() {
         val samples = listOf(
             sample(0, 10f), sample(1, 10f),

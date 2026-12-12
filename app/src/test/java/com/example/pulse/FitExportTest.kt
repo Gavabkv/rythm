@@ -148,6 +148,62 @@ class FitExportTest {
         )
     }
 
+    @Test
+    fun frequentSamplesGetStrictlyIncreasingTimestamps() {
+        val samples = (0..10).map { i ->
+            RecordedSample(i * 200L, 120, 55.7, 37.6, 10f, 170, timestampMs = startedAt + i * 200L)
+        }
+        val fit = FitExport.toFit(recording(samples))!!
+        val records = parse(fit).filter { it.first == 20 }.map { it.second }
+        val timestamps = records.map { it.getValue(253) }
+        assertEquals(timestamps.sorted(), timestamps.distinct())
+        // 11 сэмплов по 200 мс — 3 уникальные секунды.
+        assertEquals(3, records.size)
+    }
+
+    @Test
+    fun sessionStartsAtFirstCountedSample() {
+        val samples = listOf(
+            RecordedSample(60_000, 120, null, null, null, null, timestampMs = startedAt + 60_000),
+            RecordedSample(61_000, 120, null, null, null, null, timestampMs = startedAt + 61_000)
+        )
+        val fit = FitExport.toFit(recording(samples))!!
+        val lap = parse(fit).first { it.first == 19 }.second
+        // Старт и таймер — от первого учтённого сэмпла, разминка в таймер не входит.
+        assertEquals(startedAt / 1000 - 631065600L + 60, lap[2])
+        assertEquals(1000L, lap[8])
+    }
+
+    @Test
+    fun nonFiniteValuesBecomeInvalidSentinels() {
+        val rec = recording(
+            listOf(
+                RecordedSample(0, 120, Double.NaN, 999.0, Float.POSITIVE_INFINITY, 170,
+                    altitudeM = Float.NaN, tempC = Float.NaN)
+            )
+        )
+        val record = parse(FitExport.toFit(rec)!!).first { it.first == 20 }.second
+        assertEquals(0x7FFFFFFFL, record[0])
+        assertEquals(0x7FFFFFFFL, record[1])
+        assertEquals(0xFFFFL, record[6])
+        assertEquals(0xFFFFL, record[2])
+        assertEquals(0x7FL, record[13])
+    }
+
+    @Test
+    fun averagesAreWeightedByDuration() {
+        val samples = listOf(
+            RecordedSample(0, 100, null, null, null, 160),
+            RecordedSample(1000, 100, null, null, null, 160),
+            RecordedSample(11_000, 200, null, null, null, 190)
+        )
+        val lap = parse(FitExport.toFit(recording(samples))!!).first { it.first == 19 }.second
+        // Пульс: (100*1 + 100*10 + 200*1) / 12 = 108.3 -> 108.
+        assertEquals(108L, lap[15])
+        // Каденс: (160*1 + 160*10 + 190*1) / 12 = 162.5 спм -> 81 об/мин.
+        assertEquals(81L, lap[17])
+    }
+
     private fun definitions(bytes: ByteArray): List<Pair<Int, List<IntArray>>> {
         val byLocal = HashMap<Int, Pair<Int, List<IntArray>>>()
         val result = mutableListOf<Pair<Int, List<IntArray>>>()

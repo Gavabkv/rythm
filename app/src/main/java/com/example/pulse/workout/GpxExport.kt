@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.roundToInt
 
 /** Какие показатели добавлять в GPX помимо маршрута и времени. */
 data class GpxExportOptions(
@@ -36,26 +37,30 @@ object GpxExport {
             for (sample in segment) {
                 sb.append("      <trkpt lat=\"").append(sample.latitude)
                     .append("\" lon=\"").append(sample.longitude).append("\">\n")
-                val altitude = sample.altitudeM?.takeIf { options.altitude }
+                val altitude = sample.altitudeM?.takeIf { options.altitude && it.isFinite() }
                 altitude?.let { sb.append("        <ele>").append(it).append("</ele>\n") }
                 sb.append("        <time>")
                     .append(format.format(Date(sample.timestampMs ?: (recording.startedAt + sample.elapsedMs))))
                     .append("</time>\n")
-                val hr = sample.hr?.takeIf { options.hr }
-                val cadence = sample.cadence?.takeIf { options.cadence }
-                val temperature = sample.tempC?.takeIf { options.temperature }
-                val speed = sample.speedKmh?.takeIf { options.speed }
+                val hr = sample.hr?.takeIf { options.hr && it in 0..255 }
+                // TPX хранит каденс в оборотах (как FIT): полный цикл шага = два шага.
+                val cadence = sample.cadence
+                    ?.takeIf { options.cadence && it >= 0 }
+                    ?.let { (it / 2f).roundToInt().coerceIn(0, 254) }
+                val temperature = sample.tempC?.takeIf { options.temperature && it.isFinite() }
+                val speed = sample.speedKmh?.takeIf { options.speed && it.isFinite() && it >= 0f }
                 if (hr != null || cadence != null || temperature != null || speed != null) {
-                    sb.append("        <extensions>")
-                    if (hr != null || cadence != null || temperature != null) {
-                        sb.append("<gpxtpx:TrackPointExtension>")
-                        hr?.let { sb.append("<gpxtpx:hr>").append(it).append("</gpxtpx:hr>") }
-                        cadence?.let { sb.append("<gpxtpx:cad>").append(it).append("</gpxtpx:cad>") }
-                        temperature?.let { sb.append("<gpxtpx:atemp>").append(it).append("</gpxtpx:atemp>") }
-                        sb.append("</gpxtpx:TrackPointExtension>")
+                    // Порядок полей TPX v1: atemp, hr, cad, spd. Скорость — в м/с.
+                    sb.append("        <extensions><gpxtpx:TrackPointExtension>")
+                    temperature?.let { sb.append("<gpxtpx:atemp>").append(it).append("</gpxtpx:atemp>") }
+                    hr?.let { sb.append("<gpxtpx:hr>").append(it).append("</gpxtpx:hr>") }
+                    cadence?.let { sb.append("<gpxtpx:cad>").append(it).append("</gpxtpx:cad>") }
+                    speed?.let {
+                        sb.append("<gpxtpx:spd>")
+                            .append(String.format(Locale.US, "%.2f", it / 3.6f))
+                            .append("</gpxtpx:spd>")
                     }
-                    speed?.let { sb.append("<speed>").append(it).append("</speed>") }
-                    sb.append("</extensions>\n")
+                    sb.append("</gpxtpx:TrackPointExtension></extensions>\n")
                 }
                 sb.append("      </trkpt>\n")
             }
@@ -70,15 +75,24 @@ object GpxExport {
         val segments = ArrayList<List<RecordedSample>>()
         var current = ArrayList<RecordedSample>()
         var prevElapsedMs: Long? = null
+        var prevTimestampMs: Long? = null
         for (sample in samples) {
             val prev = prevElapsedMs
+            val prevWall = prevTimestampMs
             prevElapsedMs = sample.elapsedMs
-            if (sample.latitude == null || sample.longitude == null) {
+            prevTimestampMs = sample.timestampMs
+            val latOk = sample.latitude?.let { it.isFinite() && it in -90.0..90.0 } == true
+            val lonOk = sample.longitude?.let { it.isFinite() && it in -180.0..180.0 } == true
+            if (!latOk || !lonOk) {
                 if (current.isNotEmpty()) segments.add(current)
                 current = ArrayList()
                 continue
             }
-            if (prev != null && sample.elapsedMs - prev > TRACK_GAP_MS && current.isNotEmpty()) {
+            // Пауза не попадает в elapsedMs, поэтому смотрим также wall-clock разрыв.
+            val elapsedGap = prev != null && sample.elapsedMs - prev > TRACK_GAP_MS
+            val wallGap = prevWall != null && sample.timestampMs != null &&
+                sample.timestampMs - prevWall > TRACK_GAP_MS
+            if ((elapsedGap || wallGap) && current.isNotEmpty()) {
                 segments.add(current)
                 current = ArrayList()
             }
@@ -91,6 +105,9 @@ object GpxExport {
     private const val TRACK_GAP_MS = 10_000L
 
     private fun escape(text: String): String = text
+        // Управляющие символы XML 1.0 запрещены (кроме tab/LF/CR): вырезаем их,
+        // иначе строгий импортёр не распарсит весь файл.
+        .filter { it == '\t' || it == '\n' || it == '\r' || (it.code >= 0x20 && it.code != 0xFFFE && it.code != 0xFFFF) }
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
