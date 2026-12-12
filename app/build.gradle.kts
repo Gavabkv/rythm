@@ -7,14 +7,28 @@ plugins {
 
 android {
     namespace = "com.example.pulse"
-    compileSdk = 34
+    compileSdk = 36
+
+    // Подпись release-сборки — из переменных окружения CI (KEYSTORE_PATH и др.);
+    // без них собирается неподписанный артефакт для локальной проверки.
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.example.pulse"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Android Test Orchestrator: каждый тест в чистом состоянии (приложение очищается между тестами)
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
@@ -22,7 +36,15 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (System.getenv("KEYSTORE_PATH") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -40,7 +62,6 @@ android {
     }
 
     testOptions {
-        unitTests.isReturnDefaultValues = true
         execution = "ANDROID_TEST_ORCHESTRATOR"
     }
 }
