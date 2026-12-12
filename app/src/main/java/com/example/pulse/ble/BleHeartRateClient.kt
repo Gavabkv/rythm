@@ -46,6 +46,8 @@ class BleHeartRateClient(context: Context) {
     private val _samples = MutableSharedFlow<HeartRateSample>(extraBufferCapacity = 64)
     val samples: SharedFlow<HeartRateSample> = _samples.asSharedFlow()
 
+    // Пишется с главного потока, читается в onCharacteristicChanged на Binder-потоке.
+    @Volatile
     private var gatt: BluetoothGatt? = null
     private var scanTimeout: Runnable? = null
     private var connectTimeout: Runnable? = null

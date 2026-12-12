@@ -374,7 +374,12 @@ class WorkoutEngine(
                 )
             }
         }
-        recordSample(now)
+        // В исключённом блоке (разминка/заминка) сэмпл не пишем, как и в recordTick:
+        // одна точка после паузы иначе протягивала бы дистанцию через исключённый кусок.
+        val resumedState = _runner.value
+        val excludedFromStats = resumedState != null &&
+            resumedState.workout.isExcludedFromStats(resumedState.index)
+        if (!excludedFromStats) recordSample(now)
         accumulator.markResume(now)
         distance.markBreak()
         _now.value = now

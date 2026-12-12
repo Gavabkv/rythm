@@ -86,6 +86,8 @@ class GpsSignalFilter(
     private var startCandidateMs = 0L
     private var holdLat = Double.NaN
     private var holdLon = Double.NaN
+    private var holdSinceMs = 0L
+    private var holdFarFixes = 0
 
     val signalState: GpsSignalState get() = state
 
@@ -101,6 +103,8 @@ class GpsSignalFilter(
         startCandidateMs = 0L
         holdLat = Double.NaN
         holdLon = Double.NaN
+        holdSinceMs = 0L
+        holdFarFixes = 0
     }
 
     fun onFix(
@@ -146,12 +150,28 @@ class GpsSignalFilter(
                     cfg.regainRadiusM
                 ) {
                     state = GpsSignalState.GOOD
+                    holdFarFixes = 0
                     remember(latitude, longitude, timestampMs, accuracy)
                     stillSinceMs = timestampMs
                     avgSpeedMps = 0.0
                     GpsDecision(true, true, state)
                 } else {
-                    GpsDecision(false, false, state)
+                    holdFarFixes++
+                    // У бегуна ушли дальше радиуса возврата: после таймаута серия
+                    // точных фиксов открывает новый участок, иначе весь остаток
+                    // тренировки отбрасывался бы до конца.
+                    if (timestampMs - holdSinceMs >= cfg.lossTimeoutMsClamped &&
+                        holdFarFixes >= HOLD_ESCAPE_FIXES
+                    ) {
+                        state = GpsSignalState.GOOD
+                        holdFarFixes = 0
+                        remember(latitude, longitude, timestampMs, accuracy)
+                        stillSinceMs = timestampMs
+                        avgSpeedMps = 0.0
+                        GpsDecision(true, true, state)
+                    } else {
+                        GpsDecision(false, false, state)
+                    }
                 }
             }
             GpsSignalState.GOOD -> acceptGood(latitude, longitude, timestampMs, accuracy, cfg)
@@ -193,6 +213,8 @@ class GpsSignalFilter(
             state = GpsSignalState.HOLD
             holdLat = lastLat
             holdLon = lastLon
+            holdSinceMs = timestampMs
+            holdFarFixes = 0
             return GpsDecision(false, false, state)
         }
 
@@ -253,5 +275,8 @@ class GpsSignalFilter(
 
         /** Дополнительный запас на округления, м. */
         private const val REACH_SLACK_M = 8.0
+
+        /** Сколько подряд точных фиксов вдали от точки HOLD нужно для выхода по таймауту. */
+        private const val HOLD_ESCAPE_FIXES = 5
     }
 }

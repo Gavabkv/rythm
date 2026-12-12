@@ -325,6 +325,13 @@ class PulseEngine(private val app: Application) {
         } else {
             cadenceTracker.stop()
             speedTracker.stop()
+            // Не показываем замороженный каденс и не смешиваем сглаживатель
+            // сэмплов до и после остановки мониторинга.
+            _cadence.value = null
+            _cadence10s.value = null
+            cadenceSmoother.reset()
+            cadence10Smoother.reset()
+            speedSmoother.reset()
             if (ambientRegistered) {
                 ambientRegistered = false
                 sensorManager.unregisterListener(ambientListener)
@@ -347,7 +354,9 @@ class PulseEngine(private val app: Application) {
     fun connect(address: String) {
         userDisconnected = false
         reconnectJob?.cancel()
-        exitDemo()
+        // Явный connect не должен запускать автоподключение к сохранённому датчику:
+        // два GATT-подключения подряд на ряде чипсетов дают GATT_ERROR 133.
+        exitDemo(autoConnect = false)
         resetData()
         client.connect(address)
     }
@@ -446,13 +455,13 @@ class PulseEngine(private val app: Application) {
         }
     }
 
-    fun exitDemo() {
+    fun exitDemo(autoConnect: Boolean = true) {
         demoJob?.cancel()
         demoJob = null
         if (_demoMode.value) {
             _demoMode.value = false
             resetData()
-            tryAutoConnect()
+            if (autoConnect) tryAutoConnect()
         }
     }
 

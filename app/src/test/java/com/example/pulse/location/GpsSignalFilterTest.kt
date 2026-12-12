@@ -154,6 +154,34 @@ class GpsSignalFilterTest {
     }
 
     @Test
+    fun holdEscapesAfterTimeoutAndConsecutiveFarFixes() {
+        val filter = filter()
+        filter.start()
+
+        val teleport = filter.onFix(north(55.7, 1_000.0), 37.6, 5f, 2_000)
+        assertFalse(teleport.accepted)
+        assertEquals(GpsSignalState.HOLD, teleport.state)
+
+        // Вдали от точки удержания, но до таймаута потери сигнала (15 с) ещё HOLD.
+        val early = filter.onFix(north(55.7, 1_100.0), 37.6, 5f, 3_000)
+        assertFalse(early.accepted)
+        assertEquals(GpsSignalState.HOLD, early.state)
+
+        // После таймаута серия точных фиксов открывает новый участок.
+        var escaped: GpsDecision? = null
+        for (i in 0 until 5) {
+            val decision = filter.onFix(north(55.7, 1_100.0 + i * 5.0), 37.6, 5f, 17_000L + i * 1_000L)
+            if (decision.accepted) {
+                escaped = decision
+                break
+            }
+        }
+        assertTrue(escaped!!.accepted)
+        assertTrue(escaped.restart)
+        assertEquals(GpsSignalState.GOOD, escaped.state)
+    }
+
+    @Test
     fun missingAccuracyIsTreatedAsUsable() {
         val filter = filter()
         filter.onFix(55.7, 37.6, null, 1_000)

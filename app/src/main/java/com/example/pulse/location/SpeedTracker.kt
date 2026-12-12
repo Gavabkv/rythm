@@ -44,6 +44,7 @@ class SpeedTracker(
     private val appContext = context.applicationContext
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var lastLocation: Location? = null
+    private var started = false
     private val estimator = DisplacementSpeedEstimator()
     private val filter = GpsSignalFilter(gpsConfig)
 
@@ -51,6 +52,9 @@ class SpeedTracker(
         get() = locationManager.allProviders.contains(LocationManager.GPS_PROVIDER)
 
     fun start() {
+        // Повторный старт без stop() не должен сбрасывать estimator/filter:
+        // мониторинг пересчитывается при каждом изменении флагов видимости.
+        if (started) return
         if (!isAvailable) return
         if (!runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }
                 .getOrDefault(false)
@@ -65,12 +69,14 @@ class SpeedTracker(
             locationManager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER, minTimeMs(), 0f, this, Looper.getMainLooper()
             )
+            started = true
         } catch (e: SecurityException) {
             // Разрешение отозвали между проверкой и запросом.
         }
     }
 
     fun stop() {
+        started = false
         try {
             locationManager.removeUpdates(this)
         } catch (_: SecurityException) {
