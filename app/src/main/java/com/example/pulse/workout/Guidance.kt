@@ -2,6 +2,40 @@ package com.example.pulse.workout
 
 enum class GuidanceKind { IN_ZONE, TOO_SLOW, TOO_FAST, NO_DATA, INFO }
 
+/**
+ * Фраза цели для анонса старта/смены интервала: «Текущий пульс 162, а цель 130–135» —
+ * сразу слышно, насколько человек сейчас вне цели. Если текущего значения нет
+ * (датчик молчит, GPS ещё не поймал), остаётся прежняя формулировка без префикса.
+ * Форматы значений — те же, что в голосовых подсказках VoiceCoachLogic.
+ */
+fun intervalGoalAnnouncement(
+    goal: Goal,
+    currentBpm: Int?,
+    currentPaceSecPerKm: Int?,
+    currentSpeedKmh: Float?
+): String = when (goal) {
+    is Goal.HeartRate -> if (currentBpm != null && currentBpm in 0..255) {
+        "Текущий пульс $currentBpm, а цель ${goal.minBpm}–${goal.maxBpm}"
+    } else {
+        goal.describe(withUnits = false)
+    }
+    is Goal.Pace -> if (currentPaceSecPerKm != null && currentPaceSecPerKm > 0) {
+        "Текущий темп ${PaceFormat.spoken(currentPaceSecPerKm)}, а цель " +
+            "${PaceFormat.spoken(goal.minSecPerKm)}–${PaceFormat.spoken(goal.maxSecPerKm)}"
+    } else {
+        goal.describe(withUnits = false)
+    }
+    is Goal.Speed -> if (currentSpeedKmh != null && currentSpeedKmh.isFinite() && currentSpeedKmh >= 0f) {
+        "Текущая скорость ${spokenSpeed(currentSpeedKmh)}, а цель " +
+            "${spokenSpeed(goal.minKmh)}–${spokenSpeed(goal.maxKmh)}"
+    } else {
+        goal.describe(withUnits = false)
+    }
+}
+
+private fun spokenSpeed(kmh: Float): String =
+    if (kmh == kmh.toInt().toFloat()) kmh.toInt().toString() else "%.1f".format(java.util.Locale.US, kmh)
+
 data class Guidance(val kind: GuidanceKind, val text: String)
 
 object WorkoutGuidance {

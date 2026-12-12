@@ -29,6 +29,7 @@ import com.example.pulse.workout.AutoPauseLogic
 import com.example.pulse.workout.IntervalCountdownLogic
 import com.example.pulse.workout.ZoneTime
 import com.example.pulse.workout.describe
+import com.example.pulse.workout.intervalGoalAnnouncement
 import com.example.pulse.workout.encodeRecording
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -805,8 +806,17 @@ class WorkoutEngine(
     private fun intervalAnnouncement(state: RunnerState): String {
         val interval = state.workout.intervals[state.index]
         // исключённый блок — без цели: из голоса остаётся отсчёт времени
-        val goalText = if (state.workout.isExcludedFromStats(state.index)) null
-            else interval.goal?.describe(withUnits = false)
+        val goal = if (state.workout.isExcludedFromStats(state.index)) null else interval.goal
+        val goalText = goal?.let {
+            // Текущее значение — из тех же свежих потоков, что и подсказки по ходу интервала.
+            val now = System.currentTimeMillis()
+            intervalGoalAnnouncement(
+                goal = it,
+                currentBpm = pulse.bpm.value,
+                currentPaceSecPerKm = freshPaceSecPerKm(now),
+                currentSpeedKmh = freshSpeedMps(now)?.times(3.6f)
+            )
+        }
         return if (goalText != null) "${interval.name}. $goalText" else interval.name
     }
 
