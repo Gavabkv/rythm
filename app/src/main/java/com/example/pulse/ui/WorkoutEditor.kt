@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -426,7 +429,7 @@ fun WorkoutEditor(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                 modifier = Modifier.fillMaxWidth().height(32.dp)
                             ) {
-                                Text("Добавить интервал в блок", style = MaterialTheme.typography.labelLarge)
+                                Text(stringResource(R.string.ui_dobavit_interval_v_blok), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -462,7 +465,7 @@ fun WorkoutEditor(
                 },
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(32.dp)
-            ) { Text("Сохранить") }
+            ) { Text(stringResource(R.string.ui_sohranit)) }
             OutlinedButton(
                 onClick = {
                     focusManager.clearFocus()
@@ -471,7 +474,7 @@ fun WorkoutEditor(
                 },
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(32.dp)
-            ) { Text("Отмена") }
+            ) { Text(stringResource(R.string.ui_otmena)) }
         }
     }
 }
@@ -483,7 +486,7 @@ private fun AddBlockButton(onClick: () -> Unit) {
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).height(32.dp)
     ) {
-        Text("Добавить блок повторов", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.ui_dobavit_blok_povtorov), style = MaterialTheme.typography.labelLarge)
     }
 }
 

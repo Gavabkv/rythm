@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -193,7 +196,7 @@ internal fun HistoryGraph(
                 onClick = { onChange(state.copy(viewport = GraphViewport(0L, fullEndMs))) },
                 modifier = Modifier.weight(1f).height(32.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp)
-            ) { Text("Исходный масштаб") }
+            ) { Text(stringResource(R.string.ui_ishodnyy_masshtab)) }
             ZoomButton(
                 icon = Icons.Filled.Add,
                 description = "Увеличить график",

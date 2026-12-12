@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -83,7 +86,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     if (showOnboarding) {
         AlertDialog(
             onDismissRequest = { showOnboarding = false },
-            title = { Text("Нужны разрешения") },
+            title = { Text(stringResource(R.string.ui_nuzhny_razresheniya)) },
             text = {
                 Text(
                     "Для подключения к датчику пульса и записи GPS-трека разрешите Bluetooth и геолокацию. " +
@@ -92,11 +95,11 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
             },
             confirmButton = {
                 TextButton(onClick = { onboardingLauncher.launch(corePermissions) }) {
-                    Text("Разрешить")
+                    Text(stringResource(R.string.ui_razreshit))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showOnboarding = false }) { Text("Позже") }
+                TextButton(onClick = { showOnboarding = false }) { Text(stringResource(R.string.ui_pozzhe)) }
             }
         )
     }
@@ -167,7 +170,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     if (warnQuickStart) {
         AlertDialog(
             onDismissRequest = { warnQuickStart = false },
-            title = { Text("Нет доступа к датчикам") },
+            title = { Text(stringResource(R.string.ui_net_dostupa_k_datchikam)) },
             text = {
                 Text(
                     "Без разрешений на Bluetooth и геолокацию запись пойдёт " +
@@ -178,10 +181,10 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                 TextButton(onClick = {
                     warnQuickStart = false
                     startQuickRecording()
-                }) { Text("Начать") }
+                }) { Text(stringResource(R.string.ui_nachat)) }
             },
             dismissButton = {
-                TextButton(onClick = { warnQuickStart = false }) { Text("Отмена") }
+                TextButton(onClick = { warnQuickStart = false }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }
@@ -210,7 +213,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
             },
             confirmButton = {
                 TextButton(onClick = { workoutsViewModel.dismissRecoveredRecordings() }) {
-                    Text("Понятно")
+                    Text(stringResource(R.string.ui_ponyatno))
                 }
             }
         )
@@ -232,25 +235,25 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                     selected = tab == 0,
                     onClick = { tab = 0 },
                     icon = { Icon(Icons.Filled.MonitorHeart, contentDescription = null) },
-                    label = { Text("Монитор") }
+                    label = { Text(stringResource(R.string.ui_monitor)) }
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
                     icon = { Icon(Icons.Filled.FitnessCenter, contentDescription = null) },
-                    label = { Text("Тренировки") }
+                    label = { Text(stringResource(R.string.ui_trenirovki)) }
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
                     icon = { Icon(Icons.Filled.History, contentDescription = null) },
-                    label = { Text("История") }
+                    label = { Text(stringResource(R.string.ui_istoriya)) }
                 )
                 NavigationBarItem(
                     selected = tab == 3,
                     onClick = { tab = 3 },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    label = { Text("Настройки") }
+                    label = { Text(stringResource(R.string.ui_nastroyki)) }
                 )
             }
         },

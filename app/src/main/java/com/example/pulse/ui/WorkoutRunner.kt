@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,7 +108,7 @@ fun WorkoutRunner(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Сохранить тренировку?", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.ui_sohranit_trenirovku), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "Данные пульса и GPS: ${rec.samples} точек.",
@@ -118,13 +121,13 @@ fun WorkoutRunner(
                                     onClick = workoutsViewModel::saveRecording,
                                     enabled = !saving,
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Сохранить") }
+                                ) { Text(stringResource(R.string.ui_sohranit)) }
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedButton(
                                     onClick = { showDiscardDialog = true },
                                     enabled = !saving,
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Не сохранять") }
+                                ) { Text(stringResource(R.string.ui_ne_sohranyat)) }
                             }
                         }
                     }
@@ -145,7 +148,7 @@ fun WorkoutRunner(
                     RecordingState.Idle -> {}
                 }
                 if (saving) {
-                    Text("Сохранение тренировки…", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.ui_sohranenie_trenirovki), style = MaterialTheme.typography.bodyMedium)
                 }
                 recordingError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -159,7 +162,7 @@ fun WorkoutRunner(
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("К списку тренировок")
+                Text(stringResource(R.string.ui_k_spisku_trenirovok))
             }
         } else if (state.workout.intervals.getOrNull(state.index) == null) {
             Column(Modifier.padding(16.dp)) {
@@ -170,7 +173,7 @@ fun WorkoutRunner(
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-                    Text("К списку тренировок")
+                    Text(stringResource(R.string.ui_k_spisku_trenirovok))
                 }
             }
         } else {
@@ -307,7 +310,7 @@ fun WorkoutRunner(
                     enabled = state.index + 1 < state.workout.intervals.size,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Завершить интервал")
+                    Text(stringResource(R.string.ui_zavershit_interval))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -315,7 +318,7 @@ fun WorkoutRunner(
                 onClick = { showFinishDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Завершить тренировку")
+                Text(stringResource(R.string.ui_zavershit_trenirovku))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -324,16 +327,16 @@ fun WorkoutRunner(
     if (showFinishDialog) {
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
-            title = { Text("Завершить тренировку?") },
-            text = { Text("Тренировка будет остановлена, и откроется итоговая сводка.") },
+            title = { Text(stringResource(R.string.ui_zavershit_trenirovku_2)) },
+            text = { Text(stringResource(R.string.ui_trenirovka_budet_ostanovlena_i_otkroetsya_itogov)) },
             confirmButton = {
                 TextButton(onClick = {
                     showFinishDialog = false
                     workoutsViewModel.finish()
-                }) { Text("Завершить") }
+                }) { Text(stringResource(R.string.ui_zavershit)) }
             },
             dismissButton = {
-                TextButton(onClick = { showFinishDialog = false }) { Text("Отмена") }
+                TextButton(onClick = { showFinishDialog = false }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }
@@ -341,17 +344,17 @@ fun WorkoutRunner(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Не сохранять тренировку?") },
-            text = { Text("Запись будет удалена без возможности восстановления.") },
+            title = { Text(stringResource(R.string.ui_ne_sohranyat_trenirovku)) },
+            text = { Text(stringResource(R.string.ui_zapis_budet_udalena_bez_vozmozhnosti_vosstanovle)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDiscardDialog = false
                     workoutsViewModel.discardRecording()
                     onExit()
-                }) { Text("Не сохранять") }
+                }) { Text(stringResource(R.string.ui_ne_sohranyat)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) { Text("Отмена") }
+                TextButton(onClick = { showDiscardDialog = false }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }
@@ -359,14 +362,14 @@ fun WorkoutRunner(
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Сохранить тренировку?") },
-            text = { Text("Запись ещё не сохранена. Сохранить её перед выходом?") },
+            title = { Text(stringResource(R.string.ui_sohranit_trenirovku)) },
+            text = { Text(stringResource(R.string.ui_zapis_eshchyo_ne_sohranena_sohranit_eyo_pered_vy)) },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
                     workoutsViewModel.saveRecording()
                     onExit()
-                }) { Text("Сохранить и выйти") }
+                }) { Text(stringResource(R.string.ui_sohranit_i_vyyti)) }
             },
             dismissButton = {
                 Row {
@@ -374,8 +377,8 @@ fun WorkoutRunner(
                         showExitDialog = false
                         workoutsViewModel.discardRecording()
                         onExit()
-                    }) { Text("Выйти без сохранения") }
-                    TextButton(onClick = { showExitDialog = false }) { Text("Отмена") }
+                    }) { Text(stringResource(R.string.ui_vyyti_bez_sohraneniya)) }
+                    TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.ui_otmena)) }
                 }
             }
         )

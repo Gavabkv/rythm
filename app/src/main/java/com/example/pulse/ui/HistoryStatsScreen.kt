@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,7 +101,7 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
             }
             Spacer(Modifier.width(4.dp))
-            Text("Статистика", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.ui_statistika), style = MaterialTheme.typography.titleLarge)
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

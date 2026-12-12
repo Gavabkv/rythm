@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -158,7 +161,7 @@ fun WorkoutsScreen(
     if (warnId != null) {
         AlertDialog(
             onDismissRequest = { warnRunId = null },
-            title = { Text("Нет доступа к датчикам") },
+            title = { Text(stringResource(R.string.ui_net_dostupa_k_datchikam)) },
             text = {
                 Text(
                     "Без разрешений на Bluetooth и геолокацию тренировка будет записана " +
@@ -169,10 +172,10 @@ fun WorkoutsScreen(
                 TextButton(onClick = {
                     warnRunId = null
                     startWorkout(warnId)
-                }) { Text("Начать") }
+                }) { Text(stringResource(R.string.ui_nachat)) }
             },
             dismissButton = {
-                TextButton(onClick = { warnRunId = null }) { Text("Отмена") }
+                TextButton(onClick = { warnRunId = null }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }
@@ -251,7 +254,7 @@ private fun WorkoutsList(
         }
         Spacer(Modifier.height(8.dp))
         Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
-            Text("Создать план тренировки")
+            Text(stringResource(R.string.ui_sozdat_plan_trenirovki))
         }
     }
 
@@ -259,16 +262,16 @@ private fun WorkoutsList(
     if (toDelete != null) {
         AlertDialog(
             onDismissRequest = { deleteId = null },
-            title = { Text("Удалить тренировку?") },
+            title = { Text(stringResource(R.string.ui_udalit_trenirovku)) },
             text = { Text(toDelete.name) },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(toDelete.id)
                     deleteId = null
-                }) { Text("Удалить") }
+                }) { Text(stringResource(R.string.ui_udalit)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteId = null }) { Text("Отмена") }
+                TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }

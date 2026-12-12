@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -281,7 +284,7 @@ fun ZoneTimesCard(zoneTimes: List<ZoneTime>) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Время в пульсовых зонах", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ui_vremya_v_pulsovyh_zonah), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             zoneTimes.forEach { zt ->
                 Column(Modifier.padding(vertical = 3.dp)) {

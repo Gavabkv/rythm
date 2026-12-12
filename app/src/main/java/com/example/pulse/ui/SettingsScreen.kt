@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -328,7 +331,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
         is ConnectionState.Connected -> {
             InfoCard("Подключён: ${state.deviceName}")
             OutlinedButton(onClick = viewModel::disconnect, modifier = Modifier.fillMaxWidth()) {
-                Text("Отключиться")
+                Text(stringResource(R.string.ui_otklyuchitsya))
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -356,7 +359,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
             !granted -> {
                 InfoCard("Для поиска датчиков и GPS нужны разрешения Bluetooth и геолокации. Уведомления — только для фонового режима тренировки.")
                 Button(onClick = { permissionLauncher.launch(allPermissions) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Разрешить")
+                    Text(stringResource(R.string.ui_razreshit))
                 }
             }
             bluetoothManager.adapter == null -> InfoCard("Bluetooth не поддерживается на этом устройстве. Доступен демо-режим.")
@@ -365,14 +368,14 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
                 Button(
                     onClick = { enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Включить Bluetooth") }
+                ) { Text(stringResource(R.string.ui_vklyuchit_bluetooth)) }
             }
             !locationEnabled -> {
                 InfoCard("Для поиска BLE-устройств и работы GPS нужно включить геолокацию.")
                 Button(
                     onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Включить геолокацию") }
+                ) { Text(stringResource(R.string.ui_vklyuchit_geolokatsiyu)) }
             }
             else -> {
                 Button(
@@ -384,7 +387,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Ищем устройства с профилем Heart Rate…", style = MaterialTheme.typography.bodySmall,
+                        Text(stringResource(R.string.ui_ishchem_ustroystva_s_profilem_heart_rate), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(8.dp))
@@ -517,7 +520,7 @@ private fun VoiceSettings(viewModel: PulseViewModel, workoutsViewModel: Workouts
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Установить голосовые данные") }
+        ) { Text(stringResource(R.string.ui_ustanovit_golosovye_dannye)) }
     } else if (ttsStatus == TtsStatus.FAILED) {
         InfoCard("Не удалось инициализировать синтезатор речи. Голосовые подсказки недоступны.", isError = true)
     }
@@ -576,7 +579,7 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
     val duckPause by viewModel.settings.duckPause.collectAsStateWithLifecycle()
     val duckPraise by viewModel.settings.duckPraise.collectAsStateWithLifecycle()
     Spacer(Modifier.height(16.dp))
-    Text("Приглушение другой музыки", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.ui_priglushenie_drugoy_muzyki), style = MaterialTheme.typography.titleSmall)
     Text(
         "Что заглушать, пока звучит этот тип сообщений (аудиофокус). По умолчанию включено; на время речи метроном всегда приглушается.",
         style = MaterialTheme.typography.bodySmall,
@@ -649,7 +652,7 @@ private fun VoiceWordsSettings(viewModel: PulseViewModel) {
     val faster by viewModel.settings.voiceFasterWord.collectAsStateWithLifecycle()
     val slower by viewModel.settings.voiceSlowerWord.collectAsStateWithLifecycle()
     val praise by viewModel.settings.voicePraiseWord.collectAsStateWithLifecycle()
-    Text("Слова подсказок", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.ui_slova_podskazok), style = MaterialTheme.typography.titleSmall)
     Text(
         "Что произносить, когда нужно бежать быстрее или медленнее. Можно несколько слов через запятую — помощник каждый раз выбирает случайное",
         style = MaterialTheme.typography.bodySmall,
@@ -659,7 +662,7 @@ private fun VoiceWordsSettings(viewModel: PulseViewModel) {
     OutlinedTextField(
         value = faster,
         onValueChange = viewModel.settings::setVoiceFasterWord,
-        label = { Text("Быстрее") },
+        label = { Text(stringResource(R.string.ui_bystree)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
@@ -667,12 +670,12 @@ private fun VoiceWordsSettings(viewModel: PulseViewModel) {
     OutlinedTextField(
         value = slower,
         onValueChange = viewModel.settings::setVoiceSlowerWord,
-        label = { Text("Медленнее") },
+        label = { Text(stringResource(R.string.ui_medlennee)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(12.dp))
-    Text("Слово похвалы", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.ui_slovo_pohvaly), style = MaterialTheme.typography.titleSmall)
     Text(
         "Что говорить, когда вы долго держитесь в цели интервала. Можно несколько обращений через запятую — помощник каждый раз выбирает случайное",
         style = MaterialTheme.typography.bodySmall,
@@ -682,7 +685,7 @@ private fun VoiceWordsSettings(viewModel: PulseViewModel) {
     OutlinedTextField(
         value = praise,
         onValueChange = viewModel.settings::setVoicePraiseWord,
-        label = { Text("Похвала") },
+        label = { Text(stringResource(R.string.ui_pohvala)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
@@ -859,7 +862,7 @@ private fun BackgroundWorkSettings() {
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Добавить в исключения батареи") }
+        ) { Text(stringResource(R.string.ui_dobavit_v_isklyucheniya_batarei)) }
         Spacer(Modifier.height(8.dp))
     }
     if (!notificationsGranted) {
@@ -867,7 +870,7 @@ private fun BackgroundWorkSettings() {
         Button(
             onClick = { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Разрешить уведомления") }
+        ) { Text(stringResource(R.string.ui_razreshit_uvedomleniya)) }
         Spacer(Modifier.height(8.dp))
     }
     Text(
@@ -909,7 +912,7 @@ private val trackColors = listOf(
 @Composable
 private fun TrackSettings(viewModel: PulseViewModel) {
     val style by viewModel.settings.trackStyle.collectAsStateWithLifecycle()
-    Text("Предпросмотр", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.ui_predprosmotr), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
     Card(Modifier.fillMaxWidth()) {
         Canvas(
@@ -1012,7 +1015,7 @@ private fun TrackSettings(viewModel: PulseViewModel) {
 private fun MapSettings(viewModel: PulseViewModel) {
     val dim by viewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
     val style by viewModel.settings.trackStyle.collectAsStateWithLifecycle()
-    Text("Предпросмотр", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.ui_predprosmotr), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
     Card(Modifier.fillMaxWidth()) {
         Canvas(
@@ -1147,19 +1150,19 @@ private fun BackupSettings(
         onClick = { launchCreate(BackupScope.SETTINGS) },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text("Копия только настроек") }
+    ) { Text(stringResource(R.string.ui_kopiya_tolko_nastroek)) }
     Spacer(Modifier.height(8.dp))
     OutlinedButton(
         onClick = { launchCreate(BackupScope.WORKOUTS) },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text("Копия только тренировок") }
+    ) { Text(stringResource(R.string.ui_kopiya_tolko_trenirovok)) }
     Spacer(Modifier.height(12.dp))
     OutlinedButton(
         onClick = { restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text("Восстановить из копии") }
+    ) { Text(stringResource(R.string.ui_vosstanovit_iz_kopii)) }
     Spacer(Modifier.height(16.dp))
     SectionTitle("Экспорт GPX")
     Text(
@@ -1214,13 +1217,13 @@ private fun BackupSettings(
         },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text("Импортировать тренировку") }
+    ) { Text(stringResource(R.string.ui_importirovat_trenirovku)) }
     if (restoreUri != null) {
         AlertDialog(
             onDismissRequest = { restoreUri = null },
-            title = { Text("Восстановить из копии?") },
+            title = { Text(stringResource(R.string.ui_vosstanovit_iz_kopii_2)) },
             text = {
-                Text("Приложение восстановит только то, что есть в копии: настройки, тренировки " +
+                Text(stringResource(R.string.ui_prilozhenie_vosstanovit_tolko_to_chto_est_v_kopi) +
                     "или и то и другое. Планы тренировок и настройки будут заменены данными из копии, " +
                     "записи истории добавятся к существующим.")
             },
@@ -1250,10 +1253,10 @@ private fun BackupSettings(
                             }
                         }
                     }
-                }) { Text("Восстановить") }
+                }) { Text(stringResource(R.string.ui_vosstanovit)) }
             },
             dismissButton = {
-                TextButton(onClick = { restoreUri = null }) { Text("Отмена") }
+                TextButton(onClick = { restoreUri = null }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }
@@ -1293,7 +1296,7 @@ private fun AboutSettings(viewModel: PulseViewModel) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Версия приложения", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ui_versiya_prilozheniya), style = MaterialTheme.typography.titleSmall)
                 Text(
                     when {
                         demoUnlocked -> "Демо-режим разблокирован"
@@ -1436,7 +1439,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
     val manualZones = HrZones.parseManual(manual)
     val isManual = manualZones != null
     val zones = manualZones ?: if (age > 0) HrZones.fromAge(age) else emptyList()
-    Text("Возраст", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.ui_vozrast), style = MaterialTheme.typography.titleSmall)
     Text(
         "Максимальный пульс = 205.8 − 0.685 × возраст. Зоны — проценты от него: 50–60, 60–70, 70–80, 80–90, 90–100",
         style = MaterialTheme.typography.bodySmall,
@@ -1483,7 +1486,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
         }
     )
     if (zones.isEmpty()) {
-        Text("Введите возраст, чтобы рассчитать зоны, или задайте их вручную.",
+        Text(stringResource(R.string.ui_vvedite_vozrast_chtoby_rasschitat_zony_ili_zaday),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else if (isManual) {
         fun applyZones(updated: List<com.example.pulse.workout.HrZone>) {
@@ -1536,7 +1539,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
                             applyZones(updated)
                         }
                     },
-                    label = { Text("от") },
+                    label = { Text(stringResource(R.string.ui_ot)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f).onFocusChanged { minFocused = it.isFocused }
@@ -1552,7 +1555,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
                             applyZones(updated)
                         }
                     },
-                    label = { Text("до") },
+                    label = { Text(stringResource(R.string.ui_do)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f).onFocusChanged { maxFocused = it.isFocused }
@@ -1561,7 +1564,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { viewModel.settings.setHrZonesManual(null) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Сбросить к формуле")
+            Text(stringResource(R.string.ui_sbrosit_k_formule))
         }
     } else {
         zones.forEach { zone ->

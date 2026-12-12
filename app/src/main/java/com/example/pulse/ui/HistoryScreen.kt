@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -221,7 +224,7 @@ private fun StatsEntryCard(entries: List<HistoryEntry>, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Статистика", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.ui_statistika), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Всего ${PaceFormat.decimal(totals.distanceKm, 2)} км · ${workoutsLabel(totals.workouts)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -602,7 +605,7 @@ private fun HistoryDetail(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Удалить тренировку?") },
+            title = { Text(stringResource(R.string.ui_udalit_trenirovku)) },
             text = { Text("Запись «${entry.workoutName}» будет удалена безвозвратно.") },
             confirmButton = {
                 TextButton(
@@ -611,10 +614,10 @@ private fun HistoryDetail(
                         viewModel.delete(entry)
                         onBack()
                     }
-                ) { Text("Удалить", color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.ui_udalit), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Отмена") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.ui_otmena)) }
             }
         )
     }
@@ -738,13 +741,13 @@ private fun DetailContent(
                 onClick = onExportGpx,
                 enabled = !exporting,
                 modifier = Modifier.weight(1f)
-            ) { Text("Экспорт GPX") }
+            ) { Text(stringResource(R.string.ui_eksport_gpx)) }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(
                 onClick = onExportFit,
                 enabled = !exporting,
                 modifier = Modifier.weight(1f)
-            ) { Text("Экспорт FIT") }
+            ) { Text(stringResource(R.string.ui_eksport_fit)) }
         }
         onExportAccel?.let { exportAccel ->
             Spacer(Modifier.height(8.dp))
@@ -752,7 +755,7 @@ private fun DetailContent(
                 onClick = exportAccel,
                 enabled = !exporting,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Экспорт акселерометра (CSV)") }
+            ) { Text(stringResource(R.string.ui_eksport_akselerometra_csv)) }
         }
         exportError?.let { message ->
             Spacer(Modifier.height(4.dp))
@@ -773,7 +776,7 @@ private fun DetailContent(
             onClick = onDelete,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-        ) { Text("Удалить тренировку") }
+        ) { Text(stringResource(R.string.ui_udalit_trenirovku_2)) }
         Spacer(Modifier.height(16.dp))
     }
 }
