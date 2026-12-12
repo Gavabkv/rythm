@@ -280,16 +280,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
     val connection by viewModel.connection.collectAsStateWithLifecycle()
-    val corePermissions = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= 31) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }.toTypedArray()
-    }
+    val corePermissions = remember { corePermissions() }
     val allPermissions = remember {
         if (Build.VERSION.SDK_INT >= 33) corePermissions + Manifest.permission.POST_NOTIFICATIONS
         else corePermissions

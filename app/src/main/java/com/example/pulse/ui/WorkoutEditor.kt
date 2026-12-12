@@ -294,7 +294,7 @@ fun WorkoutEditor(
                                                 )
                                             }
                                         },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(40.dp)
                                     ) {
                                         Icon(
                                             Icons.Filled.Block,
@@ -309,7 +309,7 @@ fun WorkoutEditor(
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, -1) },
                                     enabled = (block.repeat.toIntOrNull() ?: 1) > 1,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Remove,
@@ -341,7 +341,7 @@ fun WorkoutEditor(
                                 IconButton(
                                     onClick = { adjustRepeat(blocks, blockIndex, 1) },
                                     enabled = (block.repeat.toIntOrNull() ?: 1) < 99,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Add,
@@ -353,7 +353,7 @@ fun WorkoutEditor(
                                         val idx = blocks.indexOfFirst { it.id == block.id }
                                         if (idx >= 0) blocks.removeAt(idx)
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Delete,
@@ -487,14 +487,8 @@ private fun AddBlockButton(onClick: () -> Unit) {
     }
 }
 
-private fun repeatWord(value: Int): String {
-    val mod10 = value % 10
-    val mod100 = value % 100
-    return when {
-        mod10 in 2..4 && mod100 !in 12..14 -> "раза"
-        else -> "раз"
-    }
-}
+private fun repeatWord(value: Int): String =
+    com.example.pulse.workout.RuNumerals.pluralForm(value, "раз", "раза", "раз")
 
 /**
  * Поле «Название интервала». При autoFocusAndSelect прокручивается к полю,
@@ -699,7 +693,7 @@ private fun IntervalDraftCard(
                     keyboard = keyboard,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Filled.Delete,
                         contentDescription = "Удалить интервал",

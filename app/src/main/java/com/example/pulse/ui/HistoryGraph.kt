@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -110,13 +111,16 @@ internal fun HistoryGraph(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(32.dp)
+                        .height(40.dp)
                         .clip(CircleShape)
                         .background(
                             if (selected) MaterialTheme.colorScheme.secondaryContainer
                             else MaterialTheme.colorScheme.surfaceVariant
                         )
-                        .clickable {
+                        .toggleable(
+                            value = selected,
+                            role = androidx.compose.ui.semantics.Role.Checkbox
+                        ) {
                             onChange(when (index) {
                                 0 -> state.copy(showHr = !state.showHr)
                                 1 -> state.copy(showCadence = !state.showCadence)
@@ -230,7 +234,7 @@ private fun ZoomButton(
 ) {
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, onClick = onClick),

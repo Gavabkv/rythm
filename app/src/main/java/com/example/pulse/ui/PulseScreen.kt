@@ -66,16 +66,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     val mapDimPercent by pulseViewModel.settings.mapDimPercent.collectAsStateWithLifecycle()
     val praiseWords by pulseViewModel.settings.voicePraiseWord.collectAsStateWithLifecycle()
 
-    val corePermissions = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= 31) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }.toTypedArray()
-    }
+    val corePermissions = remember { corePermissions() }
     var showOnboarding by rememberSaveable {
         mutableStateOf(
             corePermissions.any {

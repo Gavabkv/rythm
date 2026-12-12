@@ -45,6 +45,7 @@ import com.example.pulse.HistoryEntry
 import com.example.pulse.workout.ActivityRecord
 import com.example.pulse.workout.HistoryStats
 import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.RuNumerals
 import com.example.pulse.workout.PeriodProgress
 import com.example.pulse.workout.PeriodTotals
 import com.example.pulse.workout.durationText
@@ -412,12 +413,5 @@ private fun monthTitle(year: Int, month: Int): String {
     return name.replaceFirstChar { it.titlecase(RussianLocale) } + " " + year
 }
 
-internal fun workoutsLabel(count: Int): String {
-    val mod10 = count % 10
-    val mod100 = count % 100
-    return when {
-        mod10 == 1 && mod100 != 11 -> "$count тренировка"
-        mod10 in 2..4 && mod100 !in 12..14 -> "$count тренировки"
-        else -> "$count тренировок"
-    }
-}
+internal fun workoutsLabel(count: Int): String =
+    "$count ${RuNumerals.pluralForm(count, "тренировка", "тренировки", "тренировок")}"

@@ -24,6 +24,17 @@ object RuNumerals {
         "пятьдесят", "шестьдесят", "семьдесят", "восемьдесят", "девяносто"
     )
 
+    /** Выбор формы слова по числу: 1 тренировка, 2–4 тренировки, 5+ тренировок (11 и 111 — «many»). */
+    fun pluralForm(count: Int, one: String, few: String, many: String): String {
+        val mod10 = count % 10
+        val mod100 = count % 100
+        return when {
+            mod10 == 1 && mod100 != 11 -> one
+            mod10 in 2..4 && mod100 !in 12..14 -> few
+            else -> many
+        }
+    }
+
     fun ordinal(n: Int): String {
         require(n in 1..99) { "ordinal expects 1..99" }
         if (n < 10) return unitsOrdinal[n]

@@ -47,6 +47,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pulse.PulseViewModel
 import com.example.pulse.WorkoutsViewModel
+import com.example.pulse.workout.RuNumerals
 import com.example.pulse.workout.Workout
 
 private sealed interface WorkoutsNav {
@@ -78,16 +79,7 @@ fun WorkoutsScreen(
     val runner by workoutsViewModel.runner.collectAsStateWithLifecycle()
     val plansSaveError by workoutsViewModel.plansSaveError.collectAsStateWithLifecycle()
 
-    val corePermissions = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= 31) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }.toTypedArray()
-    }
+    val corePermissions = remember { corePermissions() }
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     fun hasBt() = Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT)
@@ -282,13 +274,5 @@ private fun WorkoutsList(
     }
 }
 
-private fun intervalsLabel(count: Int): String {
-    val mod10 = count % 10
-    val mod100 = count % 100
-    val word = when {
-        mod10 == 1 && mod100 != 11 -> "интервал"
-        mod10 in 2..4 && mod100 !in 12..14 -> "интервала"
-        else -> "интервалов"
-    }
-    return "$count $word"
-}
+private fun intervalsLabel(count: Int): String =
+    "$count ${RuNumerals.pluralForm(count, "интервал", "интервала", "интервалов")}"

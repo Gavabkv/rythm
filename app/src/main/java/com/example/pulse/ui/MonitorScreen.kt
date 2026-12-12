@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -133,6 +138,7 @@ fun MonitorLive(
             ) {
                 MetricTile(
                     modifier = Modifier.weight(1f),
+                    label = "Пульс",
                     value = bpm?.toString() ?: "—",
                     unit = "уд/мин",
                     active = showHr,
@@ -140,6 +146,7 @@ fun MonitorLive(
                 ) { PulsingHeart(bpm, showHr) }
                 MetricTile(
                     modifier = Modifier.weight(1f),
+                    label = "Каденс",
                     value = cadence?.toString() ?: "—",
                     unit = "шаг/мин",
                     active = showCadence,
@@ -154,6 +161,7 @@ fun MonitorLive(
                 }
                 MetricTile(
                     modifier = Modifier.weight(1f),
+                    label = "Темп",
                     value = PaceFormat.paceValue(speed?.paceSecPerKm),
                     unit = "мин/км",
                     active = showPace,
@@ -168,6 +176,7 @@ fun MonitorLive(
                 }
                 MetricTile(
                     modifier = Modifier.weight(1f),
+                    label = "Скорость",
                     value = PaceFormat.speedValue(speed?.speedKmh),
                     unit = "км/ч",
                     active = showSpeed,
@@ -252,6 +261,7 @@ private fun disabledColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.
 @Composable
 private fun MetricTile(
     modifier: Modifier = Modifier,
+    label: String,
     value: String,
     unit: String,
     active: Boolean,
@@ -259,7 +269,12 @@ private fun MetricTile(
     icon: @Composable () -> Unit
 ) {
     Card(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = if (active) "показывается на экране" else "скрыта с экрана"
+            }
+            .toggleable(value = active, onValueChange = { onClick() }, role = Role.Checkbox),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(10.dp)) {

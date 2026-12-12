@@ -64,6 +64,22 @@ class RuNumeralsTest {
     }
 
     @Test
+    fun pluralFormMatchesRussianRules() {
+        fun f(n: Int) = RuNumerals.pluralForm(n, "тренировка", "тренировки", "тренировок")
+        assertEquals("тренировка", f(1))
+        assertEquals("тренировка", f(21))
+        assertEquals("тренировка", f(101))
+        assertEquals("тренировки", f(2))
+        assertEquals("тренировки", f(24))
+        assertEquals("тренировки", f(122))
+        assertEquals("тренировок", f(5))
+        assertEquals("тренировок", f(11))
+        assertEquals("тренировок", f(12))
+        assertEquals("тренировок", f(25))
+        assertEquals("тренировок", f(111))
+    }
+
+    @Test
     fun outOfRangeThrows() {
         assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(0) }
         assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(100) }
