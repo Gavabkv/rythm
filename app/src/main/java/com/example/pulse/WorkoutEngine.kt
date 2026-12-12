@@ -79,6 +79,7 @@ class WorkoutEngine(
     private val voice = VoiceCoach(app)
     private val voiceLogic = VoiceCoachLogic { pulse.settings.voiceCoachConfig() }
     private val praiseLogic = InZonePraiseLogic { pulse.settings.voiceCoachConfig() }
+    private val recoveryLogic = com.example.pulse.voice.GoalRecoveryLogic { pulse.settings.voiceCoachConfig() }
     private val countdownLogic = IntervalCountdownLogic()
     private val autoPauseLogic = AutoPauseLogic()
     private val metronome = CadenceMetronome(app)
@@ -242,6 +243,7 @@ class WorkoutEngine(
         recordTick(now)
         voiceLogic.reset()
         praiseLogic.reset()
+        recoveryLogic.reset()
         countdownLogic.reset()
         autoPauseLogic.reset()
         metronomeLogic.reset()
@@ -308,6 +310,10 @@ class WorkoutEngine(
                         praiseLogic.onTick(now, guidance.kind, interval.goal) {
                             windowAverages(now)
                         }?.let { say(it, duck = pulse.settings.duckPraise.value) }
+                        recoveryLogic.onTick(
+                            now, guidance.kind, interval.goal,
+                            pulse.bpm.value, pace, speedKmh
+                        )?.let { say(it, duck = pulse.settings.duckPraise.value) }
                         announceNewKm()
                     }
                     if (pulse.settings.voiceCountdownEnabled.value) {
@@ -353,6 +359,7 @@ class WorkoutEngine(
         _runner.update { it?.copy(paused = true, autoPaused = auto, pausedAt = now) }
         voiceLogic.reset()
         praiseLogic.reset()
+        recoveryLogic.reset()
         autoPauseLogic.reset()
         metronomeLogic.reset()
         metronome.update(null)
@@ -386,6 +393,7 @@ class WorkoutEngine(
         _now.value = now
         voiceLogic.reset()
         praiseLogic.reset()
+        recoveryLogic.reset()
         autoPauseLogic.reset()
         voice.clear()
         say("Продолжаем", duck = pulse.settings.duckPause.value)
@@ -713,6 +721,7 @@ class WorkoutEngine(
         }
         voiceLogic.reset()
         praiseLogic.reset()
+        recoveryLogic.reset()
         countdownLogic.reset()
         autoPauseLogic.reset()
         metronomeLogic.reset()
@@ -751,6 +760,7 @@ class WorkoutEngine(
         }
         voiceLogic.reset()
         praiseLogic.reset()
+        recoveryLogic.reset()
         countdownLogic.reset()
         autoPauseLogic.reset()
         metronomeLogic.reset()
@@ -792,6 +802,7 @@ class WorkoutEngine(
         lastAnnouncedKm = 0
         voiceLogic.reset()
         praiseLogic.reset()
+        recoveryLogic.reset()
         countdownLogic.reset()
         autoPauseLogic.reset()
         metronomeLogic.reset()

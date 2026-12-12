@@ -78,6 +78,12 @@ class AppSettings(context: Context) {
     private val _voiceTargetDelaySec = MutableStateFlow(prefs.getInt(KEY_VOICE_TARGET_DELAY_SEC, 120))
     val voiceTargetDelaySec: StateFlow<Int> = _voiceTargetDelaySec.asStateFlow()
 
+    private val _voiceOutOfZoneSec = MutableStateFlow(prefs.getInt(KEY_VOICE_OUT_OF_ZONE_SEC, 40))
+    val voiceOutOfZoneSec: StateFlow<Int> = _voiceOutOfZoneSec.asStateFlow()
+
+    private val _voiceRecoverySec = MutableStateFlow(prefs.getInt(KEY_VOICE_RECOVERY_SEC, 10))
+    val voiceRecoverySec: StateFlow<Int> = _voiceRecoverySec.asStateFlow()
+
     private val _kilometerAnnouncementConfig = MutableStateFlow(
         KilometerAnnouncementConfig(
             paceEnabled = prefs.getBoolean(KEY_KM_PACE_ENABLED, true),
@@ -95,7 +101,9 @@ class AppSettings(context: Context) {
         startDelaySec = _voiceStartDelaySec.value,
         repeatSec = _voiceRepeatSec.value,
         valueDelaySec = _voiceValueDelaySec.value,
-        targetDelaySec = _voiceTargetDelaySec.value
+        targetDelaySec = _voiceTargetDelaySec.value,
+        outOfZoneSec = _voiceOutOfZoneSec.value,
+        recoveryConfirmSec = _voiceRecoverySec.value
     )
 
     private val _age = MutableStateFlow(prefs.getInt(KEY_AGE, 0))
@@ -357,6 +365,16 @@ class AppSettings(context: Context) {
         _voiceTargetDelaySec.value = value
     }
 
+    fun setVoiceOutOfZoneSec(value: Int) {
+        prefs.edit().putInt(KEY_VOICE_OUT_OF_ZONE_SEC, value).apply()
+        _voiceOutOfZoneSec.value = value
+    }
+
+    fun setVoiceRecoverySec(value: Int) {
+        prefs.edit().putInt(KEY_VOICE_RECOVERY_SEC, value).apply()
+        _voiceRecoverySec.value = value
+    }
+
     fun setKmPaceEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_KM_PACE_ENABLED, value).apply()
         _kilometerAnnouncementConfig.update { it.copy(paceEnabled = value) }
@@ -583,6 +601,8 @@ class AppSettings(context: Context) {
             .put(KEY_VOICE_REPEAT_SEC, _voiceRepeatSec.value)
             .put(KEY_VOICE_VALUE_DELAY_SEC, _voiceValueDelaySec.value)
             .put(KEY_VOICE_TARGET_DELAY_SEC, _voiceTargetDelaySec.value)
+            .put(KEY_VOICE_OUT_OF_ZONE_SEC, _voiceOutOfZoneSec.value)
+            .put(KEY_VOICE_RECOVERY_SEC, _voiceRecoverySec.value)
             .put(KEY_VOICE_COUNTDOWN_ENABLED, _voiceCountdownEnabled.value)
             .put(KEY_GPS_QUALITY_ENABLED, _gpsQualityEnabled.value)
             .put(KEY_GPS_MAX_ACCURACY_M, _gpsMaxAccuracyM.value)
@@ -716,6 +736,8 @@ class AppSettings(context: Context) {
         values.put(KEY_VOICE_REPEAT_SEC, values.getInt(KEY_VOICE_REPEAT_SEC).coerceIn(MIN_VOICE_REPEAT_SEC, MAX_VOICE_DELAY_SEC))
         values.put(KEY_VOICE_VALUE_DELAY_SEC, values.getInt(KEY_VOICE_VALUE_DELAY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
         values.put(KEY_VOICE_TARGET_DELAY_SEC, values.getInt(KEY_VOICE_TARGET_DELAY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
+        values.put(KEY_VOICE_OUT_OF_ZONE_SEC, values.getInt(KEY_VOICE_OUT_OF_ZONE_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
+        values.put(KEY_VOICE_RECOVERY_SEC, values.getInt(KEY_VOICE_RECOVERY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
         return values
     }
 
@@ -770,6 +792,8 @@ class AppSettings(context: Context) {
         _voiceRepeatSec.value = values.getInt(KEY_VOICE_REPEAT_SEC)
         _voiceValueDelaySec.value = values.getInt(KEY_VOICE_VALUE_DELAY_SEC)
         _voiceTargetDelaySec.value = values.getInt(KEY_VOICE_TARGET_DELAY_SEC)
+        _voiceOutOfZoneSec.value = values.getInt(KEY_VOICE_OUT_OF_ZONE_SEC)
+        _voiceRecoverySec.value = values.getInt(KEY_VOICE_RECOVERY_SEC)
         _voiceCountdownEnabled.value = values.getBoolean(KEY_VOICE_COUNTDOWN_ENABLED)
         _gpsQualityEnabled.value = values.getBoolean(KEY_GPS_QUALITY_ENABLED)
         _gpsMaxAccuracyM.value = values.getInt(KEY_GPS_MAX_ACCURACY_M)
@@ -836,6 +860,8 @@ class AppSettings(context: Context) {
         const val KEY_VOICE_REPEAT_SEC = "voice_repeat_sec"
         const val KEY_VOICE_VALUE_DELAY_SEC = "voice_value_delay_sec"
         const val KEY_VOICE_TARGET_DELAY_SEC = "voice_target_delay_sec"
+        const val KEY_VOICE_OUT_OF_ZONE_SEC = "voice_out_of_zone_sec"
+        const val KEY_VOICE_RECOVERY_SEC = "voice_recovery_sec"
         const val KEY_SHOW_HR = "show_hr"
         const val KEY_SHOW_CADENCE = "show_cadence"
         const val KEY_SHOW_SPEED = "show_speed"

@@ -193,6 +193,29 @@ class TrackSettingsTest {
     }
 
     @Test
+    fun recoverySettingsDefaultsAndImportClamp() {
+        val s = settings()
+        assertEquals(40, s.voiceOutOfZoneSec.value)
+        assertEquals(10, s.voiceRecoverySec.value)
+        s.importJson(
+            JSONObject()
+                .put("voice_out_of_zone_sec", 99999)
+                .put("voice_recovery_sec", -5)
+        )
+        assertEquals(3600, s.voiceOutOfZoneSec.value)
+        assertEquals(0, s.voiceRecoverySec.value)
+        s.importJson(
+            JSONObject()
+                .put("voice_out_of_zone_sec", 25)
+                .put("voice_recovery_sec", 3)
+        )
+        assertEquals(25, s.voiceOutOfZoneSec.value)
+        assertEquals(3, s.voiceRecoverySec.value)
+        assertEquals(25, s.voiceCoachConfig().outOfZoneSec)
+        assertEquals(3, s.voiceCoachConfig().recoveryConfirmSec)
+    }
+
+    @Test
     fun restoreClampsOutOfRangeAppearanceValues() {
         val settings = settings()
         settings.importJson(
@@ -367,7 +390,7 @@ class TrackSettingsTest {
         target.importJson(source.exportJson())
         val reloaded = settings(targetPrefs).exportJson()
         val expected = source.exportJson()
-        assertEquals(54, expected.length())
+        assertEquals(56, expected.length())
         assertEquals(true, target.voiceEnabled.value)
         assertEquals(false, target.keepScreenOn.value)
         assertEquals(0, target.age.value)

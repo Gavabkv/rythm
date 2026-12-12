@@ -12,7 +12,11 @@ data class VoiceCoachConfig(
     val startDelaySec: Int = 20,
     val repeatSec: Int = 10,
     val valueDelaySec: Int = 30,
-    val targetDelaySec: Int = 120
+    val targetDelaySec: Int = 120,
+    /** Непрерывное время вне цели, после которого возврат в зону объявляется голосом, с. */
+    val outOfZoneSec: Int = 40,
+    /** Сколько секунд нужно удержаться в целевой зоне, чтобы объявить возврат, с. */
+    val recoveryConfirmSec: Int = 10
 )
 
 class VoiceCoachLogic(

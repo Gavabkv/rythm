@@ -697,6 +697,8 @@ private fun VoiceTimingSettings(viewModel: PulseViewModel) {
     val repeatDelay by viewModel.settings.voiceRepeatSec.collectAsStateWithLifecycle()
     val valueDelay by viewModel.settings.voiceValueDelaySec.collectAsStateWithLifecycle()
     val targetDelay by viewModel.settings.voiceTargetDelaySec.collectAsStateWithLifecycle()
+    val outOfZone by viewModel.settings.voiceOutOfZoneSec.collectAsStateWithLifecycle()
+    val recovery by viewModel.settings.voiceRecoverySec.collectAsStateWithLifecycle()
     SecondsSetting(
         title = "Первая подсказка через, с",
         description = "Сколько секунд вне цели должно пройти, чтобы помощник начал говорить",
@@ -721,6 +723,18 @@ private fun VoiceTimingSettings(viewModel: PulseViewModel) {
         description = "После этого времени произносится текущее значение и ближайшая граница цели, к которой нужно стремиться",
         value = targetDelay,
         onChange = viewModel.settings::setVoiceTargetDelaySec
+    )
+    SecondsSetting(
+        title = "Вне цели дольше, с",
+        description = "Сколько секунд подряд можно быть вне цели, чтобы потом услышать возврат в норму (0 — сразу)",
+        value = outOfZone,
+        onChange = viewModel.settings::setVoiceOutOfZoneSec
+    )
+    SecondsSetting(
+        title = "В норме для объявления, с",
+        description = "Сколько секунд нужно продержаться в целевой зоне после долгого отклонения, чтобы услышать текущее значение (0 — сразу)",
+        value = recovery,
+        onChange = viewModel.settings::setVoiceRecoverySec
     )
 }
 
