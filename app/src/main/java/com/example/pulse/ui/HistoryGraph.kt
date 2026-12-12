@@ -71,9 +71,19 @@ internal data class HistoryGraphState(
 
 internal val historyGraphSaver = listSaver<HistoryGraphState, Any>(
     save = { listOf(it.viewport.startMs, it.viewport.endMs, it.showHr, it.showCadence, it.showPace, it.showSpeed) },
-    restore = {
-        HistoryGraphState(GraphViewport(it[0] as Long, it[1] as Long), it[2] as Boolean,
-            it[3] as Boolean, it[4] as Boolean, it[5] as Boolean)
+    restore = { list ->
+        // Битый/старый saved state после обновления приложения: не падаем, а начинаем с дефолта.
+        if (list.size != 6) return@listSaver null
+        val start = list[0] as? Long ?: return@listSaver null
+        val end = list[1] as? Long ?: return@listSaver null
+        if (start < 0 || end <= start) return@listSaver null
+        HistoryGraphState(
+            GraphViewport(start, end),
+            list[2] as? Boolean ?: true,
+            list[3] as? Boolean ?: true,
+            list[4] as? Boolean ?: true,
+            list[5] as? Boolean ?: true
+        )
     }
 )
 

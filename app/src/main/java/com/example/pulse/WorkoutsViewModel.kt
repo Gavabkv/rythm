@@ -92,8 +92,12 @@ class WorkoutsViewModel(
 
     fun dismissRecoveredRecordings() = engine.dismissRecoveredRecordings()
 
+    private var exportPlanBusy = false
+
     /** Готовит файл с планом тренировки для системного диалога «Поделиться». */
     fun exportPlan(workout: Workout, onReady: (Intent?) -> Unit) {
+        if (exportPlanBusy) return
+        exportPlanBusy = true
         viewModelScope.launch {
             val intent = withContext(Dispatchers.IO) {
                 runCatching {
@@ -112,6 +116,7 @@ class WorkoutsViewModel(
                     }
                 }.getOrNull()
             }
+            exportPlanBusy = false
             onReady(intent)
         }
     }
@@ -151,7 +156,12 @@ class WorkoutsViewModel(
         scope: BackupScope = BackupScope.ALL,
         onDone: (Boolean) -> Unit
     ) {
-        if (_backupBusy.value) return
+        if (_backupBusy.value) {
+            // Не оставляем открытый стрим вызывающему: иначе утечка FD и пустой файл в SAF.
+            runCatching { out.close() }
+            onDone(false)
+            return
+        }
         _backupBusy.value = true
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
@@ -163,7 +173,11 @@ class WorkoutsViewModel(
     }
 
     fun restoreBackup(input: InputStream, onDone: (BackupManager.RestoreResult) -> Unit) {
-        if (_backupBusy.value) return
+        if (_backupBusy.value) {
+            runCatching { input.close() }
+            onDone(BackupManager.RestoreResult(false, 0, "Другая операция уже выполняется"))
+            return
+        }
         _backupBusy.value = true
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {

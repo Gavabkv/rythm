@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -94,8 +96,10 @@ import com.example.pulse.workout.ZoneTime
 import com.example.pulse.workout.speedTrackPalette
 import com.example.pulse.workout.speedTrackSegments
 import com.example.pulse.voice.pickRandomWord
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.osmdroid.views.MapView
 import java.text.SimpleDateFormat
 import java.time.ZoneId
@@ -112,11 +116,20 @@ fun HistoryScreen(
     praiseWords: String = "вы молодец"
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val entriesLoaded by viewModel.loaded.collectAsStateWithLifecycle()
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     val selected = entries.firstOrNull { it.file.name == selectedName }
 
-    BackHandler(enabled = selectedName != null || statsOpen) {
+    // Запись могла быть удалена при мёртвом процессе: сбрасываем висячий выбор,
+    // иначе BackHandler молча съедает первый Back при видимом списке.
+    LaunchedEffect(entriesLoaded, entries, selectedName) {
+        if (entriesLoaded && selectedName != null && selected == null) {
+            selectedName = null
+        }
+    }
+
+    BackHandler(enabled = selected != null || statsOpen) {
         if (selectedName != null) selectedName = null else statsOpen = false
     }
 
@@ -435,16 +448,26 @@ private fun HistoryDetail(
                         )
                     }
                 }
-                val ok = savePngToGallery(
-                    context,
-                    bitmap,
-                    screenshotFileName(entry.workoutName, entry.startedAt)
-                )
+                val ok = try {
+                    withContext(Dispatchers.IO) {
+                        savePngToGallery(
+                            context,
+                            bitmap,
+                            screenshotFileName(entry.workoutName, entry.startedAt)
+                        )
+                    }
+                } finally {
+                    bitmap.recycle()
+                    mapBitmap?.asAndroidBitmap()?.recycle()
+                }
                 Toast.makeText(
                     context,
                     if (ok) "Скриншот сохранён в галерею" else "Не удалось сохранить скриншот",
                     Toast.LENGTH_SHORT
                 ).show()
+            } catch (e: OutOfMemoryError) {
+                Log.e("HistoryDetail", "screenshot OOM", e)
+                Toast.makeText(context, "Слишком длинная запись для скриншота", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Log.e("HistoryDetail", "screenshot failed", e)
                 Toast.makeText(context, "Не удалось сделать скриншот", Toast.LENGTH_SHORT).show()
@@ -486,7 +509,9 @@ private fun HistoryDetail(
         exporting = exporting,
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(
+                rememberSaveable(entry.file.name, saver = ScrollState.Saver) { ScrollState(0) }
+            )
             .onGloballyPositioned { contentWidthPx = it.size.width },
         onMapView = { mapView = it },
         onBack = onBack,

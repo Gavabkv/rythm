@@ -39,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pulse.HistoryViewModel
@@ -134,11 +137,25 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(0) }
     val settingsStateHolder = rememberSaveableStateHolder()
 
-    var pendingQuickStart by remember { mutableStateOf(false) }
-    var warnQuickStart by remember { mutableStateOf(false) }
+    var pendingQuickStart by rememberSaveable { mutableStateOf(false) }
+    var warnQuickStart by rememberSaveable { mutableStateOf(false) }
 
     fun permissionGranted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    // Возврат из системных настроек с выданными разрешениями закрывает онбординг.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                corePermissions.all { permissionGranted(it) }
+            ) {
+                showOnboarding = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun startQuickRecording() {
         workoutsViewModel.start(quickRecordingWorkout())

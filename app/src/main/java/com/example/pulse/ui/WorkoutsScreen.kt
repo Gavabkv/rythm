@@ -93,8 +93,8 @@ fun WorkoutsScreen(
     fun hasBt() = Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT)
     fun hasLocation() = granted(Manifest.permission.ACCESS_FINE_LOCATION)
 
-    var pendingRunId by remember { mutableStateOf<String?>(null) }
-    var warnRunId by remember { mutableStateOf<String?>(null) }
+    var pendingRunId by rememberSaveable { mutableStateOf<String?>(null) }
+    var warnRunId by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun startWorkout(id: String) {
         workouts.find { it.id == id }?.let { workoutsViewModel.start(it) }

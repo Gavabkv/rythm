@@ -804,11 +804,26 @@ private fun BackgroundWorkSettings() {
     var batteryExempt by remember {
         mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName))
     }
+    // Уведомления нужны фоновому сервису тренировки; после выдачи core-разрешений
+    // запросить их можно только здесь, поэтому держим отдельную кнопку.
+    var notificationsGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> notificationsGranted = granted }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 batteryExempt = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -838,6 +853,14 @@ private fun BackgroundWorkSettings() {
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Добавить в исключения батареи") }
+        Spacer(Modifier.height(8.dp))
+    }
+    if (!notificationsGranted) {
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Разрешить уведомления") }
         Spacer(Modifier.height(8.dp))
     }
     Text(
@@ -1041,7 +1064,7 @@ private fun BackupSettings(
     val exportAltitude by settings.gpxExportAltitude.collectAsStateWithLifecycle()
     val exportSpeed by settings.gpxExportSpeed.collectAsStateWithLifecycle()
     var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var pendingScope by remember { mutableStateOf(BackupScope.ALL) }
+    var pendingScope by rememberSaveable { mutableStateOf(BackupScope.ALL) }
     val createBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument()
     ) { uri ->

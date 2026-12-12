@@ -222,8 +222,8 @@ fun WorkoutEditor(
     onSave: (Workout) -> Unit,
     onCancel: () -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf(workout?.name ?: "") }
-    val blocks = rememberSaveable(saver = blocksSaver) {
+    var name by rememberSaveable(workout?.id ?: "new") { mutableStateOf(workout?.name ?: "") }
+    val blocks = rememberSaveable(workout?.id ?: "new", saver = blocksSaver) {
         mutableStateListOf<BlockDraft>().apply {
             if (workout != null) {
                 addAll(workout.blocks.map { block ->

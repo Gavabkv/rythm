@@ -161,6 +161,18 @@ fun WorkoutRunner(
             ) {
                 Text("К списку тренировок")
             }
+        } else if (state.workout.intervals.getOrNull(state.index) == null) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Тренировка повреждена: интервал не найден.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+                    Text("К списку тренировок")
+                }
+            }
         } else {
             val interval = state.workout.intervals[state.index]
             val intervalElapsedSec = ((now - state.intervalStartedAt) / 1000).toInt().coerceAtLeast(0)

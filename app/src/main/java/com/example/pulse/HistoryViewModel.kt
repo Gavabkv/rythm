@@ -13,6 +13,7 @@ import com.example.pulse.workout.SavedRecording
 import com.example.pulse.workout.WorkoutRecordingStore
 import com.example.pulse.workout.WorkoutStatsSnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,15 +42,23 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private val _entries = MutableStateFlow<List<HistoryEntry>>(emptyList())
     val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
 
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     private val _exporting = MutableStateFlow(false)
     val exporting: StateFlow<Boolean> = _exporting.asStateFlow()
+
+    private var refreshJob: Job? = null
 
     init {
         refresh()
     }
 
     fun refresh() {
-        viewModelScope.launch {
+        // Отменяем предыдущий запуск: параллельные summaries() могут завершиться
+        // не по порядку, и старая выборка перезапишет новую.
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _entries.value = withContext(Dispatchers.IO) {
                 store.summaries().map { s ->
                     HistoryEntry(
@@ -65,6 +74,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
             }
+            _loaded.value = true
         }
     }
 
@@ -74,6 +84,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     fun delete(entry: HistoryEntry) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { store.deleteRecording(entry.file) }
+            // Обновление запускаем только после удаления: иначе список может
+            // вернуть удалённую запись из параллельного summaries().
             refresh()
         }
     }

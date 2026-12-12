@@ -20,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** Потолок высоты скриншота: длинный список сплитов не должен ронять процесс по OOM. */
+private const val MAX_SCREENSHOT_HEIGHT_PX = 8192
+
 fun snapshotView(view: View): Bitmap? {
     if (view.width <= 0 || view.height <= 0) return null
     val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -42,7 +45,11 @@ suspend fun renderDetailPage(
     }
     // Без окна ComposeView не компонуется и меряется нулевой высотой,
     // поэтому временно вешаем его в контент активности с прозрачностью 0.
-    val host = FrameLayout(activity).apply { alpha = 0f }
+    val host = FrameLayout(activity).apply {
+        alpha = 0f
+        // Невидимый хост не должен попадать в дерево доступности поверх живого UI.
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
     val root = activity.findViewById<ViewGroup>(android.R.id.content)
         ?: error("Нет корневого контейнера активности")
     root.addView(host, ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -58,13 +65,25 @@ suspend fun renderDetailPage(
             attempts++
             delay(10)
         }
-        val bitmap = Bitmap.createBitmap(
+        val full = Bitmap.createBitmap(
             view.measuredWidth,
             view.measuredHeight,
             Bitmap.Config.ARGB_8888
         )
-        view.draw(Canvas(bitmap))
-        bitmap
+        view.draw(Canvas(full))
+        if (full.height <= MAX_SCREENSHOT_HEIGHT_PX) {
+            full
+        } else {
+            val scale = MAX_SCREENSHOT_HEIGHT_PX.toFloat() / full.height
+            val scaled = Bitmap.createScaledBitmap(
+                full,
+                (full.width * scale).toInt().coerceAtLeast(1),
+                MAX_SCREENSHOT_HEIGHT_PX,
+                true
+            )
+            full.recycle()
+            scaled
+        }
     } finally {
         root.removeView(host)
     }
