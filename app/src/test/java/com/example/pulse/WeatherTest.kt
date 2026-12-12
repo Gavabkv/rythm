@@ -1,8 +1,10 @@
 package com.example.pulse
 
 import com.example.pulse.weather.OpenMeteo
+import com.example.pulse.weather.WeatherClient
 import com.example.pulse.weather.WeatherPolicy
 import com.example.pulse.weather.isPlausibleAirTemperature
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +12,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherTest {
+
+    @Test
+    fun clientReturnsTemperatureFromFakeTransport() = runBlocking {
+        val client = WeatherClient(httpGet = { """{"current":{"temperature_2m":21.5}}""" })
+        assertEquals(21.5f, client.currentTemperature(55.7, 37.6)!!, 1e-4f)
+    }
+
+    @Test
+    fun clientReturnsNullOnTransportFailureAndGarbage() = runBlocking {
+        val failing = WeatherClient(httpGet = { throw java.io.IOException("HTTP 500") })
+        assertNull(failing.currentTemperature(55.7, 37.6))
+        val garbage = WeatherClient(httpGet = { "not json" })
+        assertNull(garbage.currentTemperature(55.7, 37.6))
+        val implausible = WeatherClient(httpGet = { """{"current":{"temperature_2m":-1000}}""" })
+        assertNull(implausible.currentTemperature(55.7, 37.6))
+    }
 
     @Test
     fun urlUsesDotDecimalsAndCurrentTemperature() {

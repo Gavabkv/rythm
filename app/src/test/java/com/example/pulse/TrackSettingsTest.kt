@@ -10,6 +10,7 @@ import com.example.pulse.workout.GpxExportOptions
 import com.example.pulse.voice.KilometerAnnouncementConfig
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -136,6 +137,37 @@ class TrackSettingsTest {
         )
         assertEquals(TrackStyle(4, 55, 0xFF269E62.toInt()), settings.trackStyle.value)
         assertEquals(settings.trackStyle.value, settings().trackStyle.value)
+    }
+
+    @Test
+    fun hrZonesFallbacksManualAgeEmpty() {
+        val s = settings()
+        assertTrue(s.hrZones().isEmpty())
+        s.setAge(30)
+        assertEquals(5, s.hrZones().size)
+        assertEquals(185, s.hrZones().last().maxBpm) // 205.8 - 0.685*30 = 185, зона 100%
+        s.setHrZonesManual("90,100,110,120,130,140,150,160,170,180")
+        assertEquals(90, s.hrZones().first().minBpm)
+        assertEquals(180, s.hrZones().last().maxBpm)
+        s.setHrZonesManual(null)
+        assertEquals(5, s.hrZones().size)
+    }
+
+    @Test
+    fun importAcceptsValidDeviceAndZonesRejectsBadMac() {
+        val s = settings()
+        s.importJson(
+            JSONObject()
+                .put("device_address", "AA:BB:CC:DD:EE:FF")
+                .put("device_name", "HR Strap")
+                .put("hr_zones_manual", "90,100,110,120,130,140,150,160,170,180")
+        )
+        assertEquals("AA:BB:CC:DD:EE:FF", s.lastDeviceAddress)
+        assertEquals(90, s.hrZones().first().minBpm)
+        s.importJson(
+            JSONObject().put("device_address", "not-a-mac").put("device_name", "X")
+        )
+        assertEquals(null, s.lastDeviceAddress)
     }
 
     @Test

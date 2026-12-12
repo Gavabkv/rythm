@@ -2,6 +2,8 @@ package com.example.pulse
 
 import com.example.pulse.workout.Goal
 import com.example.pulse.workout.Interval
+import com.example.pulse.workout.describe
+import com.example.pulse.workout.durationDescription
 import com.example.pulse.workout.Workout
 import com.example.pulse.workout.WorkoutBlock
 import com.example.pulse.workout.quickRecordingWorkout
@@ -95,6 +97,21 @@ class WorkoutModelsTest {
         val fast = Interval("f", "Быстро", 30, Goal.Speed(14f, 16f))
         val workout = Workout("id", "Тест", listOf(WorkoutBlock(2, listOf(fast))))
         assertEquals(listOf(fast, fast), workout.intervals)
+    }
+
+    @Test
+    fun goalDescribeFormatsAllKinds() {
+        assertEquals("Пульс 120–140 уд/мин", Goal.HeartRate(120, 140).describe())
+        assertEquals("Пульс 120–140", Goal.HeartRate(120, 140).describe(withUnits = false))
+        assertEquals("Темп 5:00–6:00 /км", Goal.Pace(300, 360).describe())
+        assertEquals("Скорость 8,0–10,0 км/ч", Goal.Speed(8f, 10f).describe())
+        assertEquals("Скорость 8,0–10,0", Goal.Speed(8f, 10f).describe(withUnits = false))
+    }
+
+    @Test
+    fun intervalDurationDescriptionBothKinds() {
+        assertEquals("Длительность 1:30", Interval("i", "Бег", 90, null).durationDescription())
+        assertEquals("До нажатия кнопки", Interval("i", "Бег", null, null).durationDescription())
     }
 
     @Test

@@ -161,6 +161,46 @@ class WorkoutHighlightsTest {
     }
 
     @Test
+    fun fastKilometerSpeedRecordAfterTotalsLose() {
+        // Тотальные скорость/макс/пульс/дистанция/время — не рекорды,
+        // выигрывает только скорость пятого километра.
+        val current = workout(
+            at(5, 15),
+            segment(speedKmh = 20f, maxSpeedKmh = 30f, avgHr = 150, distanceMeters = 5000.0, elapsedMs = 900_000),
+            splits = listOf(KmSplit(2, segment(speedKmh = 25f, maxSpeedKmh = 26f)))
+        )
+        val peer = workout(
+            at(1, 10),
+            segment(speedKmh = 24f, maxSpeedKmh = 34f, avgHr = 140, distanceMeters = 6000.0, elapsedMs = 1_000_000),
+            splits = listOf(KmSplit(2, segment(speedKmh = 22f, maxSpeedKmh = 23f)))
+        )
+
+        val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
+
+        assertEquals(HighlightMetric.KM_SPEED, result.metric)
+        assertEquals(2, result.kmNumber)
+    }
+
+    @Test
+    fun kilometerPulseRecordWhenPaceTies() {
+        val current = workout(
+            at(5, 15),
+            segment(),
+            splits = listOf(KmSplit(3, segment(avgHr = 120)))
+        )
+        val peer = workout(
+            at(1, 10),
+            segment(),
+            splits = listOf(KmSplit(3, segment(avgHr = 145)))
+        )
+
+        val result = WorkoutHighlights.detect(current, listOf(peer), zone)!!
+
+        assertEquals(HighlightMetric.KM_HR, result.metric)
+        assertEquals(3, result.kmNumber)
+    }
+
+    @Test
     fun paceOutranksLongerDistance() {
         val current = workout(
             at(5, 15),

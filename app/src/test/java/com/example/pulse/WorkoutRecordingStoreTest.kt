@@ -31,6 +31,22 @@ class WorkoutRecordingStoreTest {
         encodeRecording(name, 1000, 2000, 1000, listOf(RecordedSample(0, hr, null, null, null)))
 
     @Test
+    fun importFilesWithValidationRejectsCorruptRecording() {
+        val store = store()
+        var thrown = false
+        try {
+            store.importFiles(listOf("bad.json" to "{broken"), commit = { })
+        } catch (_: IllegalArgumentException) {
+            thrown = true
+        }
+        assertTrue(thrown)
+        assertEquals(0, store.summaries().size)
+        // С validate=false вызывающий отвечает за проверку сам.
+        val added = store.importFiles(listOf("skip.json" to text("Пропуск", 100)), commit = { }, validate = false)
+        assertEquals(1, added)
+    }
+
+    @Test
     fun importAddsNewRecording() {
         val store = store()
         assertTrue(store.importFile("workout_20260101_120000_000.json", text("Из копии", 120)))

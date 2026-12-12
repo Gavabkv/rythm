@@ -51,6 +51,27 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun corruptPlansFileIsBackedUpAndReplacedWithSample() {
+        File(tmp.root, "workouts.json").writeText("{broken")
+        val repo = repo()
+        assertTrue(File(tmp.root, "workouts.json.bak").isFile)
+        assertEquals("{broken", File(tmp.root, "workouts.json.bak").readText())
+        assertEquals(1, repo.workouts.value.size)
+        assertTrue(File(tmp.root, "workouts.json").readText().contains("Интервальная тренировка"))
+    }
+
+    @Test
+    fun failedBackupCopyLeavesCorruptFileUntouched() {
+        File(tmp.root, "workouts.json").writeText("{broken")
+        val bakDir = File(tmp.root, "workouts.json.bak")
+        bakDir.mkdirs()
+        File(bakDir, "keep.txt").writeText("x")
+        val repo = repo()
+        assertEquals(1, repo.workouts.value.size)
+        assertEquals("{broken", File(tmp.root, "workouts.json").readText())
+    }
+
+    @Test
     fun awaitPersistedWaitsForDiskWrite() = runBlocking {
         val repo = repo()
         repo.save(Workout("idX", "Долговечная", listOf(WorkoutBlock(1, listOf(Interval("iX", "Бег", 60, null))))))

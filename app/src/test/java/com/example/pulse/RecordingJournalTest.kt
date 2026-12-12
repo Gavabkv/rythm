@@ -45,6 +45,20 @@ class RecordingJournalTest {
     }
 
     @Test
+    fun moveAccelWithoutSourceIsNoOp() {
+        val journalDir = File(File(tmp.root, "pending"), "5000")
+        val journal = RecordingJournal(journalDir)
+        journal.open("Тест", 5000, 1000)
+        val target = File(tmp.root, "out.accel.csv")
+        journal.moveAccelTo(target)
+        assertFalse(target.exists())
+        // Пустой файл акселерометра тоже не переносим.
+        File(journalDir, RecordingJournal.ACCEL_NAME).writeText("")
+        journal.moveAccelTo(target)
+        assertFalse(target.exists())
+    }
+
+    @Test
     fun recoversOrphanedJournal() {
         val store = store()
         val journalDir = File(store.pendingDir, "1000")

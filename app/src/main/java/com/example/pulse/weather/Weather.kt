@@ -54,7 +54,9 @@ object WeatherPolicy {
         accuracyM != null && accuracyM <= MAX_ACCURACY_M && nowMs >= nextAttemptMs
 }
 
-class WeatherClient {
+class WeatherClient(
+    private val httpGet: (String) -> String = { url -> defaultHttpGet(url) }
+) {
 
     suspend fun currentTemperature(lat: Double, lon: Double): Float? =
         withContext(Dispatchers.IO) {
@@ -63,18 +65,20 @@ class WeatherClient {
             }.getOrNull()
         }
 
-    private fun httpGet(url: String): String {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 5_000
-            connection.readTimeout = 5_000
-            connection.setRequestProperty("User-Agent", "Ritm/1.0")
-            if (connection.responseCode !in 200..299) {
-                throw IOException("HTTP ${connection.responseCode}")
+    private companion object {
+        fun defaultHttpGet(url: String): String {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            return try {
+                connection.connectTimeout = 5_000
+                connection.readTimeout = 5_000
+                connection.setRequestProperty("User-Agent", "Ritm/1.0")
+                if (connection.responseCode !in 200..299) {
+                    throw IOException("HTTP ${connection.responseCode}")
+                }
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
             }
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
         }
     }
 }

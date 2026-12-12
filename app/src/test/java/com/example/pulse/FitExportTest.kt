@@ -204,6 +204,31 @@ class FitExportTest {
         assertEquals(81L, lap[17])
     }
 
+    @Test
+    fun treadmillDistanceIntegratesSpeedWithoutGps() {
+        val samples = listOf(
+            RecordedSample(0, 120, null, null, 10f, 170, timestampMs = startedAt),
+            RecordedSample(1000, 120, null, null, 10f, 170, timestampMs = startedAt + 1000)
+        )
+        val records = parse(FitExport.toFit(recording(samples))!!)
+            .filter { it.first == 20 }.map { it.second }
+        assertEquals(2, records.size)
+        // Вторая запись: 10 км/ч за секунду = 2.78 м -> 278 см.
+        assertEquals(278L, records[1][5])
+    }
+
+    @Test
+    fun weightedAverageFallsBackToSimpleMeanWhenAllWeightsZero() {
+        val samples = listOf(
+            RecordedSample(0, 100, null, null, null, null, timestampMs = startedAt),
+            RecordedSample(0, 200, null, null, null, null, timestampMs = startedAt + 1000),
+            RecordedSample(0, 300, null, null, null, null, timestampMs = startedAt + 2000)
+        )
+        val rec = SavedRecording(File("zero.json"), "Ноль", startedAt, startedAt + 3000, 0L, samples)
+        val lap = parse(FitExport.toFit(rec)!!).first { it.first == 19 }.second
+        assertEquals(200L, lap[15])
+    }
+
     private fun definitions(bytes: ByteArray): List<Pair<Int, List<IntArray>>> {
         val byLocal = HashMap<Int, Pair<Int, List<IntArray>>>()
         val result = mutableListOf<Pair<Int, List<IntArray>>>()
