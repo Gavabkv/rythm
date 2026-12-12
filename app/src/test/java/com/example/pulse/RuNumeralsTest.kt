@@ -80,6 +80,26 @@ class RuNumeralsTest {
     }
 
     @Test
+    fun cardinalSpellsNominativeForms() {
+        assertEquals("ноль", RuNumerals.cardinal(0))
+        assertEquals("один", RuNumerals.cardinal(1))
+        assertEquals("шесть", RuNumerals.cardinal(6))
+        assertEquals("двенадцать", RuNumerals.cardinal(12))
+        assertEquals("двадцать один", RuNumerals.cardinal(21))
+        assertEquals("сто пятьдесят", RuNumerals.cardinal(150))
+        assertEquals("двести тридцать четыре", RuNumerals.cardinal(234))
+        assertEquals("одна", RuNumerals.cardinal(1, feminine = true))
+        assertEquals("две", RuNumerals.cardinal(2, feminine = true))
+        assertEquals("двадцать одна", RuNumerals.cardinal(21, feminine = true))
+        assertEquals("одну", RuNumerals.cardinal(1, feminine = true, accusativeFeminine = true))
+        assertEquals("двадцать одну", RuNumerals.cardinal(21, feminine = true, accusativeFeminine = true))
+        assertEquals("сто одну", RuNumerals.cardinal(101, feminine = true, accusativeFeminine = true))
+        // Вне 0..999 — цифры, TTS прочитает сам.
+        assertEquals("1000", RuNumerals.cardinal(1000))
+        assertEquals("-3", RuNumerals.cardinal(-3))
+    }
+
+    @Test
     fun outOfRangeThrows() {
         assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(0) }
         assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(100) }

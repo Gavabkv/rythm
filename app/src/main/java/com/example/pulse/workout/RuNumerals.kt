@@ -35,6 +35,48 @@ object RuNumerals {
         }
     }
 
+    private val unitsMasculine = listOf("", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять")
+    private val unitsFeminine = listOf("", "одна", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять")
+    private val unitsFeminineAccusative = listOf("", "одну", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять")
+    private val teensCardinal = listOf(
+        "десять", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать",
+        "пятнадцать", "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать"
+    )
+    private val tensCardinalPlain = listOf(
+        "", "", "двадцать", "тридцать", "сорок", "пятьдесят",
+        "шестьдесят", "семьдесят", "восемьдесят", "девяносто"
+    )
+    private val hundredsCardinal = listOf(
+        "", "сто", "двести", "триста", "четыреста", "пятьсот",
+        "шестьсот", "семьсот", "восемьсот", "девятьсот"
+    )
+
+    /**
+     * Количественное числительное именительного падежа (0..999) словами: «шесть», «сто пятьдесят».
+     * Вне диапазона возвращаем цифры — TTS прочитает их сам, а память на километры >999 не рассчитываем.
+     * Для темпа («составил … минуту») женский винительный падеж: «одну» вместо «одна».
+     */
+    fun cardinal(n: Int, feminine: Boolean = false, accusativeFeminine: Boolean = false): String {
+        if (n !in 0..999) return n.toString()
+        if (n == 0) return "ноль"
+        val units = when {
+            accusativeFeminine -> unitsFeminineAccusative
+            feminine -> unitsFeminine
+            else -> unitsMasculine
+        }
+        val parts = mutableListOf<String>()
+        val hundreds = n / 100
+        val rest = n % 100
+        if (hundreds > 0) parts += hundredsCardinal[hundreds]
+        if (rest in 10..19) {
+            parts += teensCardinal[rest - 10]
+        } else {
+            if (rest / 10 > 0) parts += tensCardinalPlain[rest / 10]
+            if (rest % 10 > 0) parts += units[rest % 10]
+        }
+        return parts.joinToString(" ")
+    }
+
     fun ordinal(n: Int): String {
         require(n in 1..99) { "ordinal expects 1..99" }
         if (n < 10) return unitsOrdinal[n]

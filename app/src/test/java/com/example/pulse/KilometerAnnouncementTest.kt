@@ -19,8 +19,8 @@ class KilometerAnnouncementTest {
     @Test
     fun allMetricsAreSpokenInDistancePaceHrOrder() {
         assertEquals(
-            "Общее расстояние 2 километра. Средний темп за последний километр составил 6 минут 0 секунд на километр. " +
-                "Средний пульс за последний километр 150 ударов в минуту.",
+            "Общее расстояние два километра. Средний темп за последний километр составил шесть минут ноль секунд на километр. " +
+                "Средний пульс за последний километр сто пятьдесят ударов в минуту.",
             kilometerAnnouncement(split(2), listOf(split(1)), all)
         )
     }
@@ -41,7 +41,7 @@ class KilometerAnnouncementTest {
     @Test
     fun hrCanBeAnnouncedWithoutPaceData() {
         assertEquals(
-            "Средний пульс за последний километр 140 ударов в минуту.",
+            "Средний пульс за последний километр сто сорок ударов в минуту.",
             kilometerAnnouncement(split(2, pace = null, hr = 140), listOf(split(1)),
                 KilometerAnnouncementConfig(paceEnabled = false, hrEnabled = true))
         )
@@ -49,14 +49,14 @@ class KilometerAnnouncementTest {
 
     @Test
     fun distanceCanBeAnnouncedWithoutSensorValues() {
-        assertEquals("Общее расстояние 1 километр.",
+        assertEquals("Общее расстояние один километр.",
             kilometerAnnouncement(split(1, null, null), emptyList(),
                 KilometerAnnouncementConfig(paceEnabled = false, distanceEnabled = true)))
     }
 
     @Test
     fun missingMetricsAreNotInvented() {
-        assertEquals("Общее расстояние 3 километра.",
+        assertEquals("Общее расстояние три километра.",
             kilometerAnnouncement(split(3, null, null), listOf(split(1), split(2)), all))
     }
 
@@ -64,8 +64,8 @@ class KilometerAnnouncementTest {
     fun firstKilometerAnnouncesAllSelectedMetricsWithoutRecords() {
         val text = requireNotNull(kilometerAnnouncement(split(1), emptyList(), all.copy(recordsEnabled = true)))
         assertEquals(
-            "Общее расстояние 1 километр. Средний темп за последний километр составил 6 минут 0 секунд на километр. " +
-                "Средний пульс за последний километр 150 ударов в минуту.",
+            "Общее расстояние один километр. Средний темп за последний километр составил шесть минут ноль секунд на километр. " +
+                "Средний пульс за последний километр сто пятьдесят ударов в минуту.",
             text
         )
         assertFalse(text.contains("лучший"))
@@ -74,7 +74,7 @@ class KilometerAnnouncementTest {
     @Test
     fun firstKilometerCanAnnounceOnlyPaceWithRecordsEnabled() {
         assertEquals(
-            "Средний темп за последний километр составил 6 минут 0 секунд на километр.",
+            "Средний темп за последний километр составил шесть минут ноль секунд на километр.",
             kilometerAnnouncement(split(1), emptyList(), KilometerAnnouncementConfig(recordsEnabled = true))
         )
     }
@@ -82,7 +82,7 @@ class KilometerAnnouncementTest {
     @Test
     fun firstKilometerCanAnnounceOnlyHrWithRecordsEnabled() {
         assertEquals(
-            "Средний пульс за последний километр 150 ударов в минуту.",
+            "Средний пульс за последний километр сто пятьдесят ударов в минуту.",
             kilometerAnnouncement(split(1), emptyList(),
                 KilometerAnnouncementConfig(paceEnabled = false, hrEnabled = true, recordsEnabled = true))
         )
@@ -91,7 +91,7 @@ class KilometerAnnouncementTest {
     @Test
     fun firstKilometerCanAnnounceOnlyDistanceWithRecordsEnabled() {
         assertEquals(
-            "Общее расстояние 1 километр.",
+            "Общее расстояние один километр.",
             kilometerAnnouncement(split(1, null, null), emptyList(),
                 KilometerAnnouncementConfig(paceEnabled = false, distanceEnabled = true, recordsEnabled = true))
         )
@@ -154,9 +154,30 @@ class KilometerAnnouncementTest {
     @Test
     fun distanceWordsHandleRussianPluralForms() {
         val config = KilometerAnnouncementConfig(paceEnabled = false, distanceEnabled = true)
-        for ((number, word) in listOf(1 to "километр", 2 to "километра", 5 to "километров",
-            11 to "километров", 21 to "километр", 22 to "километра")) {
-            assertEquals("Общее расстояние $number $word.", kilometerAnnouncement(split(number), emptyList(), config))
+        for ((number, phrase) in listOf(
+            1 to "один километр", 2 to "два километра", 5 to "пять километров",
+            6 to "шесть километров", 11 to "одиннадцать километров",
+            21 to "двадцать один километр", 22 to "двадцать два километра",
+            101 to "сто один километр", 111 to "сто одиннадцать километров"
+        )) {
+            assertEquals("Общее расстояние $phrase.", kilometerAnnouncement(split(number), emptyList(), config))
         }
+    }
+
+    @Test
+    fun paceMinutesAndSecondsUseAccusativeWordForms() {
+        val paceOnly = KilometerAnnouncementConfig()
+        assertEquals(
+            "Средний темп за последний километр составил одну минуту одну секунду на километр.",
+            kilometerAnnouncement(split(1, pace = 61), emptyList(), paceOnly)
+        )
+        assertEquals(
+            "Средний темп за последний километр составил две минуты пять секунд на километр.",
+            kilometerAnnouncement(split(1, pace = 125), emptyList(), paceOnly)
+        )
+        assertEquals(
+            "Средний темп за последний километр составил двадцать одну минуту ноль секунд на километр.",
+            kilometerAnnouncement(split(1, pace = 1260), emptyList(), paceOnly)
+        )
     }
 }
