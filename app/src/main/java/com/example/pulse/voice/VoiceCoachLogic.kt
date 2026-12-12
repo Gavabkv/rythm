@@ -3,6 +3,7 @@ package com.example.pulse.voice
 import com.example.pulse.workout.Goal
 import com.example.pulse.workout.GuidanceKind
 import com.example.pulse.workout.PaceFormat
+import com.example.pulse.workout.goalDeviationPercent
 
 data class VoiceCoachConfig(
     val fasterWord: String = "быстрее",
@@ -41,7 +42,7 @@ class VoiceCoachLogic(
         val elapsedMs = nowMs - since
         if (elapsedMs < cfg.startDelaySec * 1000L) return null
         val last = lastSpokenAt
-        if (last != null && nowMs - last < cfg.repeatSec * 1000L) return null
+        if (last != null && nowMs - last < effectiveRepeatMs(cfg, goal, bpm, paceSecPerKm, speedKmh)) return null
         lastSpokenAt = nowMs
         val word = pickWord(if (kind == GuidanceKind.TOO_FAST) cfg.slowerWord else cfg.fasterWord)
         val number = spokenNumber(cfg, elapsedMs, kind, goal, bpm, paceSecPerKm, speedKmh)
@@ -54,6 +55,28 @@ class VoiceCoachLogic(
             else -> "$word. $valuePart"
         }
         return phrase?.ifBlank { null }
+    }
+
+    /**
+     * Близко к границе цели подсказки повторяются чаще: отклонение <2% — вдвое чаще,
+     * 2–3% — в полтора раза, дальше — частота из настроек. Первая подсказка и задержки
+     * значения/границы не ускоряются.
+     */
+    private fun effectiveRepeatMs(
+        cfg: VoiceCoachConfig,
+        goal: Goal?,
+        bpm: Int?,
+        paceSecPerKm: Int?,
+        speedKmh: Float?
+    ): Long {
+        val deviation = goalDeviationPercent(goal, bpm, paceSecPerKm, speedKmh)
+        val multiplier = when {
+            deviation == null -> 1.0
+            deviation < 2.0 -> 2.0
+            deviation < 3.0 -> 1.5
+            else -> 1.0
+        }
+        return (cfg.repeatSec * 1000L / multiplier).toLong()
     }
 
     private fun pickWord(raw: String): String = pickRandomWord(raw)

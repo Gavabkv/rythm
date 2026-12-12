@@ -54,6 +54,51 @@ class VoiceCoachLogicTest {
     }
 
     @Test
+    fun nearBoundaryRepeatsTwiceAsOften() {
+        // 152 при потолке 150 — отклонение 1,33%: повторы каждые 5 с вместо 10.
+        val logic = VoiceCoachLogic()
+        val spoken = tickSeconds(logic, 0, 40, GuidanceKind.TOO_FAST, hrGoal, bpm = 152)
+        assertEquals(listOf(20, 25, 30, 35, 40), spoken)
+    }
+
+    @Test
+    fun twoPercentDeviationRepeatsOneAndHalfTimesAsOften() {
+        // 154 при потолке 150 — отклонение 2,67%: интервал 10/1.5 ≈ 6,7 с.
+        val logic = VoiceCoachLogic()
+        val spoken = tickSeconds(logic, 0, 45, GuidanceKind.TOO_FAST, hrGoal, bpm = 154)
+        assertEquals(listOf(20, 27, 34, 41), spoken)
+    }
+
+    @Test
+    fun exactlyTwoAndExactlyThreePercentBoundaries() {
+        val goal = Goal.HeartRate(180, 200)
+        // 204 — ровно +2.0% от потолка 200: нижняя граница диапазона ×1.5.
+        val atTwo = VoiceCoachLogic()
+        assertEquals(
+            listOf(20, 27, 34),
+            tickSeconds(atTwo, 0, 35, GuidanceKind.TOO_FAST, goal, bpm = 204)
+        )
+        // 206 — ровно +3.0%: частота из настроек.
+        val atThree = VoiceCoachLogic()
+        assertEquals(
+            listOf(20, 30),
+            tickSeconds(atThree, 0, 35, GuidanceKind.TOO_FAST, goal, bpm = 206)
+        )
+    }
+
+    @Test
+    fun repeatSpeedFollowsCurrentDeviationMidEpisode() {
+        val logic = VoiceCoachLogic()
+        assertEquals(
+            listOf(20),
+            tickSeconds(logic, 0, 20, GuidanceKind.TOO_FAST, hrGoal, bpm = 160)
+        )
+        // Подошли вплотную к цели (151 — отклонение 0,67%): следующий повтор уже через 5 с.
+        val spoken = tickSeconds(logic, 21, 30, GuidanceKind.TOO_FAST, hrGoal, bpm = 151)
+        assertEquals(listOf(25, 30), spoken)
+    }
+
+    @Test
     fun phraseDependsOnDirection() {
         val logic = VoiceCoachLogic()
         tickSeconds(logic, 0, 19, GuidanceKind.TOO_FAST, hrGoal, bpm = 160)

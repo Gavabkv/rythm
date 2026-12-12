@@ -3,6 +3,44 @@ package com.example.pulse.workout
 enum class GuidanceKind { IN_ZONE, TOO_SLOW, TOO_FAST, NO_DATA, INFO }
 
 /**
+ * Отклонение текущего значения от ближайшей границы цели в процентах от этой границы:
+ * пульс 152 при цели до 150 — это 1,33%. Внутри цели — 0, без данных — null.
+ */
+fun goalDeviationPercent(
+    goal: Goal?,
+    bpm: Int?,
+    paceSecPerKm: Int?,
+    speedKmh: Float?
+): Double? = when (goal) {
+    is Goal.HeartRate -> {
+        val v = bpm?.takeIf { it >= 0 } ?: return null
+        when {
+            v < goal.minBpm -> (goal.minBpm - v) * 100.0 / goal.minBpm
+            v > goal.maxBpm -> (v - goal.maxBpm) * 100.0 / goal.maxBpm
+            else -> 0.0
+        }
+    }
+    is Goal.Pace -> {
+        val v = paceSecPerKm?.takeIf { it > 0 } ?: return null
+        when {
+            v < goal.minSecPerKm -> (goal.minSecPerKm - v) * 100.0 / goal.minSecPerKm
+            v > goal.maxSecPerKm -> (v - goal.maxSecPerKm) * 100.0 / goal.maxSecPerKm
+            else -> 0.0
+        }
+    }
+    is Goal.Speed -> {
+        val v = speedKmh?.takeIf { it.isFinite() && it >= 0f } ?: return null
+        when {
+            v < goal.minKmh && goal.minKmh > 0f -> (goal.minKmh - v) * 100.0 / goal.minKmh
+            v > goal.maxKmh && goal.maxKmh > 0f -> (v - goal.maxKmh) * 100.0 / goal.maxKmh
+            v < goal.minKmh || v > goal.maxKmh -> null
+            else -> 0.0
+        }
+    }
+    null -> null
+}
+
+/**
  * Фраза цели для анонса старта/смены интервала: «Текущий пульс 162, а цель 130–135» —
  * сразу слышно, насколько человек сейчас вне цели. Если текущего значения нет
  * (датчик молчит, GPS ещё не поймал), остаётся прежняя формулировка без префикса.

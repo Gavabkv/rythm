@@ -3,8 +3,10 @@ package com.example.pulse
 import com.example.pulse.workout.Goal
 import com.example.pulse.workout.GuidanceKind
 import com.example.pulse.workout.WorkoutGuidance
+import com.example.pulse.workout.goalDeviationPercent
 import com.example.pulse.workout.intervalGoalAnnouncement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WorkoutGuidanceTest {
@@ -12,6 +14,23 @@ class WorkoutGuidanceTest {
     private val hrGoal = Goal.HeartRate(130, 150)
     private val paceGoal = Goal.Pace(300, 360)
     private val speedGoal = Goal.Speed(8f, 10f)
+
+    @Test
+    fun deviationPercentFromNearestBoundary() {
+        // Пульс выше потолка 150: 152 — 1,33%, 165 — 10%.
+        assertEquals(1.3333, goalDeviationPercent(hrGoal, 152, null, null)!!, 0.01)
+        assertEquals(10.0, goalDeviationPercent(hrGoal, 165, null, null)!!, 0.01)
+        // Ниже нижней границы 130: 120 — 7,7% от 130.
+        assertEquals(7.692, goalDeviationPercent(hrGoal, 120, null, null)!!, 0.01)
+        // Внутри цели — ноль, без данных — null.
+        assertEquals(0.0, goalDeviationPercent(hrGoal, 140, null, null)!!, 0.01)
+        assertNull(goalDeviationPercent(hrGoal, null, null, null))
+        // Темп: медленнее потолка 360 на 6 сек — 1,67%.
+        assertEquals(1.6667, goalDeviationPercent(paceGoal, null, 366, null)!!, 0.01)
+        // Скорость: ниже нижней границы 8 на 0,4 — 5%.
+        assertEquals(5.0, goalDeviationPercent(speedGoal, null, null, 7.6f)!!, 0.01)
+        assertNull(goalDeviationPercent(speedGoal, null, null, Float.NaN))
+    }
 
     @Test
     fun intervalAnnouncementPrefixesCurrentHeartRate() {
