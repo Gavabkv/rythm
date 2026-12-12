@@ -868,7 +868,11 @@ private fun BackgroundWorkSettings() {
     if (!notificationsGranted) {
         Spacer(Modifier.height(8.dp))
         Button(
-            onClick = { notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            onClick = {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.ui_razreshit_uvedomleniya)) }
         Spacer(Modifier.height(8.dp))
@@ -1270,8 +1274,8 @@ private fun AboutSettings(viewModel: PulseViewModel) {
     val versionName = remember {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
     }
-    var versionTaps by rememberSaveable { mutableStateOf(0) }
-    var lastVersionTapAt by rememberSaveable { mutableStateOf(0L) }
+    var versionTaps by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var lastVersionTapAt by rememberSaveable { androidx.compose.runtime.mutableLongStateOf(0L) }
     if (demoUnlocked) {
         SettingSwitch(
             title = "Демо-режим без датчика",

@@ -114,7 +114,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
         }
     }
 
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val settingsStateHolder = rememberSaveableStateHolder()
 
     var pendingQuickStart by rememberSaveable { mutableStateOf(false) }

@@ -1,7 +1,6 @@
 package com.example.pulse.service
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,10 +74,9 @@ class WorkoutService : Service() {
             val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pulse:workout")
         }
-        // Лок живёт ровно столько, сколько идёт тренировка, и снимается в onDestroy.
-        @SuppressLint("WakelockTimeout")
-        val lock = wakeLock
-        if (lock != null && !lock.isHeld) lock.acquire()
+        // Лок живёт, пока идёт тренировка: берём с таймаутом и продлеваем в цикле обновлений,
+        // чтобы зависший сервис не держал WakeLock вечно.
+        refreshWakeLock()
         startUpdates(engine)
         return START_STICKY
     }
@@ -90,6 +88,17 @@ class WorkoutService : Service() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun refreshWakeLock() {
+        val lock = wakeLock ?: return
+        if (!lock.isHeld) {
+            try {
+                lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+            } catch (_: Exception) {
+                // Двойной acquire при гонке остановки — не фатально.
+            }
+        }
     }
 
     // Отписка от уведомления до stopSelf: иначе последний notify может «пережить» сервис.
@@ -113,6 +122,7 @@ class WorkoutService : Service() {
                     break
                 }
                 updateNotification(engine)
+                refreshWakeLock()
                 delay(1000)
             }
         }
@@ -205,6 +215,7 @@ class WorkoutService : Service() {
         private const val ACTION_FINISH = "com.example.pulse.action.FINISH"
         private const val REQUEST_TOGGLE = 10
         private const val REQUEST_FINISH = 11
+        private const val WAKE_LOCK_TIMEOUT_MS = 12L * 60 * 60 * 1000
 
         fun start(context: Context) {
             val hasLocation = ContextCompat.checkSelfPermission(

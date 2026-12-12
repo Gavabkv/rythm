@@ -8,6 +8,7 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +37,9 @@ jobs:
       - name: Assemble debug
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Assemble release
+        run: ./gradlew assembleRelease --no-daemon
+
       # Instrumented tests on an emulator (needs KVM on Linux runners)
       - name: Enable KVM
         run: |
@@ -60,3 +64,4 @@ jobs:
             app/build/reports/tests
             app/build/reports/androidTests
             app/build/reports/lint-results-debug.html
+            app/build/reports/kover/**

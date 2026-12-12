@@ -429,7 +429,7 @@ private fun HistoryDetail(
     var capturing by remember(rec) { mutableStateOf(false) }
     var showDeleteDialog by remember(rec) { mutableStateOf(false) }
     var mapView by remember(rec) { mutableStateOf<MapView?>(null) }
-    var contentWidthPx by remember(rec) { mutableStateOf(0) }
+    var contentWidthPx by remember(rec) { androidx.compose.runtime.mutableIntStateOf(0) }
 
     val track = derivedData.track
     val speedTrack = derivedData.speedTrack

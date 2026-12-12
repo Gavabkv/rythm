@@ -1,5 +1,6 @@
 package com.example.pulse.settings
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.example.pulse.location.GpsQualityConfig
 import com.example.pulse.voice.VoiceCoachConfig
@@ -533,6 +534,7 @@ class AppSettings(context: Context) {
         _gpxExportSpeed.value = value
     }
 
+    @SuppressLint("ApplySharedPref")
     fun rememberDevice(address: String, name: String) {
         // commit(): адрес переподключения не должен теряться при убийстве процесса сразу после записи.
         prefs.edit()
@@ -541,6 +543,7 @@ class AppSettings(context: Context) {
             .commit()
     }
 
+    @SuppressLint("ApplySharedPref")
     fun forgetDevice() {
         prefs.edit()
             .remove(KEY_DEVICE_ADDRESS)
