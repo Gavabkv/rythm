@@ -132,6 +132,27 @@ class DisplacementSpeedEstimatorTest {
     }
 
     @Test
+    fun nonFiniteInputsHoldLastSpeedInsteadOfPoisoning() {
+        val est = DisplacementSpeedEstimator()
+        est.seed(2f)
+        // NaN-сид не должен отравить удерживаемую скорость.
+        est.seed(Float.NaN)
+        val afterBadSeed = est.estimate(dtSec = 1f, distanceM = 0f, accuracyM = 5f, dopplerMps = null)
+        assertEquals(0f, afterBadSeed.speedMps, 0.001f)
+
+        est.seed(2f)
+        val nanDt = est.estimate(dtSec = Float.NaN, distanceM = 5f, accuracyM = 5f, dopplerMps = null)
+        assertEquals(2f, nanDt.speedMps, 0.001f)
+        assertTrue(!nanDt.resetAnchor)
+        val nanDist = est.estimate(dtSec = 1f, distanceM = Float.NaN, accuracyM = 5f, dopplerMps = null)
+        assertEquals(2f, nanDist.speedMps, 0.001f)
+        val negDt = est.estimate(dtSec = -1f, distanceM = 5f, accuracyM = Float.NaN, dopplerMps = Float.NaN)
+        assertEquals(2f, negDt.speedMps, 0.001f)
+        val zeroDt = est.estimate(dtSec = 0f, distanceM = 5f, accuracyM = 5f, dopplerMps = null)
+        assertEquals(2f, zeroDt.speedMps, 0.001f)
+    }
+
+    @Test
     fun speedIsCappedAtPlausibleMaximum() {
         val est = DisplacementSpeedEstimator()
         val fix = est.estimate(dtSec = 1f, distanceM = 200f, accuracyM = 5f, dopplerMps = null)

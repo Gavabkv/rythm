@@ -52,7 +52,11 @@ class DistanceAccumulator {
      * признана выбросом или её смещение меньше порога шума).
      */
     fun onFix(latitude: Double, longitude: Double, accuracyM: Float?, timestampMs: Long): Double {
-        if (!latitude.isFinite() || !longitude.isFinite()) return 0.0
+        if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+            !longitude.isFinite() || longitude !in -180.0..180.0
+        ) {
+            return 0.0
+        }
         if (accuracyM != null && accuracyM > MAX_ACCURACY_M) {
             // Пока точность плохая, путь неизвестен: новый участок начнётся
             // с первой надёжной точки, а не растянется через весь разрыв.

@@ -16,11 +16,17 @@ class DisplacementSpeedEstimator {
     }
 
     fun seed(mps: Float) {
-        heldMps = mps.coerceIn(0f, MAX_PLAUSIBLE_MPS)
+        heldMps = if (mps.isFinite()) mps.coerceIn(0f, MAX_PLAUSIBLE_MPS) else 0f
     }
 
     fun estimate(dtSec: Float, distanceM: Float, accuracyM: Float?, dopplerMps: Float?): SpeedFix {
-        val acc = (accuracyM ?: DEFAULT_ACCURACY_M).coerceAtLeast(MIN_ACCURACY_M)
+        // Неконечный/отрицательный вход не должен отравлять удерживаемую скорость:
+        // NaN в heldMps возвращался бы во всех следующих замерах.
+        if (!dtSec.isFinite() || dtSec < 0f || !distanceM.isFinite() || distanceM < 0f) {
+            return SpeedFix(heldMps.takeIf { it.isFinite() } ?: 0f, false)
+        }
+        val acc = (accuracyM?.takeIf { it.isFinite() } ?: DEFAULT_ACCURACY_M).coerceAtLeast(MIN_ACCURACY_M)
+        val safeDoppler = dopplerMps?.takeIf { it.isFinite() && it >= 0f }
         val gate = if (stationary) maxOf(acc, RESUME_GATE_M) else acc
         val speed: Float
         val resetAnchor: Boolean
@@ -31,12 +37,12 @@ class DisplacementSpeedEstimator {
                 resetAnchor = true
             }
             distanceM > gate && dtSec >= MIN_BASELINE_S &&
-                !(stationary && dopplerMps != null && dopplerMps < DOPPLER_STOP_MPS) -> {
+                !(stationary && safeDoppler != null && safeDoppler < DOPPLER_STOP_MPS) -> {
                 speed = distanceM / dtSec
                 stationary = false
                 resetAnchor = true
             }
-            dopplerMps != null && dopplerMps < DOPPLER_STOP_MPS &&
+            safeDoppler != null && safeDoppler < DOPPLER_STOP_MPS &&
                 distanceM <= minOf(acc, STOP_DISPLACEMENT_M) -> {
                 speed = 0f
                 stationary = true

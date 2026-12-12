@@ -138,6 +138,18 @@ class DistanceAccumulatorTest {
     }
 
     @Test
+    fun outOfRangeAndNonFiniteCoordinatesAreIgnored() {
+        val acc = DistanceAccumulator()
+        acc.onFix(55.7, 37.6, null, 0)
+        assertEquals(0.0, acc.onFix(999.0, 37.6, null, 1000), 1e-9)
+        assertEquals(0.0, acc.onFix(55.7, Double.NaN, null, 2000), 1e-9)
+        assertEquals(0.0, acc.onFix(Double.POSITIVE_INFINITY, 37.6, null, 3000), 1e-9)
+        // Якорь остался на месте: следующее валидное смещение считается от него.
+        assertEquals(10.0, acc.onFix(north(55.7, 10.0), 37.6, null, 4000), 1e-6)
+        assertEquals(10.0, acc.totalMeters, 1e-6)
+    }
+
+    @Test
     fun haversineMatchesKnownDistance() {
         // 0.001° по меридиану — это 111.19 м.
         assertEquals(111.19, DistanceAccumulator.haversineMeters(55.7, 37.6, 55.701, 37.6), 0.01)

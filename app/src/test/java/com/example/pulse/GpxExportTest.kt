@@ -87,6 +87,25 @@ class GpxExportTest {
     }
 
     @Test
+    fun producesWellFormedXmlParseableByRealParser() {
+        val samples = listOf(
+            RecordedSample(0, 120, 55.7, 37.6, 10f, 160, timestampMs = 60_000, tempC = 18.5f, altitudeM = 100f),
+            RecordedSample(1000, 130, 55.7001, 37.6001, 11f, 162, timestampMs = 61_000)
+        )
+        val gpx = GpxExport.toGpx(recording(samples))!!
+        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = false }
+            .newDocumentBuilder()
+            .parse(java.io.ByteArrayInputStream(gpx.toByteArray(Charsets.UTF_8)))
+        assertEquals("gpx", doc.documentElement.tagName)
+        assertEquals(1, doc.getElementsByTagName("trkseg").length)
+        assertEquals(2, doc.getElementsByTagName("trkpt").length)
+        // Экранированное имя трека парсер отдаёт обратно как исходный текст.
+        val name = doc.getElementsByTagName("name").item(0).textContent
+        assertTrue(name.contains("& <"))
+    }
+
+    @Test
     fun pointWithoutSensorsHasNoExtensions() {
         val gpx = GpxExport.toGpx(
             recording(listOf(RecordedSample(0, null, 55.7, 37.6, null, null)))

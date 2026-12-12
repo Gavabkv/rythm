@@ -50,6 +50,6 @@ class StepDetectorTest {
     fun refractoryPeriodLimitsStepRate() {
         val detector = StepDetector()
         val steps = feedSine(detector, freqHz = 10.0, amplitude = 3f, durationMs = 5_000L)
-        assertTrue("expected at most 4 steps/s, got $steps in 5s", steps in 1..20)
+        assertTrue("expected at most 4 steps/s, got $steps in 5s", steps in 12..20)
     }
 }
