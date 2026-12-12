@@ -85,10 +85,25 @@ class WorkoutRepositoryTest {
         val before = repo.workouts.value.size
         assertNull(repo.importWorkoutsJson("{broken"))
         assertEquals(before, repo.workouts.value.size)
-        assertEquals(
-            listOf("Один блок"),
-            repo.importWorkoutsJson("""{"id":"x","name":"Один блок","blocks":[]}""")
-        )
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Один блок","blocks":[]}"""))
+    }
+
+    @Test
+    fun importRejectsSemanticallyInvalidPlans() {
+        val repo = repo()
+        val before = repo.workouts.value.size
+        // Пустые интервалы.
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Пустой","blocks":[{"repeat":1,"intervals":[]}]}"""))
+        // repeat вне 1..99.
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Повторы","blocks":[{"repeat":100,"intervals":[{"id":"i","name":"Бег","durationSeconds":60}]}]}"""))
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Повторы0","blocks":[{"repeat":0,"intervals":[{"id":"i","name":"Бег","durationSeconds":60}]}]}"""))
+        // Отрицательная длительность.
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Минус","blocks":[{"repeat":1,"intervals":[{"id":"i","name":"Бег","durationSeconds":-5}]}]}"""))
+        // Инвертированная пульсовая цель.
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Цель","blocks":[{"repeat":1,"intervals":[{"id":"i","name":"Бег","goal":{"type":"hr","min":150,"max":120}}]}]}"""))
+        // Скорость с бесконечной границей.
+        assertNull(repo.importWorkoutsJson("""{"id":"x","name":"Скорость","blocks":[{"repeat":1,"intervals":[{"id":"i","name":"Бег","goal":{"type":"speed","min":1e999,"max":10}}]}]}"""))
+        assertEquals(before, repo.workouts.value.size)
     }
 
     @Test

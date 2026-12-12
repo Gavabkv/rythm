@@ -853,7 +853,7 @@ private fun buildWorkout(
                 2 -> {
                     val min = draft.speedFrom.replace(',', '.').toFloatOrNull()
                     val max = draft.speedTo.replace(',', '.').toFloatOrNull()
-                    if (min == null || max == null || min <= 0f || max > 60f || min > max) {
+                    if (min == null || max == null || !min.isFinite() || !max.isFinite() || min <= 0f || max > 60f || min > max) {
                         return null to "$label: некорректный диапазон скорости (км/ч, от ≤ до)."
                     }
                     Goal.Speed(min, max)

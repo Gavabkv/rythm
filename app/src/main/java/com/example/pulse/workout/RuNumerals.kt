@@ -25,7 +25,7 @@ object RuNumerals {
     )
 
     fun ordinal(n: Int): String {
-        require(n >= 1) { "ordinal expects n >= 1" }
+        require(n in 1..99) { "ordinal expects 1..99" }
         if (n < 10) return unitsOrdinal[n]
         if (n < 20) return teensOrdinal[n - 10]
         val tens = n / 10
@@ -47,7 +47,7 @@ object RuNumerals {
     )
 
     fun cardinalGenitive(n: Int): String {
-        require(n >= 1) { "cardinalGenitive expects n >= 1" }
+        require(n in 1..99) { "cardinalGenitive expects 1..99" }
         if (n < 10) return unitsGenitive[n]
         if (n < 20) return teensGenitive[n - 10]
         val tens = n / 10

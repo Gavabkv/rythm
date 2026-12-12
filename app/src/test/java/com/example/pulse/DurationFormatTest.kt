@@ -25,6 +25,11 @@ class DurationFormatTest {
     }
 
     @Test
+    fun negativeInputIsClampedToZero() {
+        assertEquals("0 мин", durationText(-5000))
+    }
+
+    @Test
     fun overADayDropsSeconds() {
         val ms = (25 * 3600 + 30 * 60 + 15) * 1000L
         assertEquals("25:30", durationText(ms))

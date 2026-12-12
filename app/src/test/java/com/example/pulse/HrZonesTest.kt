@@ -84,6 +84,12 @@ class HrZonesTest {
     }
 
     @Test
+    fun manualRejectsNonNumericTokens() {
+        assertNull(HrZones.parseManual("90,100,110,120,130,140,150,160,170,abc"))
+        assertNull(HrZones.parseManual("90,100,110,120,130,140,150,160,170,180,190"))
+    }
+
+    @Test
     fun zoneTimesEmptyWithoutZones() {
         assertEquals(emptyList<Any>(), HrZones.zoneTimes(listOf(sample(0, 100)), emptyList(), 1000))
     }

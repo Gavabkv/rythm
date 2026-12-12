@@ -10,9 +10,15 @@ object PaceFormat {
     fun isValidGoalRange(minSecPerKm: Int, maxSecPerKm: Int): Boolean =
         minSecPerKm > 0 && maxSecPerKm <= MAX_GOAL_SEC_PER_KM && minSecPerKm <= maxSecPerKm
 
-    fun format(totalSeconds: Int): String = "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+    fun format(totalSeconds: Int): String {
+        val safe = totalSeconds.coerceAtLeast(0)
+        return "%d:%02d".format(safe / 60, safe % 60)
+    }
 
-    fun spoken(totalSeconds: Int): String = "%d %02d".format(totalSeconds / 60, totalSeconds % 60)
+    fun spoken(totalSeconds: Int): String {
+        val safe = totalSeconds.coerceAtLeast(0)
+        return "%d %02d".format(safe / 60, safe % 60)
+    }
 
     fun parse(text: String): Int? {
         val match = Regex("^(\\d{1,3}):([0-5]?\\d)$").matchEntire(text.trim()) ?: return null

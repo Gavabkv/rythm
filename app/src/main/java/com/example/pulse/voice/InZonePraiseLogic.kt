@@ -33,12 +33,12 @@ class InZonePraiseLogic(
         }
         val period = (nowMs - since) / PERIOD_MS
         if (period < 1 || period == lastPeriod) return null
-        lastPeriod = period
         val tail = when (goal) {
             is Goal.HeartRate -> averages().hr?.let { "ваш средний пульс был $it" }
             is Goal.Pace -> averages().paceSecPerKm?.let { "ваш средний темп был ${PaceFormat.spoken(it)}" }
             is Goal.Speed -> averages().speedKmh?.let { "ваша средняя скорость была ${spokenSpeed(it)}" }
         } ?: return null
+        lastPeriod = period
         val word = pickRandomWord(config().praiseWords)
         return if (word.isBlank()) "Последние 2 минуты $tail" else "$word, последние 2 минуты $tail"
     }

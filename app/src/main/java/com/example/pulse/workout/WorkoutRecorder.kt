@@ -60,17 +60,27 @@ fun encodeSample(sample: RecordedSample): JSONObject {
     return obj
 }
 
-fun decodeSample(obj: JSONObject): RecordedSample = RecordedSample(
-    elapsedMs = obj.getLong("t"),
-    hr = if (obj.has("hr")) obj.getInt("hr") else null,
-    latitude = if (obj.has("lat")) obj.getDouble("lat") else null,
-    longitude = if (obj.has("lon")) obj.getDouble("lon") else null,
-    speedKmh = if (obj.has("speedKmh")) obj.getDouble("speedKmh").toFloat() else null,
-    cadence = if (obj.has("cadence")) obj.getInt("cadence") else null,
-    timestampMs = if (obj.has("ts")) obj.getLong("ts") else null,
-    tempC = if (obj.has("tempC")) obj.getDouble("tempC").toFloat() else null,
-    altitudeM = if (obj.has("altM")) obj.getDouble("altM").toFloat() else null
-)
+fun decodeSample(obj: JSONObject): RecordedSample {
+    val elapsedMs = obj.getLong("t")
+    require(elapsedMs >= 0) { "Invalid sample elapsedMs" }
+    val hr = if (obj.has("hr")) obj.getInt("hr") else null
+    require(hr == null || hr in 0..255) { "Invalid sample hr" }
+    val latitude = if (obj.has("lat")) obj.getDouble("lat") else null
+    require(latitude == null || (latitude.isFinite() && latitude in -90.0..90.0)) { "Invalid latitude" }
+    val longitude = if (obj.has("lon")) obj.getDouble("lon") else null
+    require(longitude == null || (longitude.isFinite() && longitude in -180.0..180.0)) { "Invalid longitude" }
+    val speedKmh = if (obj.has("speedKmh")) obj.getDouble("speedKmh").toFloat() else null
+    require(speedKmh == null || (speedKmh.isFinite() && speedKmh >= 0f)) { "Invalid speedKmh" }
+    val cadence = if (obj.has("cadence")) obj.getInt("cadence") else null
+    require(cadence == null || cadence in 0..400) { "Invalid cadence" }
+    val timestampMs = if (obj.has("ts")) obj.getLong("ts") else null
+    require(timestampMs == null || timestampMs > 0) { "Invalid timestampMs" }
+    val tempC = if (obj.has("tempC")) obj.getDouble("tempC").toFloat() else null
+    require(tempC == null || (tempC.isFinite() && tempC in -90f..60f)) { "Invalid tempC" }
+    val altitudeM = if (obj.has("altM")) obj.getDouble("altM").toFloat() else null
+    require(altitudeM == null || (altitudeM.isFinite() && altitudeM in -500f..12000f)) { "Invalid altitudeM" }
+    return RecordedSample(elapsedMs, hr, latitude, longitude, speedKmh, cadence, timestampMs, tempC, altitudeM)
+}
 
 fun encodeRecording(
     workoutName: String,
@@ -99,12 +109,19 @@ fun decodeRecording(file: File, text: String): SavedRecording {
     for (i in 0 until array.length()) {
         samples.add(decodeSample(array.getJSONObject(i)))
     }
+    val startedAt = json.getLong("startedAt")
+    val finishedAt = json.getLong("finishedAt")
+    val periodMs = json.getLong("periodMs")
+    require(startedAt >= 0) { "Invalid startedAt" }
+    require(finishedAt >= startedAt) { "Invalid finishedAt" }
+    require(periodMs > 0) { "Invalid periodMs" }
+    require(samples.zipWithNext().all { (a, b) -> b.elapsedMs >= a.elapsedMs }) { "Samples not monotonic" }
     return SavedRecording(
         file = file,
         workoutName = json.getString("workout"),
-        startedAt = json.getLong("startedAt"),
-        finishedAt = json.getLong("finishedAt"),
-        periodMs = json.getLong("periodMs"),
+        startedAt = startedAt,
+        finishedAt = finishedAt,
+        periodMs = periodMs,
         samples = samples
     )
 }

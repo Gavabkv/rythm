@@ -17,6 +17,14 @@ class StepDetector(
 
     fun onSample(timestampMs: Long, x: Float, y: Float, z: Float): Boolean {
         val magnitude = sqrt(x * x + y * y + z * z)
+        if (!magnitude.isFinite()) {
+            filtered = Float.NaN
+            windowMax = Float.NEGATIVE_INFINITY
+            windowMin = Float.POSITIVE_INFINITY
+            aboveThreshold = false
+            lastSampleTime = timestampMs
+            return false
+        }
         val dt = if (lastSampleTime == Long.MIN_VALUE) {
             NOMINAL_PERIOD_MS
         } else {

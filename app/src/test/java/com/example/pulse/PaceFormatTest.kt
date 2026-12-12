@@ -66,6 +66,12 @@ class PaceFormatTest {
     }
 
     @Test
+    fun negativeValuesAreClampedToZero() {
+        assertEquals("0:00", PaceFormat.format(-90))
+        assertEquals("0 00", PaceFormat.spoken(-90))
+    }
+
+    @Test
     fun decimalSeparatorIsLocaleIndependent() {
         Locale.setDefault(Locale.GERMANY)
         assertEquals("5,6", PaceFormat.decimal(5.6, 1))

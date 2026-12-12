@@ -7,9 +7,10 @@ fun durationText(ms: Long): String {
 }
 
 fun durationTile(ms: Long): Pair<String, String?> {
-    val minutes = ms / 60_000
+    val safeMs = ms.coerceAtLeast(0)
+    val minutes = safeMs / 60_000
     if (minutes < 60) return minutes.toString() to "мин"
-    val totalSeconds = ms / 1000
+    val totalSeconds = safeMs / 1000
     val hours = totalSeconds / 3600
     val minutesInHour = totalSeconds % 3600 / 60
     return if (hours > 24) {

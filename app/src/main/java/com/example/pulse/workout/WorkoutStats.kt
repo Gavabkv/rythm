@@ -44,29 +44,34 @@ class WorkoutStats {
         private var movingSpeedSum = 0.0
 
         fun add(dtMs: Long, meters: Double, hr: Int?, cadence: Int?, speedMps: Float? = null) {
+            val safeMeters = if (meters.isFinite() && meters >= 0.0) meters else 0.0
+            val safeSpeed = speedMps?.takeIf { it.isFinite() && it >= 0f }
+            val safeHr = hr?.takeIf { it in 0..255 }
+            val safeCadence = cadence?.takeIf { it >= 0 }
+            if (dtMs <= 0) return
             elapsedMs += dtMs
-            distanceMeters += meters
+            distanceMeters += safeMeters
             // Скорость учитываем только на участках с реальным перемещением:
             // на стоянке датчик может продолжать отдавать прошлое значение.
-            if (speedMps != null && meters > 0) {
-                if (maxSpeedMps == null || speedMps > maxSpeedMps!!) maxSpeedMps = speedMps
-                if (speedMps >= MIN_MOVING_SPEED_MPS) {
+            if (safeSpeed != null && safeMeters > 0) {
+                if (maxSpeedMps == null || safeSpeed > maxSpeedMps!!) maxSpeedMps = safeSpeed
+                if (safeSpeed >= MIN_MOVING_SPEED_MPS) {
                     movingTimeMs += dtMs
-                    movingSpeedSum += speedMps.toDouble() * dtMs
+                    movingSpeedSum += safeSpeed.toDouble() * dtMs
                 }
             }
-            if (hr != null) {
-                hrSum += hr.toLong() * dtMs
+            if (safeHr != null) {
+                hrSum += safeHr.toLong() * dtMs
                 hrDurationMs += dtMs
             }
-            if (cadence != null) {
-                cadenceSum += cadence.toLong() * dtMs
+            if (safeCadence != null) {
+                cadenceSum += safeCadence.toLong() * dtMs
                 cadenceDurationMs += dtMs
                 // Шаги считаем только там, где они реально есть, и путь сопоставляем
                 // с тем же временем — иначе стоянка (дрейф GPS) завышает длину шага.
-                if (cadence > 0) {
-                    strideDistanceMeters += meters
-                    strideSteps += cadence * dtMs / 60_000.0
+                if (safeCadence > 0) {
+                    strideDistanceMeters += safeMeters
+                    strideSteps += safeCadence * dtMs / 60_000.0
                 }
             }
         }
@@ -74,9 +79,9 @@ class WorkoutStats {
         fun view(): SegmentView = SegmentView(
             distanceMeters = distanceMeters,
             elapsedMs = elapsedMs,
-            avgHr = if (hrDurationMs > 0) (hrSum / hrDurationMs).toInt() else null,
-            avgCadence = if (cadenceDurationMs > 0) (cadenceSum / cadenceDurationMs).toInt() else null,
-            avgPaceSecPerKm = if (distanceMeters >= MIN_PACE_DISTANCE_M) {
+            avgHr = if (hrDurationMs > 0) (hrSum.toDouble() / hrDurationMs).roundToInt() else null,
+            avgCadence = if (cadenceDurationMs > 0) (cadenceSum.toDouble() / cadenceDurationMs).roundToInt() else null,
+            avgPaceSecPerKm = if (elapsedMs > 0 && distanceMeters >= MIN_PACE_DISTANCE_M) {
                 (elapsedMs / distanceMeters).roundToInt()
             } else {
                 null
@@ -138,22 +143,25 @@ class WorkoutStats {
         if (prev == null) return
         val dtMs = nowMs - prev
         if (dtMs <= 0) return
-        val meters = meters?.coerceAtLeast(0.0)
-            ?: ((speedMps ?: 0f).toDouble() * dtMs / 1000.0)
-        total.add(dtMs, meters, hr, cadence, speedMps)
-        var distLeft = meters
+        val safeSpeed = speedMps?.takeIf { it.isFinite() && it >= 0f }
+        val safeHr = hr?.takeIf { it in 0..255 }
+        val safeCadence = cadence?.takeIf { it >= 0 }
+        val safeMeters = meters?.takeIf { it.isFinite() && it >= 0.0 }
+            ?: ((safeSpeed ?: 0f).toDouble() * dtMs / 1000.0)
+        total.add(dtMs, safeMeters, safeHr, safeCadence, safeSpeed)
+        var distLeft = safeMeters
         var timeLeft = dtMs
         while (distLeft >= KM_METERS - current.distanceMeters) {
             val room = KM_METERS - current.distanceMeters
             val takeTime = if (distLeft == room) timeLeft else (timeLeft * room / distLeft).toLong()
-            current.add(takeTime, room, hr, cadence, speedMps)
+            current.add(takeTime, room, safeHr, safeCadence, safeSpeed)
             splits.add(KmSplit(kmNumber, current.view()))
             kmNumber++
             current = Segment()
             distLeft -= room
             timeLeft -= takeTime
         }
-        current.add(timeLeft, distLeft, hr, cadence, speedMps)
+        current.add(timeLeft, distLeft, safeHr, safeCadence, safeSpeed)
     }
 
     fun snapshot(): WorkoutStatsSnapshot = WorkoutStatsSnapshot(

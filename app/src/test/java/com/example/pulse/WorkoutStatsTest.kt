@@ -349,4 +349,39 @@ class WorkoutStatsTest {
         assertEquals(stats.snapshot().total.avgHr, replay.total.avgHr)
         assertEquals(stats.snapshot().total.avgCadence, replay.total.avgCadence)
     }
+
+    @Test
+    fun infiniteMetersDoNotHangOrCreateSplits() {
+        val stats = WorkoutStats()
+        stats.onTick(0, 140, 160, 0.0)
+        stats.onTick(1000, 140, 160, Double.POSITIVE_INFINITY)
+        stats.onTick(2000, 140, 160, 5.0)
+        val snapshot = stats.snapshot()
+        assertEquals(0, snapshot.splits.size)
+        assertEquals(5.0, snapshot.total.distanceMeters, 1e-9)
+        assertEquals(140, snapshot.total.avgHr)
+    }
+
+    @Test
+    fun nanAndNegativeValuesAreIgnored() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(1000, -5, -10, Double.NaN, Float.NaN)
+        stats.onTick(2000, 150, 170, 5.0, 2f)
+        val snapshot = stats.snapshot()
+        assertEquals(5.0, snapshot.total.distanceMeters, 1e-9)
+        assertEquals(150, snapshot.total.avgHr)
+        assertEquals(170, snapshot.total.avgCadence)
+    }
+
+    @Test
+    fun fractionalAveragesAreRounded() {
+        val stats = WorkoutStats()
+        stats.onTick(0, null, null, 0.0)
+        stats.onTick(1000, 100, 100, 0.0)
+        stats.onTick(2000, 101, 102, 0.0)
+        // (100*1000 + 101*1000)/2000 = 100.5 -> 101; каденс 101.0 -> 101.
+        assertEquals(101, stats.snapshot().total.avgHr)
+        assertEquals(101, stats.snapshot().total.avgCadence)
+    }
 }

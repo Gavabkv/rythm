@@ -18,6 +18,13 @@ import java.util.UUID
 
 class WorkoutRepository(context: Context) {
 
+    private companion object {
+        const val MAX_REPEAT = 99
+        const val MAX_BLOCKS = 1000
+        const val MAX_INTERVALS_PER_BLOCK = 1000
+        const val MAX_TOTAL_INTERVALS = 10000
+    }
+
     private val file = File(context.filesDir, "workouts.json")
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -170,10 +177,13 @@ class WorkoutRepository(context: Context) {
             val obj = array.getJSONObject(i)
             val blocks = if (obj.has("blocks")) {
                 val blocksJson = obj.getJSONArray("blocks")
+                require(blocksJson.length() in 1..MAX_BLOCKS) { "Invalid blocks count" }
                 (0 until blocksJson.length()).map { j ->
                     val blockObj = blocksJson.getJSONObject(j)
+                    val repeat = blockObj.optInt("repeat", 1)
+                    require(repeat in 1..MAX_REPEAT) { "Invalid repeat" }
                     WorkoutBlock(
-                        repeat = blockObj.optInt("repeat", 1).coerceAtLeast(1),
+                        repeat = repeat,
                         intervals = decodeIntervals(blockObj.getJSONArray("intervals")),
                         excludedFromStats = blockObj.optBoolean("excludedFromStats", false)
                     )
@@ -181,25 +191,47 @@ class WorkoutRepository(context: Context) {
             } else {
                 listOf(WorkoutBlock(1, decodeIntervals(obj.getJSONArray("intervals"))))
             }
+            require(blocks.isNotEmpty()) { "Workout has no blocks" }
+            val totalIntervals = blocks.sumOf { it.repeat * it.intervals.size }
+            require(totalIntervals in 1..MAX_TOTAL_INTERVALS) { "Invalid total intervals" }
             Workout(obj.getString("id"), obj.getString("name"), blocks)
         }
     }
 
-    private fun decodeIntervals(intervalsJson: JSONArray): List<Interval> =
-        (0 until intervalsJson.length()).map { j ->
+    private fun decodeIntervals(intervalsJson: JSONArray): List<Interval> {
+        require(intervalsJson.length() in 1..MAX_INTERVALS_PER_BLOCK) { "Invalid intervals count" }
+        return (0 until intervalsJson.length()).map { j ->
             val intervalObj = intervalsJson.getJSONObject(j)
+            val durationSeconds = if (intervalObj.has("durationSeconds")) intervalObj.getInt("durationSeconds") else null
+            require(durationSeconds == null || durationSeconds > 0) { "Invalid durationSeconds" }
             Interval(
                 id = intervalObj.getString("id"),
                 name = intervalObj.getString("name"),
-                durationSeconds = if (intervalObj.has("durationSeconds")) intervalObj.getInt("durationSeconds") else null,
+                durationSeconds = durationSeconds,
                 goal = if (intervalObj.has("goal")) decodeGoal(intervalObj.getJSONObject("goal")) else null
             )
         }
+    }
 
     private fun decodeGoal(obj: JSONObject): Goal = when (obj.getString("type")) {
-        "hr" -> Goal.HeartRate(obj.getInt("min"), obj.getInt("max"))
-        "pace" -> Goal.Pace(obj.getInt("min"), obj.getInt("max"))
-        "speed" -> Goal.Speed(obj.getDouble("min").toFloat(), obj.getDouble("max").toFloat())
+        "hr" -> {
+            val min = obj.getInt("min")
+            val max = obj.getInt("max")
+            require(min in 30..230 && max in 30..230 && min <= max) { "Invalid HR goal" }
+            Goal.HeartRate(min, max)
+        }
+        "pace" -> {
+            val min = obj.getInt("min")
+            val max = obj.getInt("max")
+            require(PaceFormat.isValidGoalRange(min, max)) { "Invalid pace goal" }
+            Goal.Pace(min, max)
+        }
+        "speed" -> {
+            val min = obj.getDouble("min").toFloat()
+            val max = obj.getDouble("max").toFloat()
+            require(min.isFinite() && max.isFinite() && min > 0f && max <= 60f && min <= max) { "Invalid speed goal" }
+            Goal.Speed(min, max)
+        }
         else -> throw IllegalArgumentException("Unknown goal type")
     }
 

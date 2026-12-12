@@ -33,8 +33,9 @@ object HrZones {
 
     fun parseManual(text: String?): List<HrZone>? {
         if (text.isNullOrBlank()) return null
-        val values = text.split(',').mapNotNull { it.trim().toIntOrNull() }
-        if (values.size != 10) return null
+        val tokens = text.split(',')
+        if (tokens.size != 10) return null
+        val values = tokens.map { it.trim().toIntOrNull() ?: return null }
         if (values.any { it !in 30..230 }) return null
         val zones = (0 until 5).map { i ->
             HrZone(i + 1, NAMES[i], values[i * 2], values[i * 2 + 1])

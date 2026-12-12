@@ -2,6 +2,7 @@ package com.example.pulse
 
 import com.example.pulse.workout.RuNumerals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class RuNumeralsTest {
@@ -60,5 +61,14 @@ class RuNumeralsTest {
         assertEquals("восьмидесяти", RuNumerals.cardinalGenitive(80))
         assertEquals("девяноста", RuNumerals.cardinalGenitive(90))
         assertEquals("девяноста девяти", RuNumerals.cardinalGenitive(99))
+    }
+
+    @Test
+    fun outOfRangeThrows() {
+        assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(0) }
+        assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(100) }
+        assertThrows(IllegalArgumentException::class.java) { RuNumerals.ordinal(-1) }
+        assertThrows(IllegalArgumentException::class.java) { RuNumerals.cardinalGenitive(0) }
+        assertThrows(IllegalArgumentException::class.java) { RuNumerals.cardinalGenitive(100) }
     }
 }
