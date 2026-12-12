@@ -12,6 +12,9 @@ data class RecoveredRecording(val workoutName: String, val startedAt: Long)
 
 class RecordingJournal(private val dir: File) {
 
+    private var appendsSinceSync = 0
+    private var accelAppendsSinceSync = 0
+
     fun open(workoutName: String, startedAt: Long, periodMs: Long) {
         dir.mkdirs()
         atomicWrite(
@@ -22,14 +25,32 @@ class RecordingJournal(private val dir: File) {
                 .put("periodMs", periodMs)
                 .toString()
         )
-        File(dir, "samples.jsonl").writeText("")
+        // Не затираем существующий журнал: open может вызываться повторно
+        // при ошибке записи посреди тренировки.
+        val samplesFile = File(dir, "samples.jsonl")
+        if (!samplesFile.exists()) samplesFile.writeText("")
     }
 
     fun append(sample: RecordedSample) {
         if (!dir.isDirectory) return
         FileOutputStream(File(dir, "samples.jsonl"), true).use { out ->
             out.write((encodeSample(sample).toString() + "\n").toByteArray(Charsets.UTF_8))
+            appendsSinceSync++
+            if (appendsSinceSync >= SYNC_EVERY_APPENDS) {
+                out.fd.sync()
+                appendsSinceSync = 0
+            }
         }
+    }
+
+    /** Принудительный сброс журнала на диск: вызывать на паузе и при финише. */
+    fun sync() {
+        appendsSinceSync = 0
+        accelAppendsSinceSync = 0
+        val samplesFile = File(dir, "samples.jsonl")
+        if (samplesFile.isFile) FileOutputStream(samplesFile, true).use { it.fd.sync() }
+        val accelFile = File(dir, ACCEL_NAME)
+        if (accelFile.isFile) FileOutputStream(accelFile, true).use { it.fd.sync() }
     }
 
     /** Пишет пачку строк акселерометра; заголовок добавляется при создании файла. */
@@ -39,6 +60,11 @@ class RecordingJournal(private val dir: File) {
         FileOutputStream(file, true).use { out ->
             if (file.length() == 0L) out.write(ACCEL_HEADER.toByteArray(Charsets.UTF_8))
             out.write(lines.toByteArray(Charsets.UTF_8))
+            accelAppendsSinceSync++
+            if (accelAppendsSinceSync >= SYNC_EVERY_ACCEL) {
+                out.fd.sync()
+                accelAppendsSinceSync = 0
+            }
         }
     }
 
@@ -60,6 +86,9 @@ class RecordingJournal(private val dir: File) {
     companion object {
         const val ACCEL_NAME = "accel.csv"
         private const val ACCEL_HEADER = "t_ms,x_milli,y_milli,z_milli\n"
+        /** Синкаем журнал на диск не реже, чем каждые N дописываний. */
+        private const val SYNC_EVERY_APPENDS = 5
+        private const val SYNC_EVERY_ACCEL = 20
 
         /** Превращает осиротевшие журналы (процесс убит во время тренировки) в сохранённые записи. */
         fun recoverAll(store: WorkoutRecordingStore, skip: File? = null): List<RecoveredRecording> {

@@ -145,6 +145,26 @@ class WorkoutEngine(
     @Volatile
     private var journal: RecordingJournal? = null
 
+    @Volatile
+    private var journalWorkoutName: String? = null
+
+    @Volatile
+    private var journalStartedAt = 0L
+
+    @Volatile
+    private var journalPeriodMs = 0L
+
+    @Volatile
+    private var journalErrorReported = false
+
+    /** Ошибка журнала видна пользователю один раз: молча потерянная тренировка хуже ложной тревоги. */
+    private fun reportJournalError() {
+        if (journalErrorReported) return
+        journalErrorReported = true
+        _recordingError.value =
+            "Не удалось записать журнал тренировки на диск. Запись продолжится в памяти; при убийстве приложения она может потеряться."
+    }
+
     /** Сырые отсчёты акселерометра копятся здесь и пачкой уходят в журнал. */
     private val accelLock = Any()
     private var accelBuffer: StringBuilder? = null
@@ -173,6 +193,8 @@ class WorkoutEngine(
     fun dismissRecoveredRecordings() {
         _recoveredRecordings.value = emptyList()
     }
+
+    suspend fun awaitPersisted() = repository.awaitPersisted()
 
     fun save(workout: Workout) = repository.save(workout)
 
@@ -205,9 +227,14 @@ class WorkoutEngine(
         val dir = File(recordingStore.pendingDir, now.toString())
         val newJournal = RecordingJournal(dir)
         journal = newJournal
+        journalWorkoutName = workout.name
+        journalStartedAt = now
+        journalErrorReported = false
         val periodMs = pulse.settings.sensorPeriodMs.value
+        journalPeriodMs = periodMs
         journalExecutor.execute {
             runCatching { newJournal.open(workout.name, now, periodMs) }
+                .onFailure { reportJournalError() }
         }
         synchronized(accelLock) { accelBuffer = StringBuilder() }
         pulse.setAccelListener(::onAccelSample)
@@ -317,6 +344,7 @@ class WorkoutEngine(
 
     private fun pause(now: Long, auto: Boolean) {
         recordTick(now)
+        journal?.let { j -> journalExecutor.execute { runCatching { j.sync() } } }
         // Пока тренировка на паузе, GPS продолжает обновляться. Забываем якорь,
         // иначе путь, пройденный за паузу, попадёт в дистанцию после продолжения.
         distance.markBreak()
@@ -537,7 +565,18 @@ class WorkoutEngine(
         samples.add(sample)
         praiseAdd(sample)
         journal?.let { j ->
-            journalExecutor.execute { runCatching { j.append(sample) } }
+            journalExecutor.execute {
+                runCatching { j.append(sample) }.onFailure {
+                    // Одно повторное открытие с теми же метаданными (журнал при этом
+                    // не затирается) и повторная запись сэмпла.
+                    val name = journalWorkoutName
+                    val recovered = name != null && runCatching {
+                        j.open(name, journalStartedAt, journalPeriodMs)
+                        j.append(sample)
+                    }.isSuccess
+                    if (!recovered) reportJournalError()
+                }
+            }
         }
         if (fix != null) appendTrack(fix, startsSegment)
     }
@@ -623,6 +662,7 @@ class WorkoutEngine(
         ticker?.cancel()
         ticker = null
         stopAccel(flush = true)
+        journal?.let { j -> journalExecutor.execute { runCatching { j.sync() } } }
         _zoneTimes.value = HrZones.zoneTimes(
             samples,
             pulse.settings.hrZones(),

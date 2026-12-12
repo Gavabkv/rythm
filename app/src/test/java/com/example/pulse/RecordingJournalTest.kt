@@ -27,6 +27,24 @@ class RecordingJournalTest {
     }
 
     @Test
+    fun reopenDoesNotTruncateSamplesAndSyncFlushes() {
+        val journalDir = File(File(tmp.root, "pending"), "4000")
+        val journal = RecordingJournal(journalDir)
+        journal.open("Тест", 4000, 1000)
+        // Больше порога периодического синка — путь с fd.sync() на JVM.
+        repeat(7) { i ->
+            journal.append(RecordedSample(i * 1000L, 120, null, null, null, timestampMs = 4000L + i * 1000))
+        }
+        journal.sync()
+        // Повторное открытие (восстановление после ошибки записи) не затирает журнал.
+        journal.open("Тест", 4000, 1000)
+        journal.append(RecordedSample(7000, 121, null, null, null, timestampMs = 11000))
+
+        val lines = File(journalDir, "samples.jsonl").readText().lines().filter { it.isNotBlank() }
+        assertEquals(8, lines.size)
+    }
+
+    @Test
     fun recoversOrphanedJournal() {
         val store = store()
         val journalDir = File(store.pendingDir, "1000")

@@ -138,6 +138,10 @@ internal fun atomicWrite(file: File, text: String) {
         } catch (_: AtomicMoveNotSupportedException) {
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
+        // Синкаем каталог, иначе само переименование может потеряться при потере питания.
+        file.parentFile?.let { parent ->
+            runCatching { FileOutputStream(parent).use { it.fd.sync() } }.getOrNull()
+        }
     } finally {
         tmp.delete()
     }
@@ -187,6 +191,7 @@ class WorkoutRecordingStore(
 
     @Synchronized
     fun summaries(): List<RecordingSummary> {
+        sweepStaleTmpFiles()
         val files = recordingFiles()
         val result = files.mapNotNull { file ->
             val cached = summaryCache[file.name]
@@ -272,6 +277,18 @@ class WorkoutRecordingStore(
             }
             throw error
         }
+    }
+
+    /** Убитый посреди записи процесс оставляет .tmp-файлы; сметываем только протухшие,
+     * чтобы не тронуть временный файл идущей сейчас записи. */
+    private fun sweepStaleTmpFiles() {
+        val cutoff = System.currentTimeMillis() - TMP_MAX_AGE_MS
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".tmp") }
+            ?.forEach { if (it.lastModified() < cutoff) it.delete() }
+    }
+
+    private companion object {
+        const val TMP_MAX_AGE_MS = 60 * 60 * 1000L
     }
 
     private fun recordingFiles(): List<File> =

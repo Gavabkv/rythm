@@ -9,12 +9,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 
 class WorkoutRepository(context: Context) {
 
@@ -71,8 +73,10 @@ class WorkoutRepository(context: Context) {
 
     fun validateJson(text: String): Boolean = runCatching { decode(text) }.isSuccess
 
-    @Synchronized
     fun importJson(text: String, applySettings: () -> Unit = {}): Boolean {
+        // Дожидаемся запланированной записи вне монитора, иначе она перезапишет восстановленный файл.
+        awaitPersistedBlocking()
+        return synchronized(this) {
         val decoded = runCatching { decode(text) }.getOrNull() ?: return false
         var rollback: File? = null
         var replaced = false
@@ -109,28 +113,55 @@ class WorkoutRepository(context: Context) {
         } finally {
             if (!keepRollback) rollback?.delete()
         }
+        }
     }
 
+    @Volatile
+    private var persistLatch = CountDownLatch(0)
+
     private fun persist() {
+        val latch = CountDownLatch(1)
+        persistLatch = latch
         ioScope.launch {
             synchronized(this@WorkoutRepository) {
                 _saveError.value = runCatching { atomicWrite(file, encode(_workouts.value)) }
                     .exceptionOrNull()?.let { "Не удалось сохранить планы тренировок. Проверьте свободное место." }
             }
+            latch.countDown()
         }
     }
 
+    /** Ждёт завершения последней запланированной записи планов на диск. */
+    suspend fun awaitPersisted() {
+        withContext(Dispatchers.IO) { persistLatch.await() }
+    }
+
+    private fun awaitPersistedBlocking() {
+        persistLatch.await()
+    }
+
     private fun load(): List<Workout> {
-        if (file.exists()) {
-            val text = runCatching { file.readText() }.getOrNull()
-            if (text != null) {
-                runCatching { decode(text) }.getOrNull()?.let { return it }
-                // Повреждённый файл откладываем, а не затираем: данные можно восстановить вручную.
-                runCatching { file.copyTo(File(file.parentFile, "workouts.json.bak"), overwrite = true) }
-            }
+        if (!file.exists()) {
+            val sample = listOf(sampleWorkout())
+            runCatching { atomicWrite(file, encode(sample)) }
+            return sample
         }
+        val text = runCatching { file.readText() }.getOrNull()
+        if (text == null) {
+            // Нечитаемый файл не трогаем: он может быть целым, а чтение временно недоступно.
+            return listOf(sampleWorkout())
+        }
+        runCatching { decode(text) }.getOrNull()?.let { return it }
+        // Повреждённый файл откладываем в .bak, а не затираем: оригинал заменяем сэмплом
+        // только после успешной копии, иначе данные можно потерять безвозвратно.
+        val backedUp = runCatching {
+            file.copyTo(File(file.parentFile, "workouts.json.bak"), overwrite = true)
+            true
+        }.getOrDefault(false)
         val sample = listOf(sampleWorkout())
-        runCatching { atomicWrite(file, encode(sample)) }
+        if (backedUp) {
+            runCatching { atomicWrite(file, encode(sample)) }
+        }
         return sample
     }
 

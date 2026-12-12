@@ -13,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -47,6 +48,15 @@ class WorkoutRepositoryTest {
 
         assertTrue(repo.importJson(text))
         assertTrue(repo.workouts.value.contains(workout))
+    }
+
+    @Test
+    fun awaitPersistedWaitsForDiskWrite() = runBlocking {
+        val repo = repo()
+        repo.save(Workout("idX", "Долговечная", listOf(WorkoutBlock(1, listOf(Interval("iX", "Бег", 60, null))))))
+        repo.awaitPersisted()
+        val text = File(tmp.root, "workouts.json").readText()
+        assertTrue(text.contains("Долговечная"))
     }
 
     @Test

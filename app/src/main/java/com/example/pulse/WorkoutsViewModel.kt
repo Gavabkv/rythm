@@ -62,9 +62,19 @@ class WorkoutsViewModel(
     val recoveredRecordings get() = engine.recoveredRecordings
     val ttsStatus get() = engine.ttsStatus
 
-    fun save(workout: Workout) = engine.save(workout)
+    fun save(workout: Workout) {
+        viewModelScope.launch {
+            engine.save(workout)
+            engine.awaitPersisted()
+        }
+    }
 
-    fun delete(id: String) = engine.delete(id)
+    fun delete(id: String) {
+        viewModelScope.launch {
+            engine.delete(id)
+            engine.awaitPersisted()
+        }
+    }
 
     fun start(workout: Workout) = engine.start(workout)
 
@@ -122,7 +132,11 @@ class WorkoutsViewModel(
                         }
                         if (read > IMPORT_MAX_BYTES) null else String(buffer, 0, read, Charsets.UTF_8)
                     }
-                    text?.let { engine.importWorkoutsJson(it) }
+                    text?.let {
+                        val names = engine.importWorkoutsJson(it)
+                        engine.awaitPersisted()
+                        names
+                    }
                 }.getOrNull()
             }
             onDone(names)

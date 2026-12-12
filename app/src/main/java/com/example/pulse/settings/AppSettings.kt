@@ -534,17 +534,18 @@ class AppSettings(context: Context) {
     }
 
     fun rememberDevice(address: String, name: String) {
+        // commit(): адрес переподключения не должен теряться при убийстве процесса сразу после записи.
         prefs.edit()
             .putString(KEY_DEVICE_ADDRESS, address)
             .putString(KEY_DEVICE_NAME, name)
-            .apply()
+            .commit()
     }
 
     fun forgetDevice() {
         prefs.edit()
             .remove(KEY_DEVICE_ADDRESS)
             .remove(KEY_DEVICE_NAME)
-            .apply()
+            .commit()
     }
 
     init {
