@@ -40,6 +40,16 @@ fun goalDeviationPercent(
     null -> null
 }
 
+/** Шаблоны фразы цели (локализация): %1$s/%1$d — значения, %2$s/%2$d — вторая граница. */
+data class IntervalGoalPhrases(
+    val currentHrTemplate: String = "Текущий пульс %1\$d, а цель %2\$d–%3\$d",
+    val currentPaceTemplate: String = "Текущий темп %1\$s, а цель %2\$s–%3\$s",
+    val currentSpeedTemplate: String = "Текущая скорость %1\$s, а цель %2\$s–%3\$s",
+    val fallbackHrTemplate: String = "Пульс %1\$d–%2\$d",
+    val fallbackPaceTemplate: String = "Темп %1\$s–%2\$s",
+    val fallbackSpeedTemplate: String = "Скорость %1\$s–%2\$s"
+)
+
 /**
  * Фраза цели для анонса старта/смены интервала: «Текущий пульс 162, а цель 130–135» —
  * сразу слышно, насколько человек сейчас вне цели. Если текущего значения нет
@@ -50,24 +60,44 @@ fun intervalGoalAnnouncement(
     goal: Goal,
     currentBpm: Int?,
     currentPaceSecPerKm: Int?,
-    currentSpeedKmh: Float?
-): String = when (goal) {
-    is Goal.HeartRate -> if (currentBpm != null && currentBpm in 0..255) {
-        "Текущий пульс $currentBpm, а цель ${goal.minBpm}–${goal.maxBpm}"
-    } else {
-        goal.describe(withUnits = false)
-    }
-    is Goal.Pace -> if (currentPaceSecPerKm != null && currentPaceSecPerKm > 0) {
-        "Текущий темп ${PaceFormat.spoken(currentPaceSecPerKm)}, а цель " +
-            "${PaceFormat.spoken(goal.minSecPerKm)}–${PaceFormat.spoken(goal.maxSecPerKm)}"
-    } else {
-        goal.describe(withUnits = false)
-    }
-    is Goal.Speed -> if (currentSpeedKmh != null && currentSpeedKmh.isFinite() && currentSpeedKmh >= 0f) {
-        "Текущая скорость ${spokenSpeed(currentSpeedKmh)}, а цель " +
-            "${spokenSpeed(goal.minKmh)}–${spokenSpeed(goal.maxKmh)}"
-    } else {
-        goal.describe(withUnits = false)
+    currentSpeedKmh: Float?,
+    phrases: IntervalGoalPhrases = IntervalGoalPhrases()
+): String {
+    val locale = java.util.Locale.getDefault()
+    return when (goal) {
+        is Goal.HeartRate -> if (currentBpm != null && currentBpm in 0..255) {
+            String.format(locale, phrases.currentHrTemplate, currentBpm, goal.minBpm, goal.maxBpm)
+        } else {
+            String.format(locale, phrases.fallbackHrTemplate, goal.minBpm, goal.maxBpm)
+        }
+        is Goal.Pace -> if (currentPaceSecPerKm != null && currentPaceSecPerKm > 0) {
+            String.format(
+                locale, phrases.currentPaceTemplate,
+                PaceFormat.spoken(currentPaceSecPerKm),
+                PaceFormat.spoken(goal.minSecPerKm),
+                PaceFormat.spoken(goal.maxSecPerKm)
+            )
+        } else {
+            String.format(
+                locale, phrases.fallbackPaceTemplate,
+                PaceFormat.format(goal.minSecPerKm),
+                PaceFormat.format(goal.maxSecPerKm)
+            )
+        }
+        is Goal.Speed -> if (currentSpeedKmh != null && currentSpeedKmh.isFinite() && currentSpeedKmh >= 0f) {
+            String.format(
+                locale, phrases.currentSpeedTemplate,
+                spokenSpeed(currentSpeedKmh),
+                spokenSpeed(goal.minKmh),
+                spokenSpeed(goal.maxKmh)
+            )
+        } else {
+            String.format(
+                locale, phrases.fallbackSpeedTemplate,
+                PaceFormat.decimal(goal.minKmh, 1),
+                PaceFormat.decimal(goal.maxKmh, 1)
+            )
+        }
     }
 }
 
@@ -76,27 +106,50 @@ private fun spokenSpeed(kmh: Float): String =
 
 data class Guidance(val kind: GuidanceKind, val text: String)
 
+/** Тексты подсказок по цели (локализация): значения по умолчанию — русские. */
+data class GuidancePhrases(
+    val noGoal: String = "Без цели — держите комфортный темп",
+    val hrNoData: String = "Нет данных пульса — подключите датчик",
+    val hrTooSlow: String = "Пульс ниже цели — ускорьтесь",
+    val hrTooFast: String = "Пульс выше цели — замедлитесь",
+    val hrInZone: String = "Пульс в целевой зоне",
+    val paceNoData: String = "Нет данных GPS — темп неизвестен",
+    val paceTooSlow: String = "Темп медленнее цели — ускорьтесь",
+    val paceTooFast: String = "Темп быстрее цели — замедлитесь",
+    val paceInZone: String = "Темп в целевой зоне",
+    val speedNoData: String = "Нет данных GPS — скорость неизвестна",
+    val speedTooSlow: String = "Скорость ниже цели — ускорьтесь",
+    val speedTooFast: String = "Скорость выше цели — замедлитесь",
+    val speedInZone: String = "Скорость в целевой зоне"
+)
+
 object WorkoutGuidance {
 
-    fun forGoal(goal: Goal?, bpm: Int?, paceSecPerKm: Int?, speedKmh: Float? = null): Guidance = when (goal) {
-        null -> Guidance(GuidanceKind.INFO, "Без цели — держите комфортный темп")
+    fun forGoal(
+        goal: Goal?,
+        bpm: Int?,
+        paceSecPerKm: Int?,
+        speedKmh: Float? = null,
+        phrases: GuidancePhrases = GuidancePhrases()
+    ): Guidance = when (goal) {
+        null -> Guidance(GuidanceKind.INFO, phrases.noGoal)
         is Goal.HeartRate -> when {
-            bpm == null || bpm !in 0..255 -> Guidance(GuidanceKind.NO_DATA, "Нет данных пульса — подключите датчик")
-            bpm < goal.minBpm -> Guidance(GuidanceKind.TOO_SLOW, "Пульс ниже цели — ускорьтесь")
-            bpm > goal.maxBpm -> Guidance(GuidanceKind.TOO_FAST, "Пульс выше цели — замедлитесь")
-            else -> Guidance(GuidanceKind.IN_ZONE, "Пульс в целевой зоне")
+            bpm == null || bpm !in 0..255 -> Guidance(GuidanceKind.NO_DATA, phrases.hrNoData)
+            bpm < goal.minBpm -> Guidance(GuidanceKind.TOO_SLOW, phrases.hrTooSlow)
+            bpm > goal.maxBpm -> Guidance(GuidanceKind.TOO_FAST, phrases.hrTooFast)
+            else -> Guidance(GuidanceKind.IN_ZONE, phrases.hrInZone)
         }
         is Goal.Pace -> when {
-            paceSecPerKm == null || paceSecPerKm <= 0 -> Guidance(GuidanceKind.NO_DATA, "Нет данных GPS — темп неизвестен")
-            paceSecPerKm > goal.maxSecPerKm -> Guidance(GuidanceKind.TOO_SLOW, "Темп медленнее цели — ускорьтесь")
-            paceSecPerKm < goal.minSecPerKm -> Guidance(GuidanceKind.TOO_FAST, "Темп быстрее цели — замедлитесь")
-            else -> Guidance(GuidanceKind.IN_ZONE, "Темп в целевой зоне")
+            paceSecPerKm == null || paceSecPerKm <= 0 -> Guidance(GuidanceKind.NO_DATA, phrases.paceNoData)
+            paceSecPerKm > goal.maxSecPerKm -> Guidance(GuidanceKind.TOO_SLOW, phrases.paceTooSlow)
+            paceSecPerKm < goal.minSecPerKm -> Guidance(GuidanceKind.TOO_FAST, phrases.paceTooFast)
+            else -> Guidance(GuidanceKind.IN_ZONE, phrases.paceInZone)
         }
         is Goal.Speed -> when {
-            speedKmh == null || !speedKmh.isFinite() || speedKmh < 0f -> Guidance(GuidanceKind.NO_DATA, "Нет данных GPS — скорость неизвестна")
-            speedKmh < goal.minKmh -> Guidance(GuidanceKind.TOO_SLOW, "Скорость ниже цели — ускорьтесь")
-            speedKmh > goal.maxKmh -> Guidance(GuidanceKind.TOO_FAST, "Скорость выше цели — замедлитесь")
-            else -> Guidance(GuidanceKind.IN_ZONE, "Скорость в целевой зоне")
+            speedKmh == null || !speedKmh.isFinite() || speedKmh < 0f -> Guidance(GuidanceKind.NO_DATA, phrases.speedNoData)
+            speedKmh < goal.minKmh -> Guidance(GuidanceKind.TOO_SLOW, phrases.speedTooSlow)
+            speedKmh > goal.maxKmh -> Guidance(GuidanceKind.TOO_FAST, phrases.speedTooFast)
+            else -> Guidance(GuidanceKind.IN_ZONE, phrases.speedInZone)
         }
     }
 }

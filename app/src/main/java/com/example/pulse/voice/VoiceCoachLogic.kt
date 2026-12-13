@@ -16,7 +16,16 @@ data class VoiceCoachConfig(
     /** Непрерывное время вне цели, после которого возврат в зону объявляется голосом, с. */
     val outOfZoneSec: Int = 40,
     /** Сколько секунд нужно удержаться в целевой зоне, чтобы объявить возврат, с. */
-    val recoveryConfirmSec: Int = 10
+    val recoveryConfirmSec: Int = 10,
+    val metricHrWord: String = "Пульс",
+    val metricPaceWord: String = "Темп",
+    val metricSpeedWord: String = "Скорость",
+    val goalWord: String = "цель",
+    val praiseAvgHrTemplate: String = "ваш средний пульс был %1\$d",
+    val praiseAvgPaceTemplate: String = "ваш средний темп был %1\$s",
+    val praiseAvgSpeedTemplate: String = "ваша средняя скорость была %1\$s",
+    val praiseLast2MinTemplate: String = "Последние 2 минуты %1\$s",
+    val praiseLast2MinWordTemplate: String = "%1\$s, последние 2 минуты %2\$s"
 )
 
 class VoiceCoachLogic(
@@ -51,7 +60,7 @@ class VoiceCoachLogic(
         val word = pickWord(if (kind == GuidanceKind.TOO_FAST) cfg.slowerWord else cfg.fasterWord)
         val number = spokenNumber(cfg, elapsedMs, kind, goal, bpm, paceSecPerKm, speedKmh)
         val valuePart = number?.let {
-            listOf(metricWord(goal), it).filter { p -> p.isNotBlank() }.joinToString(" ")
+            listOf(metricWord(goal, cfg), it).filter { p -> p.isNotBlank() }.joinToString(" ")
         }
         val phrase = when {
             word.isBlank() -> valuePart
@@ -85,10 +94,10 @@ class VoiceCoachLogic(
 
     private fun pickWord(raw: String): String = pickRandomWord(raw)
 
-    private fun metricWord(goal: Goal?): String = when (goal) {
-        is Goal.HeartRate -> "Пульс"
-        is Goal.Pace -> "Темп"
-        is Goal.Speed -> "Скорость"
+    private fun metricWord(goal: Goal?, cfg: VoiceCoachConfig): String = when (goal) {
+        is Goal.HeartRate -> cfg.metricHrWord
+        is Goal.Pace -> cfg.metricPaceWord
+        is Goal.Speed -> cfg.metricSpeedWord
         null -> ""
     }
 
@@ -104,7 +113,7 @@ class VoiceCoachLogic(
         if (elapsedMs >= cfg.targetDelaySec * 1000L) {
             val boundary = boundaryNumber(kind, goal) ?: return null
             val current = currentNumber(goal, bpm, paceSecPerKm, speedKmh)
-            return if (current == null) boundary else "$current, цель $boundary"
+            return if (current == null) boundary else "$current, ${cfg.goalWord} $boundary"
         }
         if (elapsedMs >= cfg.valueDelaySec * 1000L) {
             return currentNumber(goal, bpm, paceSecPerKm, speedKmh)

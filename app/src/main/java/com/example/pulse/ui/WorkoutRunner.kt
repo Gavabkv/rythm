@@ -61,6 +61,10 @@ fun WorkoutRunner(
     val bpm by pulseViewModel.bpm.collectAsStateWithLifecycle()
     val cadence by pulseViewModel.cadence.collectAsStateWithLifecycle()
     val speed by pulseViewModel.speed.collectAsStateWithLifecycle()
+    val appLanguage by pulseViewModel.settings.appLanguage.collectAsStateWithLifecycle()
+    val guidancePhrases = androidx.compose.runtime.remember(appLanguage) {
+        pulseViewModel.settings.guidancePhrases()
+    }
 
     var showFinishDialog by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -269,7 +273,12 @@ fun WorkoutRunner(
                 if (state.paused) {
                     PauseBanner(auto = state.autoPaused)
                 } else {
-                    GuidanceCard(WorkoutGuidance.forGoal(interval.goal, bpm, freshPace, freshSpeed?.speedKmh))
+                    GuidanceCard(
+                        WorkoutGuidance.forGoal(
+                            interval.goal, bpm, freshPace, freshSpeed?.speedKmh,
+                            guidancePhrases
+                        )
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
 

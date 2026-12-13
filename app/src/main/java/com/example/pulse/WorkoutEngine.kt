@@ -79,7 +79,10 @@ class WorkoutEngine(
     private val voice = VoiceCoach(app, pulse.settings.effectiveLocale())
     private val voiceLogic = VoiceCoachLogic { pulse.settings.voiceCoachConfig() }
     private val praiseLogic = InZonePraiseLogic { pulse.settings.voiceCoachConfig() }
-    private val recoveryLogic = com.example.pulse.voice.GoalRecoveryLogic { pulse.settings.voiceCoachConfig() }
+    private val recoveryLogic = com.example.pulse.voice.GoalRecoveryLogic(
+        config = { pulse.settings.voiceCoachConfig() },
+        phrases = { pulse.settings.recoveryPhrases() }
+    )
     private val countdownLogic = IntervalCountdownLogic()
     private val autoPauseLogic = AutoPauseLogic()
     private val metronome = CadenceMetronome(app)
@@ -300,7 +303,10 @@ class WorkoutEngine(
                     val excludedFromStats = state.workout.isExcludedFromStats(state.index)
                     val pace = freshPaceSecPerKm(now)
                     val speedKmh = freshSpeedMps(now)?.times(3.6f)
-                    val guidance = WorkoutGuidance.forGoal(interval.goal, pulse.bpm.value, pace, speedKmh)
+                    val guidance = WorkoutGuidance.forGoal(
+                        interval.goal, pulse.bpm.value, pace, speedKmh,
+                        pulse.settings.guidancePhrases()
+                    )
                     if (!finalCountdown && !excludedFromStats) {
                         voiceLogic.onTick(
                             now,
@@ -828,7 +834,8 @@ class WorkoutEngine(
                 goal = it,
                 currentBpm = pulse.bpm.value,
                 currentPaceSecPerKm = freshPaceSecPerKm(now),
-                currentSpeedKmh = freshSpeedMps(now)?.times(3.6f)
+                currentSpeedKmh = freshSpeedMps(now)?.times(3.6f),
+                phrases = pulse.settings.intervalGoalPhrases()
             )
         }
         return if (goalText != null) "${interval.name}. $goalText" else interval.name

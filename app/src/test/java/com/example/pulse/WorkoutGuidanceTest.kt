@@ -33,6 +33,27 @@ class WorkoutGuidanceTest {
     }
 
     @Test
+    fun customPhrasesAreUsedForGuidanceAndGoalAnnouncement() {
+        val phrases = com.example.pulse.workout.GuidancePhrases(hrTooFast = "too fast!")
+        assertEquals(
+            "too fast!",
+            WorkoutGuidance.forGoal(hrGoal, 170, null, phrases = phrases).text
+        )
+        val goalPhrases = com.example.pulse.workout.IntervalGoalPhrases(
+            currentHrTemplate = "HR %1\$d target %2\$d-%3\$d",
+            fallbackHrTemplate = "HR %1\$d-%2\$d"
+        )
+        assertEquals(
+            "HR 162 target 130-150",
+            intervalGoalAnnouncement(hrGoal, 162, null, null, goalPhrases)
+        )
+        assertEquals(
+            "HR 130-150",
+            intervalGoalAnnouncement(hrGoal, null, null, null, goalPhrases)
+        )
+    }
+
+    @Test
     fun intervalAnnouncementPrefixesCurrentHeartRate() {
         assertEquals(
             "Текущий пульс 162, а цель 130–150",

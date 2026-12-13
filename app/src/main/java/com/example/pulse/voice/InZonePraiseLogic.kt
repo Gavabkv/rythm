@@ -33,14 +33,26 @@ class InZonePraiseLogic(
         }
         val period = (nowMs - since) / PERIOD_MS
         if (period < 1 || period == lastPeriod) return null
+        val cfg = config()
+        val locale = java.util.Locale.getDefault()
         val tail = when (goal) {
-            is Goal.HeartRate -> averages().hr?.let { "ваш средний пульс был $it" }
-            is Goal.Pace -> averages().paceSecPerKm?.let { "ваш средний темп был ${PaceFormat.spoken(it)}" }
-            is Goal.Speed -> averages().speedKmh?.let { "ваша средняя скорость была ${spokenSpeed(it)}" }
+            is Goal.HeartRate -> averages().hr?.let {
+                String.format(locale, cfg.praiseAvgHrTemplate, it)
+            }
+            is Goal.Pace -> averages().paceSecPerKm?.let {
+                String.format(locale, cfg.praiseAvgPaceTemplate, PaceFormat.spoken(it))
+            }
+            is Goal.Speed -> averages().speedKmh?.let {
+                String.format(locale, cfg.praiseAvgSpeedTemplate, spokenSpeed(it))
+            }
         } ?: return null
         lastPeriod = period
-        val word = pickRandomWord(config().praiseWords)
-        return if (word.isBlank()) "Последние 2 минуты $tail" else "$word, последние 2 минуты $tail"
+        val word = pickRandomWord(cfg.praiseWords)
+        return if (word.isBlank()) {
+            String.format(locale, cfg.praiseLast2MinTemplate, tail)
+        } else {
+            String.format(locale, cfg.praiseLast2MinWordTemplate, word, tail)
+        }
     }
 
     fun reset() {

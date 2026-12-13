@@ -15,8 +15,15 @@ import java.util.Locale
  * серии, но не снимают взведённое состояние: возврат всё равно будет объявлен,
  * когда данные вернутся и зона удержится нужное время.
  */
+data class RecoveryPhrases(
+    val currentHrTemplate: String = "Текущий пульс %1\$d",
+    val currentPaceTemplate: String = "Текущий темп %1\$s",
+    val currentSpeedTemplate: String = "Текущая скорость %1\$s"
+)
+
 class GoalRecoveryLogic(
-    private val config: () -> VoiceCoachConfig = { VoiceCoachConfig() }
+    private val config: () -> VoiceCoachConfig = { VoiceCoachConfig() },
+    private val phrases: () -> RecoveryPhrases = { RecoveryPhrases() }
 ) {
     private var outOfZoneSince: Long? = null
     private var inZoneSince: Long? = null
@@ -66,14 +73,19 @@ class GoalRecoveryLogic(
         }
     }
 
-    private fun currentPhrase(goal: Goal, bpm: Int?, paceSecPerKm: Int?, speedKmh: Float?): String? =
-        when (goal) {
-            is Goal.HeartRate -> bpm?.takeIf { it in 0..255 }?.let { "Текущий пульс $it" }
-            is Goal.Pace -> paceSecPerKm?.takeIf { it > 0 }?.let { "Текущий темп ${PaceFormat.spoken(it)}" }
+    private fun currentPhrase(goal: Goal, bpm: Int?, paceSecPerKm: Int?, speedKmh: Float?): String? {
+        val p = phrases()
+        val locale = Locale.getDefault()
+        return when (goal) {
+            is Goal.HeartRate -> bpm?.takeIf { it in 0..255 }
+                ?.let { String.format(locale, p.currentHrTemplate, it) }
+            is Goal.Pace -> paceSecPerKm?.takeIf { it > 0 }
+                ?.let { String.format(locale, p.currentPaceTemplate, PaceFormat.spoken(it)) }
             is Goal.Speed -> speedKmh
                 ?.takeIf { it.isFinite() && it >= 0f }
-                ?.let { "Текущая скорость ${spokenSpeed(it)}" }
+                ?.let { String.format(locale, p.currentSpeedTemplate, spokenSpeed(it)) }
         }
+    }
 
     private fun spokenSpeed(kmh: Float): String =
         if (kmh == kmh.toInt().toFloat()) kmh.toInt().toString() else "%.1f".format(Locale.US, kmh)

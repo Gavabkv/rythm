@@ -70,7 +70,7 @@ class GoalRecoveryLogicTest {
 
     @Test
     fun customThresholdsFromSettings() {
-        val logic = GoalRecoveryLogic { VoiceCoachConfig(outOfZoneSec = 5, recoveryConfirmSec = 2) }
+        val logic = GoalRecoveryLogic(config = { VoiceCoachConfig(outOfZoneSec = 5, recoveryConfirmSec = 2) })
         out(logic, 0, 6)
         assertNull(inZone(logic, 7, 8))
         assertEquals("Текущий пульс 132", inZone(logic, 9, 9))
@@ -97,6 +97,16 @@ class GoalRecoveryLogicTest {
             speedPhrase = speedLogic.onTick(t * 1000L, GuidanceKind.IN_ZONE, speedGoal, null, null, 9.5f) ?: speedPhrase
         }
         assertEquals("Текущая скорость 9.5", speedPhrase)
+    }
+
+    @Test
+    fun customPhrasesAreUsed() {
+        val logic = GoalRecoveryLogic(
+            config = { VoiceCoachConfig(outOfZoneSec = 5, recoveryConfirmSec = 1) },
+            phrases = { com.example.pulse.voice.RecoveryPhrases(currentHrTemplate = "HR is %1\$d") }
+        )
+        out(logic, 0, 6)
+        assertEquals("HR is 132", inZone(logic, 7, 8))
     }
 
     @Test

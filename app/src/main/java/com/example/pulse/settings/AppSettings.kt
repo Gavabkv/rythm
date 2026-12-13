@@ -2,12 +2,17 @@ package com.example.pulse.settings
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
+import com.example.pulse.R
 import com.example.pulse.location.GpsQualityConfig
+import com.example.pulse.voice.RecoveryPhrases
 import com.example.pulse.voice.VoiceCoachConfig
 import com.example.pulse.voice.KilometerAnnouncementConfig
 import com.example.pulse.workout.GpxExportOptions
+import com.example.pulse.workout.GuidancePhrases
 import com.example.pulse.workout.HrZone
 import com.example.pulse.workout.HrZones
+import com.example.pulse.workout.IntervalGoalPhrases
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,9 +20,53 @@ import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-class AppSettings(context: Context) {
+class AppSettings(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("pulse_settings", Context.MODE_PRIVATE)
+
+    /**
+     * Строка из ресурсов в эффективной локали приложения (контекст движков не обёрнут
+     * в attachBaseContext, поэтому собираем локализованный контекст здесь).
+     * В юнит-тестах с фейковым контекстом возвращаем пустую строку вместо падения.
+     */
+    fun localizedString(resId: Int, vararg args: Any): String = try {
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(effectiveLocale())
+        context.createConfigurationContext(config).getString(resId, *args)
+    } catch (_: Exception) {
+        ""
+    }
+
+    fun guidancePhrases() = GuidancePhrases(
+        noGoal = localizedString(R.string.guidance_no_goal),
+        hrNoData = localizedString(R.string.guidance_hr_no_data),
+        hrTooSlow = localizedString(R.string.guidance_hr_too_slow),
+        hrTooFast = localizedString(R.string.guidance_hr_too_fast),
+        hrInZone = localizedString(R.string.guidance_hr_in_zone),
+        paceNoData = localizedString(R.string.guidance_pace_no_data),
+        paceTooSlow = localizedString(R.string.guidance_pace_too_slow),
+        paceTooFast = localizedString(R.string.guidance_pace_too_fast),
+        paceInZone = localizedString(R.string.guidance_pace_in_zone),
+        speedNoData = localizedString(R.string.guidance_speed_no_data),
+        speedTooSlow = localizedString(R.string.guidance_speed_too_slow),
+        speedTooFast = localizedString(R.string.guidance_speed_too_fast),
+        speedInZone = localizedString(R.string.guidance_speed_in_zone)
+    )
+
+    fun intervalGoalPhrases() = IntervalGoalPhrases(
+        currentHrTemplate = localizedString(R.string.goal_current_hr),
+        currentPaceTemplate = localizedString(R.string.goal_current_pace),
+        currentSpeedTemplate = localizedString(R.string.goal_current_speed),
+        fallbackHrTemplate = localizedString(R.string.goal_fallback_hr),
+        fallbackPaceTemplate = localizedString(R.string.goal_fallback_pace),
+        fallbackSpeedTemplate = localizedString(R.string.goal_fallback_speed)
+    )
+
+    fun recoveryPhrases() = RecoveryPhrases(
+        currentHrTemplate = localizedString(R.string.recovery_hr),
+        currentPaceTemplate = localizedString(R.string.recovery_pace),
+        currentSpeedTemplate = localizedString(R.string.recovery_speed)
+    )
 
     private val _keepScreenOn = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
     val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
@@ -113,7 +162,16 @@ class AppSettings(context: Context) {
         valueDelaySec = _voiceValueDelaySec.value,
         targetDelaySec = _voiceTargetDelaySec.value,
         outOfZoneSec = _voiceOutOfZoneSec.value,
-        recoveryConfirmSec = _voiceRecoverySec.value
+        recoveryConfirmSec = _voiceRecoverySec.value,
+        metricHrWord = localizedString(R.string.metric_hr_word),
+        metricPaceWord = localizedString(R.string.metric_pace_word),
+        metricSpeedWord = localizedString(R.string.metric_speed_word),
+        goalWord = localizedString(R.string.goal_word),
+        praiseAvgHrTemplate = localizedString(R.string.praise_avg_hr),
+        praiseAvgPaceTemplate = localizedString(R.string.praise_avg_pace),
+        praiseAvgSpeedTemplate = localizedString(R.string.praise_avg_speed),
+        praiseLast2MinTemplate = localizedString(R.string.praise_last2),
+        praiseLast2MinWordTemplate = localizedString(R.string.praise_last2_word)
     )
 
     private val _age = MutableStateFlow(prefs.getInt(KEY_AGE, 0))
