@@ -336,7 +336,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
 
     when (val state = connection) {
         is ConnectionState.Connected -> {
-            InfoCard("Подключён: ${state.deviceName}")
+            InfoCard(stringResource(R.string.sensor_connected_to, state.deviceName))
             OutlinedButton(onClick = viewModel::disconnect, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ui_otklyuchitsya))
             }
@@ -346,7 +346,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(12.dp))
-                Text("Подключение к ${state.deviceName}…")
+                Text(stringResource(R.string.sensor_connecting, state.deviceName))
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -355,8 +355,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
             val remembered = viewModel.settings.lastDeviceAddress
             if (remembered != null) {
                 InfoCard(
-                    "Запомнен датчик «${viewModel.settings.lastDeviceName ?: remembered}». " +
-                        "Приложение подключается к нему автоматически."
+                    stringResource(R.string.sensor_remembered, viewModel.settings.lastDeviceName ?: remembered)
                 )
             }
         }
@@ -364,21 +363,21 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
     if (connection !is ConnectionState.Connected) {
         when {
             !granted -> {
-                InfoCard("Для поиска датчиков и GPS нужны разрешения Bluetooth и геолокации. Уведомления — только для фонового режима тренировки.")
+                InfoCard(stringResource(R.string.sensor_perm_needed))
                 Button(onClick = { permissionLauncher.launch(allPermissions) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.ui_razreshit))
                 }
             }
-            bluetoothManager.adapter == null -> InfoCard("Bluetooth не поддерживается на этом устройстве. Доступен демо-режим.")
+            bluetoothManager.adapter == null -> InfoCard(stringResource(R.string.bt_unsupported))
             !btEnabled -> {
-                InfoCard("Bluetooth выключен.")
+                InfoCard(stringResource(R.string.bt_off))
                 Button(
                     onClick = { enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.ui_vklyuchit_bluetooth)) }
             }
             !locationEnabled -> {
-                InfoCard("Для поиска BLE-устройств и работы GPS нужно включить геолокацию.")
+                InfoCard(stringResource(R.string.location_needed_ble))
                 Button(
                     onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
                     modifier = Modifier.fillMaxWidth()
@@ -388,7 +387,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
                 Button(
                     onClick = { if (scanning) viewModel.stopScan() else viewModel.startScan() },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (scanning) "Остановить поиск" else "Искать датчики") }
+                ) { Text(if (scanning) stringResource(R.string.scan_stop) else stringResource(R.string.scan_start)) }
                 Spacer(Modifier.height(8.dp))
                 if (scanning) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -404,7 +403,7 @@ private fun HeartRateSensorSettings(viewModel: PulseViewModel) {
                 }
                 if (!scanning && devices.isEmpty()) {
                     Text(
-                        "Датчики не найдены. Включите датчик и переведите его в режим сопряжения, затем повторите поиск.",
+                        stringResource(R.string.devices_not_found),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -423,21 +422,21 @@ private fun MeasurementSettings(viewModel: PulseViewModel) {
     ChipSetting(
         title = stringResource(R.string.ui_chastota_obnovleniya_datchikov),
         description = stringResource(R.string.ui_kak_chasto_obnovlyayutsya_pokazateli_eto_zhe_zna),
-        options = listOf(1000L to "1 Гц", 500L to "2 Гц", 200L to "5 Гц"),
+        options = listOf(1000L to stringResource(R.string.chip_1hz), 500L to stringResource(R.string.chip_2hz), 200L to stringResource(R.string.chip_5hz)),
         selected = sensorPeriodMs,
         onSelect = viewModel.settings::setSensorPeriodMs
     )
     ChipSetting(
         title = stringResource(R.string.ui_sglazhivanie_kadensa),
         description = stringResource(R.string.ui_mgnovennoe_znachenie_ili_srednee_za_poslednie_10),
-        options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
+        options = listOf(0 to stringResource(R.string.chip_instant), 10 to stringResource(R.string.chip_10s), 20 to stringResource(R.string.chip_20s)),
         selected = cadenceSmoothingSec,
         onSelect = viewModel.settings::setCadenceSmoothingSec
     )
     ChipSetting(
         title = stringResource(R.string.ui_sglazhivanie_skorosti_i_tempa),
         description = stringResource(R.string.ui_temp_schitaetsya_iz_sglazhennoy_skorosti_poetomu),
-        options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
+        options = listOf(0 to stringResource(R.string.chip_instant), 10 to stringResource(R.string.chip_10s), 20 to stringResource(R.string.chip_20s)),
         selected = speedSmoothingSec,
         onSelect = viewModel.settings::setSpeedSmoothingSec
     )
@@ -460,23 +459,23 @@ private fun GpsSettings(viewModel: PulseViewModel) {
         ChipSetting(
             title = stringResource(R.string.ui_tochnost_dlya_zapisi),
             description = stringResource(R.string.ui_tochki_s_pogreshnostyu_huzhe_vybrannogo_radiusa) +
-                "Пока точных точек нет, путь и скорость не записываются",
-            options = listOf(15 to "15 м", 25 to "25 м", 40 to "40 м"),
+                stringResource(R.string.gps_accuracy_hint2),
+            options = listOf(15 to stringResource(R.string.chip_15m), 25 to stringResource(R.string.chip_25m), 40 to stringResource(R.string.chip_40m)),
             selected = accuracy,
             onSelect = viewModel.settings::setGpsMaxAccuracyM
         )
         ChipSetting(
             title = stringResource(R.string.ui_poterya_signala),
             description = stringResource(R.string.ui_esli_tochnyh_tochek_net_dolshe_etogo_vremeni_per) +
-                "начинает новый участок: неизвестное расстояние в путь не попадёт",
-            options = listOf(10 to "10 с", 15 to "15 с", 30 to "30 с"),
+                stringResource(R.string.gps_loss_hint2),
+            options = listOf(10 to stringResource(R.string.chip_10s), 15 to stringResource(R.string.chip_15s), 30 to stringResource(R.string.chip_30s)),
             selected = lossTimeout,
             onSelect = viewModel.settings::setGpsLossTimeoutSec
         )
         SettingSwitch(
             title = stringResource(R.string.ui_zashchita_ot_podmeny_koordinat),
             description = stringResource(R.string.ui_otbrasyvat_skachki_do_kotoryh_nevozmozhno_dobrat) +
-                "Запись возобновится, когда GPS вернётся к нормальному месту",
+                stringResource(R.string.gps_teleport_hint2),
             checked = teleportProtection,
             onCheckedChange = viewModel.settings::setGpsTeleportProtection
         )
@@ -484,20 +483,18 @@ private fun GpsSettings(viewModel: PulseViewModel) {
             ChipSetting(
                 title = stringResource(R.string.ui_dopustimyy_skachok),
                 description = stringResource(R.string.ui_skachok_schitaetsya_podmenoy_esli_ego_skorost_vy) +
-                    "но не ниже этого предела. Обычная средняя скорость тоже учитывается",
-                options = listOf(30 to "30 км/ч", 50 to "50 км/ч", 80 to "80 км/ч"),
+                    stringResource(R.string.gps_jump_hint2),
+                options = listOf(30 to stringResource(R.string.chip_30kmh), 50 to stringResource(R.string.chip_50kmh), 80 to stringResource(R.string.chip_80kmh)),
                 selected = jumpSpeed,
                 onSelect = viewModel.settings::setGpsJumpSpeedKmh
             )
         }
         InfoCard(
-            "При потере сигнала пульс, каденс и время продолжают записываться, " +
-                "а путь и скорость — нет. Разрыв не соединяется с новым участком."
+            stringResource(R.string.gps_signal_loss_card)
         )
     } else {
         InfoCard(
-            "Все точки GPS записываются как есть. На старте возможен завышенный темп, " +
-                "а при глушении сигнала в путь попадёт скачок координат.",
+            stringResource(R.string.gps_disabled_card),
             isError = true
         )
     }
@@ -517,19 +514,19 @@ private fun VoiceSettings(viewModel: PulseViewModel, workoutsViewModel: Workouts
         onCheckedChange = viewModel.settings::setVoiceEnabled
     )
     if (ttsStatus == TtsStatus.MISSING_RU_DATA) {
-        InfoCard("Для голосовых подсказок не установлены русские голосовые данные синтезатора речи.", isError = true)
+        InfoCard(stringResource(R.string.tts_missing_data), isError = true)
         Button(
             onClick = {
                 try {
                     context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
                 } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, "Откройте настройки TTS и установите русский язык", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.tts_open_settings_hint), Toast.LENGTH_LONG).show()
                 }
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.ui_ustanovit_golosovye_dannye)) }
     } else if (ttsStatus == TtsStatus.FAILED) {
-        InfoCard("Не удалось инициализировать синтезатор речи. Голосовые подсказки недоступны.", isError = true)
+        InfoCard(stringResource(R.string.tts_init_failed), isError = true)
     }
     SettingSwitch(
         title = stringResource(R.string.ui_opoveshchat_o_kontse_intervala),
@@ -547,7 +544,7 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
     val other by viewModel.settings.voiceOtherVolumePercent.collectAsStateWithLifecycle()
     val metronome by viewModel.settings.metronomeVolumePercent.collectAsStateWithLifecycle()
     Text(
-        "0% — без звука, 100% — полный уровень. Итоговая громкость также зависит от системной громкости телефона.",
+        stringResource(R.string.volume_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -588,7 +585,7 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.ui_priglushenie_drugoy_muzyki), style = MaterialTheme.typography.titleSmall)
     Text(
-        "Что заглушать, пока звучит этот тип сообщений (аудиофокус). По умолчанию включено; на время речи метроном всегда приглушается.",
+        stringResource(R.string.duck_header_desc),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -641,6 +638,7 @@ private fun VolumeSlider(title: String, description: String, value: Int, onChang
     // Во время драга двигаем только локальное значение: запись в настройки — на отпускании,
     // иначе каждое событие слайдера пишет SharedPreferences и эмитит Flow.
     var local by remember(value) { mutableStateOf(value.toFloat()) }
+    val volumeDescription = stringResource(R.string.volume_of, title)
     Text("$title: ${local.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
     Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Slider(
@@ -649,7 +647,7 @@ private fun VolumeSlider(title: String, description: String, value: Int, onChang
         onValueChangeFinished = { onChange(local.roundToInt()) },
         valueRange = 0f..100f,
         steps = 99,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Громкость: $title" }
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = volumeDescription }
     )
     Spacer(Modifier.height(12.dp))
 }
@@ -661,7 +659,7 @@ private fun VoiceWordsSettings(viewModel: PulseViewModel) {
     val praise by viewModel.settings.voicePraiseWord.collectAsStateWithLifecycle()
     Text(stringResource(R.string.ui_slova_podskazok), style = MaterialTheme.typography.titleSmall)
     Text(
-        "Что произносить, когда нужно бежать быстрее или медленнее. Можно несколько слов через запятую — помощник каждый раз выбирает случайное",
+        stringResource(R.string.voice_words_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -684,7 +682,7 @@ private fun VoiceWordsSettings(viewModel: PulseViewModel) {
     Spacer(Modifier.height(12.dp))
     Text(stringResource(R.string.ui_slovo_pohvaly), style = MaterialTheme.typography.titleSmall)
     Text(
-        "Что говорить, когда вы долго держитесь в цели интервала. Можно несколько обращений через запятую — помощник каждый раз выбирает случайное",
+        stringResource(R.string.voice_praise_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -773,7 +771,7 @@ private fun KilometerVoiceSettings(viewModel: PulseViewModel) {
         onCheckedChange = viewModel.settings::setKmRecordsEnabled
     )
     if (config.recordsEnabled) {
-        InfoCard("На первом километре озвучиваются выбранные показатели без сообщения о рекорде. Сравнение начинается со второго полного километра. Если в предыдущих километрах нет данных показателя, рекорд для него не объявляется.")
+        InfoCard(stringResource(R.string.km_records_info))
     }
 }
 
@@ -808,9 +806,9 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
         title = stringResource(R.string.ui_shchelchok_na_kazhdyy_shag_kazhduyu_nogu),
         description = stringResource(R.string.ui_shag_odin_shchelchok_na_shag_para_shagov_vdvoe_r),
         options = listOf(
-            com.example.pulse.workout.MetronomeClickMode.STEP to "шаг",
-            com.example.pulse.workout.MetronomeClickMode.PAIR to "пара шагов",
-            com.example.pulse.workout.MetronomeClickMode.TWO_TONES to "два тембра"
+            com.example.pulse.workout.MetronomeClickMode.STEP to stringResource(R.string.click_mode_step),
+            com.example.pulse.workout.MetronomeClickMode.PAIR to stringResource(R.string.click_mode_pair),
+            com.example.pulse.workout.MetronomeClickMode.TWO_TONES to stringResource(R.string.click_mode_two_tones)
         ),
         selected = clickMode,
         onSelect = viewModel.settings::setMetronomeClickMode
@@ -894,12 +892,12 @@ private fun BackgroundWorkSettings() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    SectionTitle("Работа в фоне")
+    SectionTitle(stringResource(R.string.background_work_title))
     InfoCard(
         if (batteryExempt) {
-            "Приложение уже в исключениях оптимизации батареи. Во время тренировки работает фоновый сервис, датчики продолжают писать данные с выключенным экраном."
+            stringResource(R.string.bg_exempt_text)
         } else {
-            "Чтобы приложение могло долго работать с выключенным экраном, добавьте его в исключения оптимизации батареи. Во время тренировки также запускается фоновый сервис."
+            stringResource(R.string.bg_not_exempt_text)
         }
     )
     if (!batteryExempt) {
@@ -933,7 +931,7 @@ private fun BackgroundWorkSettings() {
         Spacer(Modifier.height(8.dp))
     }
     Text(
-        "На устройствах Xiaomi, Huawei и других также разрешите автозапуск и фоновую работу в настройках производителя — система может ограничивать приложения помимо стандартной оптимизации батареи.",
+        stringResource(R.string.bg_oem_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -958,14 +956,14 @@ private fun DisplaySettings(viewModel: PulseViewModel) {
 }
 
 private val trackColors = listOf(
-    "Красный" to 0xFFE5484D.toInt(),
-    "Синий" to 0xFF2878E0.toInt(),
-    "Зелёный" to 0xFF269E62.toInt(),
-    "Оранжевый" to 0xFFFF8A26.toInt(),
-    "Фиолетовый" to 0xFF9755D9.toInt(),
-    "Бирюзовый" to 0xFF00B8C8.toInt(),
-    "Жёлтый" to 0xFFFFD43B.toInt(),
-    "Белый" to 0xFFFFFFFF.toInt()
+    R.string.color_red to 0xFFE5484D.toInt(),
+    R.string.color_blue to 0xFF2878E0.toInt(),
+    R.string.color_green to 0xFF269E62.toInt(),
+    R.string.color_orange to 0xFFFF8A26.toInt(),
+    R.string.color_purple to 0xFF9755D9.toInt(),
+    R.string.color_cyan to 0xFF00B8C8.toInt(),
+    R.string.color_yellow to 0xFFFFD43B.toInt(),
+    R.string.color_white to 0xFFFFFFFF.toInt()
 )
 
 @Composable
@@ -1004,40 +1002,44 @@ private fun TrackSettings(viewModel: PulseViewModel) {
     }
     Spacer(Modifier.height(16.dp))
     var localWidth by remember(style.widthPx) { mutableStateOf(style.widthPx.toFloat()) }
-    Text("Толщина: ${localWidth.roundToInt()} пикс.", style = MaterialTheme.typography.titleSmall)
+    val trackWidthDescription = stringResource(R.string.track_width_desc)
+    Text(stringResource(R.string.track_width_label, localWidth.roundToInt()), style = MaterialTheme.typography.titleSmall)
     Slider(
         value = localWidth,
         onValueChange = { localWidth = it },
         onValueChangeFinished = { viewModel.settings.setTrackWidthPx(localWidth.roundToInt()) },
         valueRange = TrackStyle.MIN_WIDTH_PX.toFloat()..TrackStyle.MAX_WIDTH_PX.toFloat(),
         steps = TrackStyle.MAX_WIDTH_PX - TrackStyle.MIN_WIDTH_PX - 1,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Толщина линии трека" }
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = trackWidthDescription }
     )
     var localTransparency by remember(style.transparencyPercent) { mutableStateOf(style.transparencyPercent.toFloat()) }
-    Text("Прозрачность: ${localTransparency.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
+    val trackTransparencyDescription = stringResource(R.string.track_transparency_desc)
+    Text(stringResource(R.string.track_transparency_label, localTransparency.roundToInt()), style = MaterialTheme.typography.titleSmall)
     Slider(
         value = localTransparency,
         onValueChange = { localTransparency = it },
         onValueChangeFinished = { viewModel.settings.setTrackTransparencyPercent(localTransparency.roundToInt()) },
         valueRange = 0f..100f,
         steps = 19,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Прозрачность линии трека" }
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = trackTransparencyDescription }
     )
     Text(
-        "0% — непрозрачная линия, 100% — полностью скрытая.",
+        stringResource(R.string.track_transparency_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(16.dp))
     val colorName = trackColors.firstOrNull { it.second == style.color }?.first
+        ?.let { stringResource(it) }
         ?: String.format(Locale.US, "#%06X", style.color and 0x00FFFFFF)
-    Text("Цвет: $colorName", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.track_color_label, colorName), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         trackColors.chunked(4).forEach { colors ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 colors.forEach { (name, argb) ->
                     val selected = style.color == argb
+                    val colorDescription = stringResource(R.string.track_color_desc, stringResource(name))
                     val color = Color(argb)
                     Box(
                         Modifier.size(48.dp)
@@ -1046,7 +1048,7 @@ private fun TrackSettings(viewModel: PulseViewModel) {
                                 role = Role.RadioButton,
                                 onClick = { viewModel.settings.setTrackColor(argb) }
                             )
-                            .semantics { contentDescription = "Цвет линии трека: $name" }
+                            .semantics { contentDescription = colorDescription }
                             .border(
                                 2.dp,
                                 if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
@@ -1109,18 +1111,18 @@ private fun MapSettings(viewModel: PulseViewModel) {
     }
     Spacer(Modifier.height(16.dp))
     var localDim by remember(dim) { mutableStateOf(dim.toFloat()) }
-    Text("Затемнение карты: ${localDim.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
+    val mapDimDescription = stringResource(R.string.map_dim_desc)
+    Text(stringResource(R.string.map_dim_label, localDim.roundToInt()), style = MaterialTheme.typography.titleSmall)
     Slider(
         value = localDim,
         onValueChange = { localDim = it },
         onValueChangeFinished = { viewModel.settings.setMapDimPercent(localDim.roundToInt()) },
         valueRange = 0f..90f,
         steps = 8,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Затемнение карты" }
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = mapDimDescription }
     )
     Text(
-        "Подложка карты темнеет, а линия трека остаётся такой же яркой: 0% — карта как есть, " +
-            "90% — почти скрыта.",
+        stringResource(R.string.map_dim_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -1149,17 +1151,17 @@ private fun BackupSettings(
         val scope = pendingScope
         val out = runCatching { context.contentResolver.openOutputStream(uri) }.getOrNull()
         if (out == null) {
-            Toast.makeText(context, "Не удалось открыть файл для записи", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.backup_open_write_failed), Toast.LENGTH_LONG).show()
         } else {
             workoutsViewModel.createBackup(out, scope) { ok ->
                 val message = if (ok) {
                     when (scope) {
-                        BackupScope.ALL -> "Резервная копия сохранена"
-                        BackupScope.SETTINGS -> "Копия настроек сохранена"
-                        BackupScope.WORKOUTS -> "Копия тренировок сохранена"
+                        BackupScope.ALL -> context.getString(R.string.backup_saved_all)
+                        BackupScope.SETTINGS -> context.getString(R.string.backup_saved_settings)
+                        BackupScope.WORKOUTS -> context.getString(R.string.backup_saved_workouts)
                     }
                 } else {
-                    "Не удалось сохранить копию"
+                    context.getString(R.string.backup_save_failed)
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
@@ -1174,13 +1176,13 @@ private fun BackupSettings(
         if (uri == null) return@rememberLauncherForActivityResult
         val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
         if (input == null) {
-            Toast.makeText(context, "Не удалось открыть файл", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.toast_open_file_failed), Toast.LENGTH_LONG).show()
         } else {
             workoutsViewModel.importWorkout(input) { names ->
                 val message = when {
-                    names == null -> "Не удалось импортировать тренировку: файл не распознан"
-                    names.size == 1 -> "Добавлена тренировка «${names.first()}»"
-                    else -> "Добавлено тренировок: ${names.size}"
+                    names == null -> context.getString(R.string.import_failed_unrecognized)
+                    names.size == 1 -> context.getString(R.string.import_added_one, names.first())
+                    else -> context.getString(R.string.import_added_many, names.size)
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
@@ -1197,15 +1199,13 @@ private fun BackupSettings(
         createBackupLauncher.launch("${prefix}_$stamp.zip")
     }
     InfoCard(
-        "Полная копия содержит настройки и все тренировки: планы, историю записей и сырые данные датчиков. " +
-            "Можно сохранить только настройки или только тренировки. При восстановлении приложение само " +
-            "определит, что лежит в файле: планы и настройки будут заменены, записи истории добавятся к существующим."
+        stringResource(R.string.backup_info_card)
     )
     Button(
         onClick = { launchCreate(BackupScope.ALL) },
         enabled = !backupBusy,
         modifier = Modifier.fillMaxWidth()
-    ) { Text(if (backupBusy) "Подождите…" else "Создать резервную копию") }
+    ) { Text(if (backupBusy) stringResource(R.string.backup_wait) else stringResource(R.string.backup_create)) }
     Spacer(Modifier.height(8.dp))
     OutlinedButton(
         onClick = { launchCreate(BackupScope.SETTINGS) },
@@ -1225,10 +1225,9 @@ private fun BackupSettings(
         modifier = Modifier.fillMaxWidth()
     ) { Text(stringResource(R.string.ui_vosstanovit_iz_kopii)) }
     Spacer(Modifier.height(16.dp))
-    SectionTitle("Экспорт GPX")
+    SectionTitle(stringResource(R.string.ui_eksport_gpx))
     Text(
-        "Выберите, какие параметры попадут в GPX-файл при экспорте тренировки. " +
-            "Координаты и время записываются всегда; переключатели ниже управляют дополнительными полями.",
+        stringResource(R.string.gpx_export_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -1264,8 +1263,7 @@ private fun BackupSettings(
     )
     Spacer(Modifier.height(16.dp))
     Text(
-        "Отдельную тренировку можно передать файлом: значок «Поделиться» в списке тренировок. " +
-            "Импорт добавляет планы к существующим и ничего не заменяет.",
+        stringResource(R.string.share_plan_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -1284,9 +1282,7 @@ private fun BackupSettings(
             onDismissRequest = { restoreUri = null },
             title = { Text(stringResource(R.string.ui_vosstanovit_iz_kopii_2)) },
             text = {
-                Text(stringResource(R.string.ui_prilozhenie_vosstanovit_tolko_to_chto_est_v_kopi) +
-                    "или и то и другое. Планы тренировок и настройки будут заменены данными из копии, " +
-                    "записи истории добавятся к существующим.")
+                Text(stringResource(R.string.restore_dialog_text))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -1295,19 +1291,19 @@ private fun BackupSettings(
                     if (uri != null) {
                         val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
                         if (input == null) {
-                            Toast.makeText(context, "Не удалось открыть файл", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.toast_open_file_failed), Toast.LENGTH_LONG).show()
                         } else {
                             workoutsViewModel.restoreBackup(input) { result ->
                                 val message = if (result.ok) {
                                     when (result.scope) {
-                                        BackupScope.SETTINGS -> "Настройки восстановлены"
+                                        BackupScope.SETTINGS -> context.getString(R.string.restore_settings_done)
                                         BackupScope.WORKOUTS ->
-                                            "Тренировки восстановлены. Добавлено записей истории: ${result.recordingsAdded}"
+                                            context.getString(R.string.restore_workouts_done, result.recordingsAdded)
                                         else ->
-                                            "Восстановлено: настройки и тренировки. Добавлено записей истории: ${result.recordingsAdded}"
+                                            context.getString(R.string.restore_all_done, result.recordingsAdded)
                                     }
                                 } else {
-                                    result.error ?: "Не удалось восстановить копию"
+                                    result.error ?: context.getString(R.string.restore_failed)
                                 }
                                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                                 if (result.ok) onRestored()
@@ -1349,7 +1345,7 @@ private fun AboutSettings(viewModel: PulseViewModel) {
             if (!demoUnlocked && versionTaps >= DEMO_TAPS_REQUIRED) {
                 versionTaps = 0
                 viewModel.settings.setDemoUnlocked(true)
-                Toast.makeText(context, "Демо-режим разблокирован", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.demo_unlocked), Toast.LENGTH_SHORT).show()
             }
         },
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -1360,9 +1356,9 @@ private fun AboutSettings(viewModel: PulseViewModel) {
                 Text(stringResource(R.string.ui_versiya_prilozheniya), style = MaterialTheme.typography.titleSmall)
                 Text(
                     when {
-                        demoUnlocked -> "Демо-режим разблокирован"
-                        versionTaps > 0 -> "Ещё ${DEMO_TAPS_REQUIRED - versionTaps} нажатий до демо-режима"
-                        else -> "Ритм"
+                        demoUnlocked -> stringResource(R.string.demo_unlocked)
+                        versionTaps > 0 -> stringResource(R.string.demo_taps_left, DEMO_TAPS_REQUIRED - versionTaps)
+                        else -> stringResource(R.string.app_name)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1483,7 +1479,7 @@ private fun DeviceCard(device: HrDevice, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(device.name ?: "Неизвестное устройство", style = MaterialTheme.typography.titleMedium)
+                Text(device.name ?: stringResource(R.string.sensor_unknown_device), style = MaterialTheme.typography.titleMedium)
                 Text(device.address, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1502,7 +1498,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
     val zones = manualZones ?: if (age > 0) HrZones.fromAge(age) else emptyList()
     Text(stringResource(R.string.ui_vozrast), style = MaterialTheme.typography.titleSmall)
     Text(
-        "Максимальный пульс = 205.8 − 0.685 × возраст. Зоны — проценты от него: 50–60, 60–70, 70–80, 80–90, 90–100",
+        stringResource(R.string.hr_zones_formula),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -1529,7 +1525,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
     )
     Spacer(Modifier.height(12.dp))
     if (!isManual && age > 0) {
-        Text("МАКСЧСС ≈ ${HrZones.maxHrForAge(age)} уд/мин", style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.max_hr_format, HrZones.maxHrForAge(age)), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
     }
