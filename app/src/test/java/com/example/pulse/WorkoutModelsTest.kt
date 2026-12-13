@@ -93,6 +93,19 @@ class WorkoutModelsTest {
     }
 
     @Test
+    fun repeatAnnouncementAcceptsCustomFormatter() {
+        val workout = Workout("id", "T", listOf(WorkoutBlock(5, listOf(interval("A")))))
+        assertEquals(
+            "2 of 5",
+            workout.repeatAnnouncement(1, formatRepeat = { cycle, total -> "$cycle of $total" }, lastWord = "last")
+        )
+        assertEquals(
+            "last",
+            workout.repeatAnnouncement(4, formatRepeat = { cycle, total -> "$cycle of $total" }, lastWord = "last")
+        )
+    }
+
+    @Test
     fun goalsSurviveExpansion() {
         val fast = Interval("f", "Быстро", 30, Goal.Speed(14f, 16f))
         val workout = Workout("id", "Тест", listOf(WorkoutBlock(2, listOf(fast))))

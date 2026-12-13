@@ -68,6 +68,49 @@ class AppSettings(private val context: Context) {
         currentSpeedTemplate = localizedString(R.string.recovery_speed)
     )
 
+    fun kilometerPhrases() = com.example.pulse.voice.KilometerPhrases(
+        distanceTemplate = localizedString(R.string.km_distance_template),
+        paceTemplate = localizedString(R.string.km_pace_template),
+        paceRecordSuffix = localizedString(R.string.km_pace_record_suffix),
+        hrTemplate = localizedString(R.string.km_hr_template),
+        hrRecordSuffix = localizedString(R.string.km_hr_record_suffix),
+        kmOne = localizedString(R.string.km_word_one),
+        kmFew = localizedString(R.string.km_word_few),
+        kmMany = localizedString(R.string.km_word_many),
+        minuteOne = localizedString(R.string.minute_word_one),
+        minuteFew = localizedString(R.string.minute_word_few),
+        minuteMany = localizedString(R.string.minute_word_many),
+        secondOne = localizedString(R.string.second_word_one),
+        secondFew = localizedString(R.string.second_word_few),
+        secondMany = localizedString(R.string.second_word_many),
+        beatOne = localizedString(R.string.beat_word_one),
+        beatFew = localizedString(R.string.beat_word_few),
+        beatMany = localizedString(R.string.beat_word_many),
+        useWords = effectiveLanguageCode() == "ru"
+    )
+
+    fun countdownPhrases() = com.example.pulse.workout.CountdownPhrases(
+        labels = listOf(
+            localizedString(R.string.countdown_label_3600),
+            localizedString(R.string.countdown_label_1800),
+            localizedString(R.string.countdown_label_600),
+            localizedString(R.string.countdown_label_300),
+            localizedString(R.string.countdown_label_120),
+            localizedString(R.string.countdown_label_60),
+            localizedString(R.string.countdown_label_30),
+            localizedString(R.string.countdown_label_15),
+            localizedString(R.string.countdown_label_10),
+            localizedString(R.string.countdown_label_5),
+            localizedString(R.string.countdown_label_4),
+            localizedString(R.string.countdown_label_3),
+            localizedString(R.string.countdown_label_2),
+            localizedString(R.string.countdown_label_1)
+        ),
+        remainingTemplate = localizedString(R.string.countdown_remaining_template),
+        nextIntervalTemplate = localizedString(R.string.countdown_next_template),
+        repeatSuffixTemplate = localizedString(R.string.countdown_repeat_suffix)
+    )
+
     private val _keepScreenOn = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SCREEN_ON, false))
     val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
 

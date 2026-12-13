@@ -1,6 +1,25 @@
 package com.example.pulse.workout
 
-class IntervalCountdownLogic {
+import java.util.Locale
+
+/** Подписи порогов обратного отсчёта и шаблоны фраз (локализация), русские по умолчанию. */
+data class CountdownPhrases(
+    val labels: List<String> = DEFAULT_LABELS,
+    val remainingTemplate: String = "До конца интервала %1\$s",
+    val nextIntervalTemplate: String = "Следующий интервал %1\$s%2\$s",
+    val repeatSuffixTemplate: String = " — %1\$s"
+) {
+    companion object {
+        val DEFAULT_LABELS = listOf(
+            "1 час", "30 минут", "10 минут", "5 минут", "2 минуты", "1 минута",
+            "30 секунд", "пятнадцать", "десять", "пять", "четыре", "три", "два", "один"
+        )
+    }
+}
+
+class IntervalCountdownLogic(
+    private val phrasesProvider: () -> CountdownPhrases = { CountdownPhrases() }
+) {
 
     private val fired = mutableSetOf<Int>()
 
@@ -13,21 +32,33 @@ class IntervalCountdownLogic {
     ): String? {
         if (durationSeconds == null) return null
         val remainingSec = durationSeconds - ((nowMs - intervalStartedAt) / 1000).toInt()
-        var announce: Step? = null
-        for (step in STEPS) {
-            if (step.seconds >= durationSeconds) continue
-            if (remainingSec <= step.seconds && fired.add(step.seconds) && announce == null) {
-                announce = step
+        var announceSeconds: Int? = null
+        for (step in STEP_SECONDS) {
+            if (step >= durationSeconds) continue
+            if (remainingSec <= step && fired.add(step) && announceSeconds == null) {
+                announceSeconds = step
             }
         }
-        return announce?.let { step ->
-            val base = if (step.bare) step.label else "До конца интервала ${step.label}"
-            if (step.seconds == 30 && nextIntervalName != null) {
-                val repeat = if (nextRepeat != null) " — $nextRepeat" else ""
-                "$base. Следующий интервал $nextIntervalName$repeat"
+        val step = announceSeconds ?: return null
+        val phrases = phrasesProvider()
+        val label = phrases.labels.getOrElse(STEP_SECONDS.indexOf(step)) {
+            CountdownPhrases.DEFAULT_LABELS[STEP_SECONDS.indexOf(step)]
+        }
+        val locale = Locale.getDefault()
+        val base = if (step in BARE_SECONDS) {
+            label
+        } else {
+            String.format(locale, phrases.remainingTemplate, label)
+        }
+        return if (step == 30 && nextIntervalName != null) {
+            val repeat = if (nextRepeat != null) {
+                String.format(locale, phrases.repeatSuffixTemplate, nextRepeat)
             } else {
-                base
+                ""
             }
+            "$base. ${String.format(locale, phrases.nextIntervalTemplate, nextIntervalName, repeat)}"
+        } else {
+            base
         }
     }
 
@@ -35,24 +66,8 @@ class IntervalCountdownLogic {
         fired.clear()
     }
 
-    private data class Step(val seconds: Int, val label: String, val bare: Boolean = false)
-
     companion object {
-        private val STEPS = listOf(
-            Step(3600, "1 час"),
-            Step(1800, "30 минут"),
-            Step(600, "10 минут"),
-            Step(300, "5 минут"),
-            Step(120, "2 минуты"),
-            Step(60, "1 минута"),
-            Step(30, "30 секунд"),
-            Step(15, "пятнадцать", bare = true),
-            Step(10, "десять", bare = true),
-            Step(5, "пять", bare = true),
-            Step(4, "четыре", bare = true),
-            Step(3, "три", bare = true),
-            Step(2, "два", bare = true),
-            Step(1, "один", bare = true)
-        )
+        private val STEP_SECONDS = listOf(3600, 1800, 600, 300, 120, 60, 30, 15, 10, 5, 4, 3, 2, 1)
+        private val BARE_SECONDS = setOf(15, 10, 5, 4, 3, 2, 1)
     }
 }

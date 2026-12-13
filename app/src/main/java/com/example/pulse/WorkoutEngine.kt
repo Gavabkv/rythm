@@ -83,7 +83,7 @@ class WorkoutEngine(
         config = { pulse.settings.voiceCoachConfig() },
         phrases = { pulse.settings.recoveryPhrases() }
     )
-    private val countdownLogic = IntervalCountdownLogic()
+    private val countdownLogic = IntervalCountdownLogic { pulse.settings.countdownPhrases() }
     private val autoPauseLogic = AutoPauseLogic()
     private val metronome = CadenceMetronome(app)
     private val metronomeLogic = CadenceMetronomeLogic()
@@ -256,7 +256,13 @@ class WorkoutEngine(
         pulse.setWorkoutActive(true)
         WorkoutService.start(app)
         voice.clear()
-        say("Тренировка началась. ${intervalAnnouncement(_runner.value!!)}", duck = pulse.settings.duckStartFinish.value)
+        say(
+            pulse.settings.localizedString(
+                com.example.pulse.R.string.voice_workout_started,
+                intervalAnnouncement(_runner.value!!)
+            ),
+            duck = pulse.settings.duckStartFinish.value
+        )
         if (ticker == null) {
             ticker = scope.launch {
                 while (isActive) {
@@ -327,7 +333,19 @@ class WorkoutEngine(
                     }
                     if (pulse.settings.voiceCountdownEnabled.value) {
                         val nextName = state.workout.intervals.getOrNull(state.index + 1)?.name
-                        val nextRepeat = state.workout.repeatAnnouncement(state.index + 1)
+                        val nextRepeat = if (pulse.settings.effectiveLanguageCode() == "ru") {
+                            state.workout.repeatAnnouncement(state.index + 1)
+                        } else {
+                            state.workout.repeatAnnouncement(
+                                state.index + 1,
+                                formatRepeat = { cycle, total ->
+                                    pulse.settings.localizedString(
+                                        com.example.pulse.R.string.repeat_of_format, cycle, total
+                                    )
+                                },
+                                lastWord = pulse.settings.localizedString(com.example.pulse.R.string.repeat_last)
+                            )
+                        }
                         countdownLogic.onTick(now, state.intervalStartedAt, duration, nextName, nextRepeat)
                             ?.let { say(it, duck = pulse.settings.duckCountdown.value) }
                     }
@@ -373,7 +391,11 @@ class WorkoutEngine(
         metronomeLogic.reset()
         metronome.update(null)
         voice.clear()
-        say(if (auto) "Автопауза" else "Пауза", duck = pulse.settings.duckPause.value)
+        say(
+            if (auto) pulse.settings.localizedString(com.example.pulse.R.string.pause_auto_title)
+            else pulse.settings.localizedString(com.example.pulse.R.string.ui_pauza),
+            duck = pulse.settings.duckPause.value
+        )
     }
 
     private fun resume(now: Long) {
@@ -405,7 +427,7 @@ class WorkoutEngine(
         recoveryLogic.reset()
         autoPauseLogic.reset()
         voice.clear()
-        say("Продолжаем", duck = pulse.settings.duckPause.value)
+        say(pulse.settings.localizedString(com.example.pulse.R.string.voice_resume), duck = pulse.settings.duckPause.value)
     }
 
     private fun freshSpeedMps(now: Long): Float? {
@@ -425,7 +447,10 @@ class WorkoutEngine(
         if (splits.size <= lastAnnouncedKm) return
         val config = pulse.settings.kilometerAnnouncementConfig.value
         for (index in lastAnnouncedKm until splits.size) {
-            kilometerAnnouncement(splits[index], splits.subList(0, index), config)?.let {
+            kilometerAnnouncement(
+                splits[index], splits.subList(0, index), config,
+                pulse.settings.kilometerPhrases()
+            )?.let {
                 say(it, pulse.settings.voiceKilometerVolumePercent.value, pulse.settings.duckKilometer.value)
             }
         }
@@ -741,7 +766,7 @@ class WorkoutEngine(
             say(intervalAnnouncement(next), duck = pulse.settings.duckInterval.value)
             announceNewKm()
         } else if (finished) {
-            say("Тренировка завершена", duck = pulse.settings.duckStartFinish.value)
+            say(pulse.settings.localizedString(com.example.pulse.R.string.workout_finished), duck = pulse.settings.duckStartFinish.value)
             announceNewKm()
             pulse.setWorkoutActive(false)
             WorkoutService.stop(app)
@@ -776,7 +801,7 @@ class WorkoutEngine(
         metronome.update(null)
         voice.clear()
         if (wasRunning) {
-            say("Тренировка завершена", duck = pulse.settings.duckStartFinish.value)
+            say(pulse.settings.localizedString(com.example.pulse.R.string.workout_finished), duck = pulse.settings.duckStartFinish.value)
             announceNewKm()
             pulse.setWorkoutActive(false)
             WorkoutService.stop(app)

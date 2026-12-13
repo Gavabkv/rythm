@@ -1,5 +1,6 @@
 package com.example.pulse
 
+import com.example.pulse.workout.CountdownPhrases
 import com.example.pulse.workout.IntervalCountdownLogic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -121,6 +122,19 @@ class IntervalCountdownLogicTest {
     fun thirtySecondsWithoutNextIntervalUnchanged() {
         val logic = IntervalCountdownLogic()
         assertEquals("До конца интервала 30 секунд", logic.onTick(15_000, 0, 45, null))
+    }
+
+    @Test
+    fun customPhrasesAreUsed() {
+        val phrases = CountdownPhrases(
+            labels = listOf("1 hour", "30 minutes", "10 minutes", "5 minutes", "2 minutes", "1 minute", "30 seconds", "fifteen", "ten", "five", "four", "three", "two", "one"),
+            remainingTemplate = "Left: %1\$s",
+            nextIntervalTemplate = "Next: %1\$s%2\$s",
+            repeatSuffixTemplate = " (%1\$s)"
+        )
+        val logic = IntervalCountdownLogic { phrases }
+        assertEquals("Left: 30 seconds. Next: Fast", logic.onTick(15_000, 0, 45, "Fast"))
+        assertEquals("Left: 30 seconds. Next: Fast (2 of 5)", IntervalCountdownLogic { phrases }.onTick(15_000, 0, 45, "Fast", "2 of 5"))
     }
 
     @Test

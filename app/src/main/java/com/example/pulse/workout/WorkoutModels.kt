@@ -49,7 +49,13 @@ data class Workout(
      * «первый из десяти», «третий из пяти»; на последнем повторе — «последний».
      * В блоке из нескольких интервалов позиция — номер цикла повтора; внутри цикла не дублируется.
      */
-    fun repeatAnnouncement(flatIndex: Int): String? {
+    fun repeatAnnouncement(
+        flatIndex: Int,
+        formatRepeat: (cycle: Int, total: Int) -> String = { cycle, total ->
+            "${RuNumerals.ordinal(cycle)} из ${RuNumerals.cardinalGenitive(total)}"
+        },
+        lastWord: String = "последний"
+    ): String? {
         var offset = 0
         for (block in blocks) {
             val size = block.intervals.size
@@ -61,9 +67,9 @@ data class Workout(
                 if (inBlock % size != 0) return null
                 val cycle = inBlock / size + 1
                 return if (cycle == block.repeat) {
-                    "последний"
+                    lastWord
                 } else {
-                    "${RuNumerals.ordinal(cycle)} из ${RuNumerals.cardinalGenitive(block.repeat)}"
+                    formatRepeat(cycle, block.repeat)
                 }
             }
             offset += count

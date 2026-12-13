@@ -165,6 +165,33 @@ class KilometerAnnouncementTest {
     }
 
     @Test
+    fun customPhrasesWithDigitsAreUsedWhenWordsDisabled() {
+        val phrases = com.example.pulse.voice.KilometerPhrases(
+            distanceTemplate = "Total distance %1\$s %2\$s.",
+            paceTemplate = "Average pace was %1\$s %2\$s %3\$s %4\$s per kilometre",
+            hrTemplate = "Average heart rate: %1\$s %2\$s per minute",
+            kmOne = "kilometre",
+            kmFew = "kilometres",
+            kmMany = "kilometres",
+            minuteOne = "minute",
+            minuteFew = "minutes",
+            minuteMany = "minutes",
+            secondOne = "second",
+            secondFew = "seconds",
+            secondMany = "seconds",
+            beatOne = "beat",
+            beatFew = "beats",
+            beatMany = "beats",
+            useWords = false
+        )
+        assertEquals(
+            "Total distance 21 kilometres. Average pace was 6 minutes 0 seconds per kilometre. " +
+                "Average heart rate: 150 beats per minute.",
+            kilometerAnnouncement(split(21), listOf(split(1)), all, phrases)
+        )
+    }
+
+    @Test
     fun paceMinutesAndSecondsUseAccusativeWordForms() {
         val paceOnly = KilometerAnnouncementConfig()
         assertEquals(
