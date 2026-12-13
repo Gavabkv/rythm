@@ -416,5 +416,9 @@ private fun monthTitle(year: Int, month: Int): String {
     return name.replaceFirstChar { it.titlecase(RussianLocale) } + " " + year
 }
 
-internal fun workoutsLabel(count: Int): String =
-    "$count ${RuNumerals.pluralForm(count, "тренировка", "тренировки", "тренировок")}"
+internal fun workoutsLabel(
+    count: Int,
+    one: String = "тренировка",
+    few: String = "тренировки",
+    many: String = "тренировок"
+): String = "$count ${RuNumerals.pluralForm(count, one, few, many)}"

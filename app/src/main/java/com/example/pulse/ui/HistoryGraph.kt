@@ -103,10 +103,14 @@ internal fun HistoryGraph(
     val viewport = state.viewport
     val latestState by rememberUpdatedState(state)
     val latestOnChange by rememberUpdatedState(onChange)
-    val names = listOf("Пульс", "Каденс", "Темп", "Скорость")
+    val names = listOf(
+        stringResource(R.string.ui_puls), stringResource(R.string.ui_kadens),
+        stringResource(R.string.ui_temp), stringResource(R.string.ui_skorost)
+    )
     val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary,
         paceColor, MaterialTheme.colorScheme.tertiary)
     val shown = listOf(state.showHr, state.showCadence, state.showPace, state.showSpeed)
+    val windowPositionDescription = stringResource(R.string.graph_window_position)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (index in 0..3) {
@@ -217,11 +221,11 @@ internal fun HistoryGraph(
                     onChange(state.copy(viewport = GraphViewport(start, start + viewport.durationMs)))
                 },
                 valueRange = 0f..(fullEndMs - viewport.durationMs).toFloat(),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Положение окна графика" }
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = windowPositionDescription }
             )
         }
         Text(
-            "Два пальца — масштаб и сдвиг. Один палец — прокрутка страницы.",
+            stringResource(R.string.graph_touch_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

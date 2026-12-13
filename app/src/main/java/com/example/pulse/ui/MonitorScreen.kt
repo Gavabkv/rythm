@@ -143,7 +143,7 @@ fun MonitorLive(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.ui_puls),
                     value = bpm?.toString() ?: "—",
-                    unit = "уд/мин",
+                    unit = stringResource(R.string.unit_bpm),
                     active = showHr,
                     onClick = onToggleHr
                 ) { PulsingHeart(bpm, showHr) }
@@ -151,7 +151,7 @@ fun MonitorLive(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.ui_kadens),
                     value = cadence?.toString() ?: "—",
-                    unit = "шаг/мин",
+                    unit = stringResource(R.string.unit_spm),
                     active = showCadence,
                     onClick = onToggleCadence
                 ) {
@@ -166,7 +166,7 @@ fun MonitorLive(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.ui_temp),
                     value = PaceFormat.paceValue(speed?.paceSecPerKm),
-                    unit = "мин/км",
+                    unit = stringResource(R.string.unit_pace),
                     active = showPace,
                     onClick = onTogglePace
                 ) {
@@ -181,7 +181,7 @@ fun MonitorLive(
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.ui_skorost),
                     value = PaceFormat.speedValue(speed?.speedKmh),
-                    unit = "км/ч",
+                    unit = stringResource(R.string.unit_kmh),
                     active = showSpeed,
                     onClick = onToggleSpeed
                 ) {
@@ -207,7 +207,7 @@ fun MonitorLive(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                if (recordingActive) "К тренировке" else "Начать запись"
+                if (recordingActive) stringResource(R.string.record_to_workout) else stringResource(R.string.record_start_new)
             )
         }
     }
@@ -219,13 +219,13 @@ internal val paceColor = Color(0xFFFFA657)
 private fun SensorStatusRow(connection: ConnectionState, ambientTemp: Float?) {
     val (text, color) = when (connection) {
         is ConnectionState.Connected ->
-            "Датчик пульса: ${connection.deviceName}" to MaterialTheme.colorScheme.tertiary
+            stringResource(R.string.sensor_connected, connection.deviceName) to MaterialTheme.colorScheme.tertiary
         is ConnectionState.Connecting ->
-            "Подключение к ${connection.deviceName}…" to MaterialTheme.colorScheme.primary
+            stringResource(R.string.sensor_connecting, connection.deviceName) to MaterialTheme.colorScheme.primary
         is ConnectionState.Failed ->
-            "Датчик пульса: ${connection.message}" to MaterialTheme.colorScheme.error
+            stringResource(R.string.sensor_connected, connection.message) to MaterialTheme.colorScheme.error
         ConnectionState.Disconnected ->
-            "Датчик пульса не подключён" to MaterialTheme.colorScheme.onSurfaceVariant
+            stringResource(R.string.sensor_not_connected) to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
         Modifier.fillMaxWidth(),
@@ -271,11 +271,13 @@ private fun MetricTile(
     onClick: () -> Unit,
     icon: @Composable () -> Unit
 ) {
+    val tileShownText = stringResource(R.string.tile_shown)
+    val tileHiddenText = stringResource(R.string.tile_hidden)
     Card(
         modifier = modifier
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                stateDescription = if (active) "показывается на экране" else "скрыта с экрана"
+                stateDescription = if (active) tileShownText else tileHiddenText
             }
             .toggleable(value = active, onValueChange = { onClick() }, role = Role.Checkbox),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -372,7 +374,7 @@ fun CombinedGraph(
         fontSize = 9.sp
     )
     val paceSpec = SeriesSpec(
-        "Темп, мин/км",
+        stringResource(R.string.graph_pace_title),
         remember(speedPoints) {
             speedPoints.mapNotNull { p ->
                 if (p.value >= 2f) SeriesPoint(p.timestampMs, 60f / p.value) else null
@@ -383,11 +385,18 @@ fun CombinedGraph(
         showPace
     ) { "%.1f".format(it) }
     val specs = listOf(
-        SeriesSpec("Пульс", hrPoints, MaterialTheme.colorScheme.primary, 40f, showHr) { it.roundToInt().toString() },
-        SeriesSpec("Каденс", cadencePoints, MaterialTheme.colorScheme.secondary, 40f, showCadence) { it.roundToInt().toString() },
+        SeriesSpec(stringResource(R.string.ui_puls), hrPoints, MaterialTheme.colorScheme.primary, 40f, showHr) { it.roundToInt().toString() },
+        SeriesSpec(stringResource(R.string.ui_kadens), cadencePoints, MaterialTheme.colorScheme.secondary, 40f, showCadence) { it.roundToInt().toString() },
         paceSpec,
-        SeriesSpec("Скорость, км/ч", speedPoints, MaterialTheme.colorScheme.tertiary, 5f, showSpeed) { "%.1f".format(it) }
+        SeriesSpec(stringResource(R.string.graph_speed_title), speedPoints, MaterialTheme.colorScheme.tertiary, 5f, showSpeed) { "%.1f".format(it) }
     )
+
+    val minus60Label = stringResource(R.string.graph_minus_60)
+    val minus30Label = stringResource(R.string.graph_minus_30)
+    val nowLabel = stringResource(R.string.graph_now)
+    val graphAllOffText = stringResource(R.string.graph_all_off)
+    val graphNoDataText = stringResource(R.string.graph_no_data)
+    val graphWaitingText = stringResource(R.string.graph_waiting)
 
     Column(modifier.fillMaxWidth()) {
         if (showLegend) Row(
@@ -468,7 +477,7 @@ fun CombinedGraph(
                     PaceFormat.format((windowEnd / 1000).toInt()) to leftPad + plotW
                 )
             } else {
-                listOf("-60 с" to leftPad, "-30 с" to leftPad + plotW / 2, "сейчас" to leftPad + plotW)
+                listOf(minus60Label to leftPad, minus30Label to leftPad + plotW / 2, nowLabel to leftPad + plotW)
             }
             for ((text, tx) in timeLabels) {
                 val label = textMeasurer.measure(text, labelStyle)
@@ -479,9 +488,9 @@ fun CombinedGraph(
 
             if (specs.indices.all { !specs[it].visible || visible[it].size < 2 }) {
                 val hintText = when {
-                    specs.none { it.visible } -> "Все графики отключены"
-                    fixedStartMs != null -> "Нет данных"
-                    else -> "Ожидание данных…"
+                    specs.none { it.visible } -> graphAllOffText
+                    fixedStartMs != null -> graphNoDataText
+                    else -> graphWaitingText
                 }
                 val hint = textMeasurer.measure(hintText, labelStyle)
                 drawText(hint, topLeft = Offset(leftPad + 8.dp.toPx(), topPad + 4.dp.toPx()))

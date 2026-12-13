@@ -1,5 +1,7 @@
 package com.example.pulse.ui
 
+import com.example.pulse.R
+
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -51,7 +53,7 @@ suspend fun renderDetailPage(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
     val root = activity.findViewById<ViewGroup>(android.R.id.content)
-        ?: error("Нет корневого контейнера активности")
+        ?: error(activity.getString(R.string.no_root_view))
     root.addView(host, ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT))
     host.addView(view, ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT))
     try {
@@ -95,7 +97,7 @@ fun savePngToGallery(context: Context, bitmap: Bitmap, displayName: String): Boo
         put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
         if (Build.VERSION.SDK_INT >= 29) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Ритм")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + context.getString(R.string.app_name))
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
     }

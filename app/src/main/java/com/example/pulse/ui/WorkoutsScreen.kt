@@ -138,9 +138,9 @@ fun WorkoutsScreen(
                 workouts.find { it.id == id }?.let { workout ->
                     workoutsViewModel.exportPlan(workout) { intent ->
                         if (intent == null) {
-                            Toast.makeText(context, "Не удалось подготовить файл тренировки", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.toast_plan_file_failed), Toast.LENGTH_LONG).show()
                         } else {
-                            context.startActivity(Intent.createChooser(intent, "Поделиться тренировкой"))
+                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_workout)))
                         }
                     }
                 }
@@ -163,10 +163,7 @@ fun WorkoutsScreen(
             onDismissRequest = { warnRunId = null },
             title = { Text(stringResource(R.string.ui_net_dostupa_k_datchikam)) },
             text = {
-                Text(
-                    "Без разрешений на Bluetooth и геолокацию тренировка будет записана " +
-                        "без пульса, каденса и GPS-трека. Всё равно начать?"
-                )
+                Text(stringResource(R.string.warn_workout_text))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -245,7 +242,7 @@ private fun WorkoutsList(
             if (workouts.isEmpty()) {
                 item {
                     Text(
-                        "Тренировок пока нет. Создайте первую.",
+                        stringResource(R.string.workouts_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

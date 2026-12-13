@@ -284,7 +284,7 @@ fun OsmMap(
         }
         if (location == null && track.isEmpty()) {
             Text(
-                if (gpsEnabled) "Ожидание GPS…" else "GPS выключен — включите геолокацию",
+                if (gpsEnabled) stringResource(R.string.map_waiting_gps) else stringResource(R.string.map_gps_off),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier

@@ -116,13 +116,14 @@ fun HistoryScreen(
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
     mapDimPercent: Int = 0,
-    praiseWords: String = "вы молодец"
+    praiseWords: String = ""
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val entriesLoaded by viewModel.loaded.collectAsStateWithLifecycle()
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     val selected = entries.firstOrNull { it.file.name == selectedName }
+    val effectivePraiseWords = praiseWords.ifBlank { stringResource(R.string.default_praise_word) }
 
     // Запись могла быть удалена при мёртвом процессе: сбрасываем висячий выбор,
     // иначе BackHandler молча съедает первый Back при видимом списке.
@@ -151,7 +152,7 @@ fun HistoryScreen(
         else -> HistoryDetail(
             entry = entry,
             entries = entries,
-            praiseWords = praiseWords,
+            praiseWords = effectivePraiseWords,
             viewModel = viewModel,
             hrZones = hrZones,
             trackStyle = trackStyle,
@@ -170,13 +171,17 @@ private fun HistoryList(
     if (entries.isEmpty()) {
         Column(Modifier.fillMaxSize()) {
             Text(
-                "Сохранённых тренировок пока нет. Завершите тренировку и нажмите «Сохранить».",
+                stringResource(R.string.history_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         return
     }
+    val minuteUnit = stringResource(R.string.unit_minute_short)
+    val paceUnit = stringResource(R.string.unit_pace)
+    val speedUnit = stringResource(R.string.unit_kmh)
+    val bpmUnit = stringResource(R.string.unit_bpm)
     LazyColumn(Modifier.fillMaxSize()) {
         item { StatsEntryCard(entries = entries, onClick = onOpenStats) }
         items(entries, key = { it.file.name }) { entry ->
@@ -191,7 +196,7 @@ private fun HistoryList(
                     EntryTitleRow(entry)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        metricsSummary(entry),
+                        metricsSummary(entry, minuteUnit, paceUnit, speedUnit, bpmUnit),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -226,7 +231,16 @@ private fun StatsEntryCard(entries: List<HistoryEntry>, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.ui_statistika), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Всего ${PaceFormat.decimal(totals.distanceKm, 2)} км · ${workoutsLabel(totals.workouts)}",
+                    stringResource(
+                    R.string.hist_total_format,
+                    PaceFormat.decimal(totals.distanceKm, 2),
+                    workoutsLabel(
+                        totals.workouts,
+                        stringResource(R.string.workout_word_one),
+                        stringResource(R.string.workout_word_few),
+                        stringResource(R.string.workout_word_many)
+                    )
+                ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -305,14 +319,20 @@ private fun pickDateVariant(
     measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= availablePx
 } ?: variants.last()
 
-private fun metricsSummary(entry: HistoryEntry): String {
+private fun metricsSummary(
+    entry: HistoryEntry,
+    minuteUnit: String,
+    paceUnit: String,
+    speedUnit: String,
+    bpmUnit: String
+): String {
     val total = entry.stats.total
     return listOf(
         formatDistance(total.distanceMeters),
-        "${PaceFormat.format((total.elapsedMs / 1000).toInt())} мин",
-        PaceFormat.paceText(total.avgPaceSecPerKm),
-        PaceFormat.speedText(total.avgSpeedKmh),
-        total.avgHr?.let { "$it уд/мин" } ?: "—"
+        "${PaceFormat.format((total.elapsedMs / 1000).toInt())} $minuteUnit",
+        PaceFormat.paceText(total.avgPaceSecPerKm, paceUnit),
+        PaceFormat.speedText(total.avgSpeedKmh, speedUnit),
+        total.avgHr?.let { "$it $bpmUnit" } ?: "—"
     ).joinToString(" ")
 }
 
@@ -414,7 +434,7 @@ private fun HistoryDetail(
             Spacer(Modifier.height(24.dp))
             if (loadFailed) {
                 Text(
-                    "Не удалось открыть запись: файл повреждён или удалён.",
+                    stringResource(R.string.detail_load_failed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -444,6 +464,9 @@ private fun HistoryDetail(
     var graphState by rememberSaveable(rec.file.name, stateSaver = historyGraphSaver) {
         mutableStateOf(HistoryGraphState(GraphViewport(0L, graphEndMs.coerceAtLeast(1L))))
     }
+
+    val screenshotAppName = stringResource(R.string.app_name)
+    val screenshotFallbackName = stringResource(R.string.ui_trenirovka)
 
     fun takeScreenshot() {
         val act = activity ?: return
@@ -493,7 +516,7 @@ private fun HistoryDetail(
                         savePngToGallery(
                             context,
                             bitmap,
-                            screenshotFileName(entry.workoutName, entry.startedAt)
+                            screenshotFileName(entry.workoutName, entry.startedAt, screenshotAppName, screenshotFallbackName)
                         )
                     }
                 } finally {
@@ -502,15 +525,15 @@ private fun HistoryDetail(
                 }
                 Toast.makeText(
                     context,
-                    if (ok) "Скриншот сохранён в галерею" else "Не удалось сохранить скриншот",
+                    if (ok) context.getString(R.string.toast_screenshot_saved) else context.getString(R.string.toast_screenshot_failed),
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: OutOfMemoryError) {
                 Log.e("HistoryDetail", "screenshot OOM", e)
-                Toast.makeText(context, "Слишком длинная запись для скриншота", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.toast_screenshot_too_long), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Log.e("HistoryDetail", "screenshot failed", e)
-                Toast.makeText(context, "Не удалось сделать скриншот", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.toast_screenshot_error), Toast.LENGTH_SHORT).show()
             } finally {
                 capturing = false
             }
@@ -523,7 +546,7 @@ private fun HistoryDetail(
         if (granted) {
             takeScreenshot()
         } else {
-            Toast.makeText(context, "Без разрешения на запись скриншот не сохранить", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.toast_no_storage_permission), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -558,33 +581,33 @@ private fun HistoryDetail(
         onExportGpx = {
             viewModel.exportGpx(entry) { intent ->
                 if (intent == null) {
-                    exportError = "Нет GPS-данных для экспорта."
+                    exportError = context.getString(R.string.export_no_gps)
                 } else {
                     exportError = null
-                    context.startActivity(Intent.createChooser(intent, "Экспорт GPX"))
+                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.ui_eksport_gpx)))
                 }
             }
         },
         onExportFit = {
             viewModel.exportFit(entry) { intent ->
                 if (intent == null) {
-                    exportError = "Нет данных для экспорта."
+                    exportError = context.getString(R.string.export_no_data)
                 } else {
                     exportError = null
-                    context.startActivity(Intent.createChooser(intent, "Экспорт FIT"))
+                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.ui_eksport_fit)))
                 }
             }
         },
         onExportAccel = {
             if (!entry.hasAccel) {
-                exportError = "Акселерометр для этой записи не сохранялся."
+                exportError = context.getString(R.string.export_no_accel)
             } else {
                 viewModel.exportAccel(entry) { intent ->
                     if (intent == null) {
-                        exportError = "Не удалось экспортировать акселерометр."
+                        exportError = context.getString(R.string.export_accel_failed)
                     } else {
                         exportError = null
-                        context.startActivity(Intent.createChooser(intent, "Экспорт акселерометра"))
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.ui_eksport_akselerometra_csv)))
                     }
                 }
             }
@@ -606,7 +629,7 @@ private fun HistoryDetail(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(R.string.ui_udalit_trenirovku)) },
-            text = { Text("Запись «${entry.workoutName}» будет удалена безвозвратно.") },
+            text = { Text(stringResource(R.string.delete_record_text, entry.workoutName)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -704,7 +727,7 @@ private fun DetailContent(
             }
         } else {
             Text(
-                "Маршрут не записан: нет данных GPS.",
+                stringResource(R.string.route_not_recorded),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -770,7 +793,7 @@ private fun DetailContent(
             onClick = onScreenshot,
             enabled = !capturing,
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (capturing) "Готовим скриншот…" else "Сделать скриншот") }
+        ) { Text(if (capturing) stringResource(R.string.screenshot_preparing) else stringResource(R.string.screenshot_make)) }
         Spacer(Modifier.height(8.dp))
         TextButton(
             onClick = onDelete,
@@ -792,15 +815,15 @@ private fun StatsTiles(entry: HistoryEntry, avgTempC: Float?) {
     Row {
         MiniMetric(
             Modifier.weight(1f),
-            "Шаг",
+            stringResource(R.string.tile_step),
             entry.stats.total.avgStrideMeters?.let { PaceFormat.decimal(it, 2) } ?: "—",
-            "м",
+            stringResource(R.string.unit_meter),
             icon = Icons.AutoMirrored.Filled.DirectionsWalk
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Температура",
+            stringResource(R.string.ui_temperatura),
             avgTempC?.let { PaceFormat.decimal(it, 1) } ?: "—",
             "°C",
             icon = Icons.Filled.Thermostat
@@ -808,17 +831,17 @@ private fun StatsTiles(entry: HistoryEntry, avgTempC: Float?) {
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Набор",
+            stringResource(R.string.tile_elevation_gain),
             entry.stats.elevation?.gainM?.roundToInt()?.toString() ?: "—",
-            "м",
+            stringResource(R.string.unit_meter),
             icon = Icons.Filled.Terrain
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Спуск",
+            stringResource(R.string.tile_elevation_loss),
             entry.stats.elevation?.lossM?.roundToInt()?.toString() ?: "—",
-            "м",
+            stringResource(R.string.unit_meter),
             icon = Icons.Filled.TrendingDown
         )
     }
@@ -850,13 +873,18 @@ private fun HighlightCard(text: String) {
 
 @Composable
 private fun SpeedTrackLegend(minKmh: Float, maxKmh: Float) {
+    val legendDescription = stringResource(
+        R.string.legend_speed_range,
+        PaceFormat.decimal(minKmh, 1),
+        PaceFormat.decimal(maxKmh, 1)
+    )
     Row(
         Modifier
-            .semantics { contentDescription = "Цвет трека — скорость от $minKmh до $maxKmh км/ч" },
+            .semantics { contentDescription = legendDescription },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "Скорость, км/ч",
+            stringResource(R.string.graph_speed_title),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -883,12 +911,17 @@ private fun SpeedTrackLegend(minKmh: Float, maxKmh: Float) {
     }
 }
 
-private fun screenshotFileName(workoutName: String, startedAt: Long): String {
+private fun screenshotFileName(
+    workoutName: String,
+    startedAt: Long,
+    appName: String,
+    fallbackName: String
+): String {
     val name = workoutName
         .replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        .ifBlank { "Тренировка" }
+        .ifBlank { fallbackName }
     val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date(startedAt))
-    return "Ритм $name $stamp.png"
+    return "$appName $name $stamp.png"
 }
 
 private fun formatDate(timestampMs: Long): String =

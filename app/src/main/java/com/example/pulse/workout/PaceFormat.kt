@@ -30,14 +30,14 @@ object PaceFormat {
     fun paceValue(paceSecPerKm: Int?): String =
         if (paceSecPerKm == null) "—" else format(paceSecPerKm)
 
-    fun paceText(paceSecPerKm: Int?): String =
-        if (paceSecPerKm == null) "—" else "${format(paceSecPerKm)} мин/км"
+    fun paceText(paceSecPerKm: Int?, paceUnit: String = "мин/км"): String =
+        if (paceSecPerKm == null) "—" else "${format(paceSecPerKm)} $paceUnit"
 
     fun speedValue(speedKmh: Float?): String =
         if (speedKmh == null) "—" else decimal(speedKmh, 1)
 
-    fun speedText(speedKmh: Float?): String =
-        if (speedKmh == null) "—" else "${decimal(speedKmh, 1)} км/ч"
+    fun speedText(speedKmh: Float?, speedUnit: String = "км/ч"): String =
+        if (speedKmh == null) "—" else "${decimal(speedKmh, 1)} $speedUnit"
 
     /** Десятичная запятая независимо от локали устройства. */
     fun decimal(value: Float, digits: Int): String =

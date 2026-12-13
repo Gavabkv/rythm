@@ -88,10 +88,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
             onDismissRequest = { showOnboarding = false },
             title = { Text(stringResource(R.string.ui_nuzhny_razresheniya)) },
             text = {
-                Text(
-                    "Для подключения к датчику пульса и записи GPS-трека разрешите Bluetooth и геолокацию. " +
-                        "Уведомления нужны только для фонового режима тренировки — их можно разрешить позже в настройках."
-                )
+                Text(stringResource(R.string.onboarding_text))
             },
             confirmButton = {
                 TextButton(onClick = { onboardingLauncher.launch(corePermissions) }) {
@@ -172,10 +169,7 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
             onDismissRequest = { warnQuickStart = false },
             title = { Text(stringResource(R.string.ui_net_dostupa_k_datchikam)) },
             text = {
-                Text(
-                    "Без разрешений на Bluetooth и геолокацию запись пойдёт " +
-                        "без пульса, каденса и GPS-трека. Всё равно начать?"
-                )
+                Text(stringResource(R.string.warn_no_sensors_text))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -200,15 +194,16 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
             onDismissRequest = { workoutsViewModel.dismissRecoveredRecordings() },
             title = {
                 Text(
-                    if (recovered.size == 1) "Восстановлена тренировка"
-                    else "Восстановлены тренировки"
+                    if (recovered.size == 1) stringResource(R.string.recovered_title_one)
+                    else stringResource(R.string.recovered_title_many)
                 )
             },
             text = {
                 Text(
-                    "Приложение было закрыто во время записи, но данные сохранены в истории: " +
-                        recovered.joinToString(", ") { it.workoutName } +
-                        ". Проверьте запись — возможно, тренировка оборвалась раньше."
+                    stringResource(
+                        R.string.recovered_text,
+                        recovered.joinToString(", ") { it.workoutName }
+                    )
                 )
             },
             confirmButton = {
