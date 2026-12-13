@@ -1,5 +1,7 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.MotionEvent
@@ -275,7 +277,7 @@ fun OsmMap(
             ) {
                 Icon(
                     Icons.Filled.MyLocation,
-                    contentDescription = "Центрировать на текущем положении",
+                    contentDescription = stringResource(R.string.ui_tsentrirovat_na_tekushchem_polozhenii),
                     tint = Color.Black
                 )
             }

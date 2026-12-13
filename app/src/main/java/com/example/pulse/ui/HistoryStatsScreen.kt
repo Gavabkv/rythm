@@ -98,7 +98,7 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_nazad))
             }
             Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.ui_statistika), style = MaterialTheme.typography.titleLarge)

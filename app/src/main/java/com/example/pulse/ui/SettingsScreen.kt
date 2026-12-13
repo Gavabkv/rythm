@@ -421,22 +421,22 @@ private fun MeasurementSettings(viewModel: PulseViewModel) {
     val cadenceSmoothingSec by viewModel.settings.cadenceSmoothingSec.collectAsStateWithLifecycle()
     val speedSmoothingSec by viewModel.settings.speedSmoothingSec.collectAsStateWithLifecycle()
     ChipSetting(
-        title = "Частота обновления датчиков",
-        description = "Как часто обновляются показатели; это же значение используется при записи тренировок",
+        title = stringResource(R.string.ui_chastota_obnovleniya_datchikov),
+        description = stringResource(R.string.ui_kak_chasto_obnovlyayutsya_pokazateli_eto_zhe_zna),
         options = listOf(1000L to "1 Гц", 500L to "2 Гц", 200L to "5 Гц"),
         selected = sensorPeriodMs,
         onSelect = viewModel.settings::setSensorPeriodMs
     )
     ChipSetting(
-        title = "Сглаживание каденса",
-        description = "Мгновенное значение или среднее за последние 10–20 секунд",
+        title = stringResource(R.string.ui_sglazhivanie_kadensa),
+        description = stringResource(R.string.ui_mgnovennoe_znachenie_ili_srednee_za_poslednie_10),
         options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
         selected = cadenceSmoothingSec,
         onSelect = viewModel.settings::setCadenceSmoothingSec
     )
     ChipSetting(
-        title = "Сглаживание скорости и темпа",
-        description = "Темп считается из сглаженной скорости, поэтому выбросы GPS не дёргают подсказки и метроном",
+        title = stringResource(R.string.ui_sglazhivanie_skorosti_i_tempa),
+        description = stringResource(R.string.ui_temp_schitaetsya_iz_sglazhennoy_skorosti_poetomu),
         options = listOf(0 to "Мгновенный", 10 to "10 с", 20 to "20 с"),
         selected = speedSmoothingSec,
         onSelect = viewModel.settings::setSpeedSmoothingSec
@@ -451,39 +451,39 @@ private fun GpsSettings(viewModel: PulseViewModel) {
     val teleportProtection by viewModel.settings.gpsTeleportProtection.collectAsStateWithLifecycle()
     val jumpSpeed by viewModel.settings.gpsJumpSpeedKmh.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Контроль качества GPS",
-        description = "Не записывать координаты, скорость и путь по неточным или недостоверным точкам",
+        title = stringResource(R.string.ui_kontrol_kachestva_gps),
+        description = stringResource(R.string.ui_ne_zapisyvat_koordinaty_skorost_i_put_po_netochn),
         checked = enabled,
         onCheckedChange = viewModel.settings::setGpsQualityEnabled
     )
     if (enabled) {
         ChipSetting(
-            title = "Точность для записи",
-            description = "Точки с погрешностью хуже выбранного радиуса игнорируются. " +
+            title = stringResource(R.string.ui_tochnost_dlya_zapisi),
+            description = stringResource(R.string.ui_tochki_s_pogreshnostyu_huzhe_vybrannogo_radiusa) +
                 "Пока точных точек нет, путь и скорость не записываются",
             options = listOf(15 to "15 м", 25 to "25 м", 40 to "40 м"),
             selected = accuracy,
             onSelect = viewModel.settings::setGpsMaxAccuracyM
         )
         ChipSetting(
-            title = "Потеря сигнала",
-            description = "Если точных точек нет дольше этого времени, первая точка после перерыва " +
+            title = stringResource(R.string.ui_poterya_signala),
+            description = stringResource(R.string.ui_esli_tochnyh_tochek_net_dolshe_etogo_vremeni_per) +
                 "начинает новый участок: неизвестное расстояние в путь не попадёт",
             options = listOf(10 to "10 с", 15 to "15 с", 30 to "30 с"),
             selected = lossTimeout,
             onSelect = viewModel.settings::setGpsLossTimeoutSec
         )
         SettingSwitch(
-            title = "Защита от подмены координат",
-            description = "Отбрасывать скачки, до которых невозможно добраться с текущей скоростью. " +
+            title = stringResource(R.string.ui_zashchita_ot_podmeny_koordinat),
+            description = stringResource(R.string.ui_otbrasyvat_skachki_do_kotoryh_nevozmozhno_dobrat) +
                 "Запись возобновится, когда GPS вернётся к нормальному месту",
             checked = teleportProtection,
             onCheckedChange = viewModel.settings::setGpsTeleportProtection
         )
         if (teleportProtection) {
             ChipSetting(
-                title = "Допустимый скачок",
-                description = "Скачок считается подменой, если его скорость выше запаса, " +
+                title = stringResource(R.string.ui_dopustimyy_skachok),
+                description = stringResource(R.string.ui_skachok_schitaetsya_podmenoy_esli_ego_skorost_vy) +
                     "но не ниже этого предела. Обычная средняя скорость тоже учитывается",
                 options = listOf(30 to "30 км/ч", 50 to "50 км/ч", 80 to "80 км/ч"),
                 selected = jumpSpeed,
@@ -511,8 +511,8 @@ private fun VoiceSettings(viewModel: PulseViewModel, workoutsViewModel: Workouts
     val countdownEnabled by viewModel.settings.voiceCountdownEnabled.collectAsStateWithLifecycle()
     val ttsStatus by workoutsViewModel.ttsStatus.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Голосовой помощник",
-        description = "Google TTS: анонсы интервалов и подсказки, когда вы вне цели интервала",
+        title = stringResource(R.string.ui_golosovoy_pomoshchnik),
+        description = stringResource(R.string.ui_google_tts_anonsy_intervalov_i_podskazki_kogda_v),
         checked = enabled,
         onCheckedChange = viewModel.settings::setVoiceEnabled
     )
@@ -532,8 +532,8 @@ private fun VoiceSettings(viewModel: PulseViewModel, workoutsViewModel: Workouts
         InfoCard("Не удалось инициализировать синтезатор речи. Голосовые подсказки недоступны.", isError = true)
     }
     SettingSwitch(
-        title = "Оповещать о конце интервала",
-        description = "Голосом за 1 час, 30, 10, 5, 2 минуты, 1 минуту и 30 секунд до конца интервала с таймером",
+        title = stringResource(R.string.ui_opoveshchat_o_kontse_intervala),
+        description = stringResource(R.string.ui_golosom_za_1_chas_30_10_5_2_minuty_1_minutu_i_30),
         checked = countdownEnabled,
         onCheckedChange = viewModel.settings::setVoiceCountdownEnabled
     )
@@ -553,26 +553,26 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
     )
     Spacer(Modifier.height(16.dp))
     VolumeSlider(
-        title = "Быстрее / медленнее",
-        description = "Подсказки вне цели, включая текущее значение и границу цели",
+        title = stringResource(R.string.ui_bystree_medlennee),
+        description = stringResource(R.string.ui_podskazki_vne_tseli_vklyuchaya_tekushchee_znache),
         value = guidance,
         onChange = viewModel.settings::setVoiceGuidanceVolumePercent
     )
     VolumeSlider(
-        title = "Километры и рекорды",
-        description = "Расстояние, средний темп, пульс за километр и сообщения о лучших результатах",
+        title = stringResource(R.string.ui_kilometry_i_rekordy),
+        description = stringResource(R.string.ui_rasstoyanie_sredniy_temp_puls_za_kilometr_i_soob),
         value = kilometer,
         onChange = viewModel.settings::setVoiceKilometerVolumePercent
     )
     VolumeSlider(
-        title = "Остальные сообщения помощника",
-        description = "Начало и конец тренировки, интервалы, отсчёт, пауза и похвала за удержание цели",
+        title = stringResource(R.string.ui_ostalnye_soobshcheniya_pomoshchnika),
+        description = stringResource(R.string.ui_nachalo_i_konets_trenirovki_intervaly_otschyot_p),
         value = other,
         onChange = viewModel.settings::setVoiceOtherVolumePercent
     )
     VolumeSlider(
-        title = "Метроном",
-        description = "Громкость ритма шагов",
+        title = stringResource(R.string.ui_metronom),
+        description = stringResource(R.string.ui_gromkost_ritma_shagov),
         value = metronome,
         onChange = viewModel.settings::setMetronomeVolumePercent
     )
@@ -593,44 +593,44 @@ private fun VolumeSettings(viewModel: PulseViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     SettingSwitch(
-        title = "Быстрее / медленнее",
-        description = "Подсказки по цели заглушают остальные звуки",
+        title = stringResource(R.string.ui_bystree_medlennee),
+        description = stringResource(R.string.ui_podskazki_po_tseli_zaglushayut_ostalnye_zvuki),
         checked = duckGuidance,
         onCheckedChange = viewModel.settings::setDuckGuidance
     )
     SettingSwitch(
-        title = "Результаты на каждом километре",
-        description = "Километровые сообщения заглушают остальные звуки",
+        title = stringResource(R.string.ui_rezultaty_na_kazhdom_kilometre),
+        description = stringResource(R.string.ui_kilometrovye_soobshcheniya_zaglushayut_ostalnye),
         checked = duckKilometer,
         onCheckedChange = viewModel.settings::setDuckKilometer
     )
     SettingSwitch(
-        title = "Старт / финиш",
-        description = "Начало и конец тренировки заглушают остальные звуки",
+        title = stringResource(R.string.ui_start_finish),
+        description = stringResource(R.string.ui_nachalo_i_konets_trenirovki_zaglushayut_ostalnye),
         checked = duckStartFinish,
         onCheckedChange = viewModel.settings::setDuckStartFinish
     )
     SettingSwitch(
-        title = "Интервалы",
-        description = "Объявление начала интервала заглушает остальные звуки",
+        title = stringResource(R.string.ui_intervaly),
+        description = stringResource(R.string.ui_obyavlenie_nachala_intervala_zaglushaet_ostalnye),
         checked = duckInterval,
         onCheckedChange = viewModel.settings::setDuckInterval
     )
     SettingSwitch(
-        title = "Отсчёт",
-        description = "Обратный отсчёт до конца интервала заглушает остальные звуки",
+        title = stringResource(R.string.ui_otschyot),
+        description = stringResource(R.string.ui_obratnyy_otschyot_do_kontsa_intervala_zaglushaet),
         checked = duckCountdown,
         onCheckedChange = viewModel.settings::setDuckCountdown
     )
     SettingSwitch(
-        title = "Пауза",
-        description = "Сообщения о паузе и продолжении заглушают остальные звуки",
+        title = stringResource(R.string.ui_pauza),
+        description = stringResource(R.string.ui_soobshcheniya_o_pauze_i_prodolzhenii_zaglushayut),
         checked = duckPause,
         onCheckedChange = viewModel.settings::setDuckPause
     )
     SettingSwitch(
-        title = "Похвала",
-        description = "Похвала за удержание цели и рекорды заглушают остальные звуки",
+        title = stringResource(R.string.ui_pohvala),
+        description = stringResource(R.string.ui_pohvala_za_uderzhanie_tseli_i_rekordy_zaglushayu),
         checked = duckPraise,
         onCheckedChange = viewModel.settings::setDuckPraise
     )
@@ -707,39 +707,39 @@ private fun VoiceTimingSettings(viewModel: PulseViewModel) {
     val outOfZone by viewModel.settings.voiceOutOfZoneSec.collectAsStateWithLifecycle()
     val recovery by viewModel.settings.voiceRecoverySec.collectAsStateWithLifecycle()
     SecondsSetting(
-        title = "Первая подсказка через, с",
-        description = "Сколько секунд вне цели должно пройти, чтобы помощник начал говорить",
+        title = stringResource(R.string.ui_pervaya_podskazka_cherez_s),
+        description = stringResource(R.string.ui_skolko_sekund_vne_tseli_dolzhno_proyti_chtoby_po),
         value = startDelay,
         onChange = viewModel.settings::setVoiceStartDelaySec
     )
     SecondsSetting(
-        title = "Повторять каждые, с",
-        description = "Интервал между подсказками, пока вы вне цели (не меньше 5 с)",
+        title = stringResource(R.string.ui_povtoryat_kazhdye_s),
+        description = stringResource(R.string.ui_interval_mezhdu_podskazkami_poka_vy_vne_tseli_ne),
         value = repeatDelay,
         onChange = viewModel.settings::setVoiceRepeatSec,
         minValue = 5
     )
     SecondsSetting(
-        title = "Текущее значение через, с",
-        description = "После этого времени к слову добавляется текущий пульс, темп или скорость — просто цифры, без единиц",
+        title = stringResource(R.string.ui_tekushchee_znachenie_cherez_s),
+        description = stringResource(R.string.ui_posle_etogo_vremeni_k_slovu_dobavlyaetsya_tekush),
         value = valueDelay,
         onChange = viewModel.settings::setVoiceValueDelaySec
     )
     SecondsSetting(
-        title = "Граница цели через, с",
-        description = "После этого времени произносится текущее значение и ближайшая граница цели, к которой нужно стремиться",
+        title = stringResource(R.string.ui_granitsa_tseli_cherez_s),
+        description = stringResource(R.string.ui_posle_etogo_vremeni_proiznositsya_tekushchee_zna),
         value = targetDelay,
         onChange = viewModel.settings::setVoiceTargetDelaySec
     )
     SecondsSetting(
-        title = "Вне цели дольше, с",
-        description = "Сколько секунд подряд можно быть вне цели, чтобы потом услышать возврат в норму (0 — сразу)",
+        title = stringResource(R.string.ui_vne_tseli_dolshe_s),
+        description = stringResource(R.string.ui_skolko_sekund_podryad_mozhno_byt_vne_tseli_chtob),
         value = outOfZone,
         onChange = viewModel.settings::setVoiceOutOfZoneSec
     )
     SecondsSetting(
-        title = "В норме для объявления, с",
-        description = "Сколько секунд нужно продержаться в целевой зоне после долгого отклонения, чтобы услышать текущее значение (0 — сразу)",
+        title = stringResource(R.string.ui_v_norme_dlya_obyavleniya_s),
+        description = stringResource(R.string.ui_skolko_sekund_nuzhno_proderzhatsya_v_tselevoy_zo),
         value = recovery,
         onChange = viewModel.settings::setVoiceRecoverySec
     )
@@ -749,26 +749,26 @@ private fun VoiceTimingSettings(viewModel: PulseViewModel) {
 private fun KilometerVoiceSettings(viewModel: PulseViewModel) {
     val config by viewModel.settings.kilometerAnnouncementConfig.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Общее расстояние",
-        description = "Объявлять пройденное расстояние по завершении каждого полного километра",
+        title = stringResource(R.string.ui_obshchee_rasstoyanie),
+        description = stringResource(R.string.ui_obyavlyat_proydennoe_rasstoyanie_po_zavershenii),
         checked = config.distanceEnabled,
         onCheckedChange = viewModel.settings::setKmDistanceEnabled
     )
     SettingSwitch(
-        title = "Средний темп за километр",
-        description = "Объявлять средний темп последнего полного километра",
+        title = stringResource(R.string.ui_sredniy_temp_za_kilometr),
+        description = stringResource(R.string.ui_obyavlyat_sredniy_temp_poslednego_polnogo_kilome),
         checked = config.paceEnabled,
         onCheckedChange = viewModel.settings::setKmPaceEnabled
     )
     SettingSwitch(
-        title = "Средний пульс за километр",
-        description = "Объявлять средний пульс последнего полного километра, если есть данные датчика",
+        title = stringResource(R.string.ui_sredniy_puls_za_kilometr),
+        description = stringResource(R.string.ui_obyavlyat_sredniy_puls_poslednego_polnogo_kilome),
         checked = config.hrEnabled,
         onCheckedChange = viewModel.settings::setKmHrEnabled
     )
     SettingSwitch(
-        title = "Отмечать лучшие результаты",
-        description = "Добавлять похвалу, если темп быстрее или пульс ниже, чем на всех предыдущих полных километрах. Сравниваются только включённые выше показатели",
+        title = stringResource(R.string.ui_otmechat_luchshie_rezultaty),
+        description = stringResource(R.string.ui_dobavlyat_pohvalu_esli_temp_bystree_ili_puls_niz),
         checked = config.recordsEnabled,
         onCheckedChange = viewModel.settings::setKmRecordsEnabled
     )
@@ -783,30 +783,30 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
     val stepPercent by viewModel.settings.metronomeStepPercent.collectAsStateWithLifecycle()
     val clickMode by viewModel.settings.metronomeClickMode.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Метроном каденса",
-        description = "Для всех целей — пульса, темпа и скорости: включается, если показатель вне цели больше минуты подряд, выключается после минуты подряд внутри цели. При пульсе ниже цели повышает каденс, выше — снижает; между коррекциями в одну сторону выдерживает 30 секунд",
+        title = stringResource(R.string.ui_metronom_kadensa),
+        description = stringResource(R.string.ui_dlya_vseh_tseley_pulsa_tempa_i_skorosti_vklyucha),
         checked = enabled,
         onCheckedChange = viewModel.settings::setMetronomeEnabled
     )
     val metronomeDuck by viewModel.settings.metronomeDuck.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Приглушать фоновую музыку во время щелчков",
-        description = "Щелчки заглушают чужую музыку через аудиофокус. По умолчанию выключено — щелчки просто подмешиваются; на время речи помощника щелчки всегда приглушаются и возвращаются после",
+        title = stringResource(R.string.ui_priglushat_fonovuyu_muzyku_vo_vremya_shchelchkov),
+        description = stringResource(R.string.ui_shchelchki_zaglushayut_chuzhuyu_muzyku_cherez_au),
         checked = metronomeDuck,
         onCheckedChange = viewModel.settings::setMetronomeDuck
     )
     Spacer(Modifier.height(8.dp))
     ChipSetting(
-        title = "Максимальный шаг изменения",
-        description = "Насколько целевой каденс может отличаться от текущего — чтобы бежать ровно, без рывков",
+        title = stringResource(R.string.ui_maksimalnyy_shag_izmeneniya),
+        description = stringResource(R.string.ui_naskolko_tselevoy_kadens_mozhet_otlichatsya_ot_t),
         options = listOf(2 to "2%", 3 to "3%", 4 to "4%", 5 to "5%"),
         selected = stepPercent,
         onSelect = viewModel.settings::setMetronomeStepPercent
     )
     Spacer(Modifier.height(8.dp))
     ChipSetting(
-        title = "Щелчок на каждый шаг / каждую ногу",
-        description = "«шаг» — один щелчок на шаг; «пара шагов» — вдвое реже, каждый раз на одну и ту же ногу; «два тембра» — щелчок на каждый шаг, левая и правая нога звучат по-разному",
+        title = stringResource(R.string.ui_shchelchok_na_kazhdyy_shag_kazhduyu_nogu),
+        description = stringResource(R.string.ui_shag_odin_shchelchok_na_shag_para_shagov_vdvoe_r),
         options = listOf(
             com.example.pulse.workout.MetronomeClickMode.STEP to "шаг",
             com.example.pulse.workout.MetronomeClickMode.PAIR to "пара шагов",
@@ -821,8 +821,8 @@ private fun MetronomeSettings(viewModel: PulseViewModel) {
 private fun TrainingSettings(viewModel: PulseViewModel) {
     val autoPause by viewModel.settings.autoPauseEnabled.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Автопауза",
-        description = "Тренировка сама приостанавливается, когда вы стоите, и продолжается, когда вы снова двигаетесь",
+        title = stringResource(R.string.ui_avtopauza),
+        description = stringResource(R.string.ui_trenirovka_sama_priostanavlivaetsya_kogda_vy_sto),
         checked = autoPause,
         onCheckedChange = viewModel.settings::setAutoPauseEnabled
     )
@@ -944,14 +944,14 @@ private fun DisplaySettings(viewModel: PulseViewModel) {
     val showGraphs by viewModel.settings.showGraphs.collectAsStateWithLifecycle()
     val keepScreenOn by viewModel.settings.keepScreenOn.collectAsStateWithLifecycle()
     SettingSwitch(
-        title = "Показывать графики на главном экране",
-        description = "Если выключено, на главном экране только карта во всю высоту",
+        title = stringResource(R.string.ui_pokazyvat_grafiki_na_glavnom_ekrane),
+        description = stringResource(R.string.ui_esli_vyklyucheno_na_glavnom_ekrane_tolko_karta_v),
         checked = showGraphs,
         onCheckedChange = viewModel.settings::setShowGraphs
     )
     SettingSwitch(
-        title = "Не выключать экран",
-        description = "Экран остаётся включённым, пока приложение открыто",
+        title = stringResource(R.string.ui_ne_vyklyuchat_ekran),
+        description = stringResource(R.string.ui_ekran_ostayotsya_vklyuchyonnym_poka_prilozhenie),
         checked = keepScreenOn,
         onCheckedChange = viewModel.settings::setKeepScreenOn
     )
@@ -973,10 +973,11 @@ private fun TrackSettings(viewModel: PulseViewModel) {
     val style by viewModel.settings.trackStyle.collectAsStateWithLifecycle()
     Text(stringResource(R.string.ui_predprosmotr), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
+    val trackPreviewDescription = stringResource(R.string.ui_primer_linii_treka)
     Card(Modifier.fillMaxWidth()) {
         Canvas(
             Modifier.fillMaxWidth().height(88.dp).semantics {
-                contentDescription = "Пример линии трека"
+                contentDescription = trackPreviewDescription
             }
         ) {
             val cell = 12.dp.toPx()
@@ -1076,10 +1077,11 @@ private fun MapSettings(viewModel: PulseViewModel) {
     val style by viewModel.settings.trackStyle.collectAsStateWithLifecycle()
     Text(stringResource(R.string.ui_predprosmotr), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
+    val mapPreviewDescription = stringResource(R.string.ui_primer_zatemneniya_karty)
     Card(Modifier.fillMaxWidth()) {
         Canvas(
             Modifier.fillMaxWidth().height(88.dp).semantics {
-                contentDescription = "Пример затемнения карты"
+                contentDescription = mapPreviewDescription
             }
         ) {
             val cell = 12.dp.toPx()
@@ -1231,32 +1233,32 @@ private fun BackupSettings(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     SettingSwitch(
-        title = "Пульс",
-        description = "Пульс в каждой точке трека (gpxtpx:hr).",
+        title = stringResource(R.string.ui_puls),
+        description = stringResource(R.string.ui_puls_v_kazhdoy_tochke_treka_gpxtpxhr),
         checked = exportHr,
         onCheckedChange = { settings.setGpxExportHr(it) }
     )
     SettingSwitch(
-        title = "Каденс",
-        description = "Шаги в минуту (gpxtpx:cad).",
+        title = stringResource(R.string.ui_kadens),
+        description = stringResource(R.string.ui_shagi_v_minutu_gpxtpxcad),
         checked = exportCadence,
         onCheckedChange = { settings.setGpxExportCadence(it) }
     )
     SettingSwitch(
-        title = "Температура",
-        description = "Температура воздуха с датчика (gpxtpx:atemp).",
+        title = stringResource(R.string.ui_temperatura),
+        description = stringResource(R.string.ui_temperatura_vozduha_s_datchika_gpxtpxatemp),
         checked = exportTemperature,
         onCheckedChange = { settings.setGpxExportTemperature(it) }
     )
     SettingSwitch(
-        title = "Высота",
-        description = "Высота над уровнем моря (ele).",
+        title = stringResource(R.string.ui_vysota),
+        description = stringResource(R.string.ui_vysota_nad_urovnem_morya_ele),
         checked = exportAltitude,
         onCheckedChange = { settings.setGpxExportAltitude(it) }
     )
     SettingSwitch(
-        title = "Скорость",
-        description = "Скорость в точке трека (speed).",
+        title = stringResource(R.string.ui_skorost),
+        description = stringResource(R.string.ui_skorost_v_tochke_treka_speed),
         checked = exportSpeed,
         onCheckedChange = { settings.setGpxExportSpeed(it) }
     )
@@ -1333,8 +1335,8 @@ private fun AboutSettings(viewModel: PulseViewModel) {
     var lastVersionTapAt by rememberSaveable { androidx.compose.runtime.mutableLongStateOf(0L) }
     if (demoUnlocked) {
         SettingSwitch(
-            title = "Демо-режим без датчика",
-            description = "Симуляция пульса и каденса для проверки приложения",
+            title = stringResource(R.string.ui_demorezhim_bez_datchika),
+            description = stringResource(R.string.ui_simulyatsiya_pulsa_i_kadensa_dlya_proverki_prilo),
             checked = demoMode,
             onCheckedChange = { if (it) viewModel.startDemo() else viewModel.exitDemo() }
         )
@@ -1532,8 +1534,8 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
         Spacer(Modifier.height(8.dp))
     }
     SettingSwitch(
-        title = "Задать зоны вручную",
-        description = "Если вы знаете свои зоны лучше, чем по формуле — отредактируйте границы каждой зоны",
+        title = stringResource(R.string.ui_zadat_zony_vruchnuyu),
+        description = stringResource(R.string.ui_esli_vy_znaete_svoi_zony_luchshe_chem_po_formule),
         checked = isManual,
         onCheckedChange = { on ->
             if (on) {

@@ -218,24 +218,24 @@ private fun WorkoutsList(
                         IconButton(onClick = { onExport(workout.id) }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 Icons.Filled.Share,
-                                contentDescription = "Поделиться тренировкой",
+                                contentDescription = stringResource(R.string.ui_podelitsya_trenirovkoy),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = { onRun(workout.id) }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 Icons.Filled.PlayArrow,
-                                contentDescription = "Запустить",
+                                contentDescription = stringResource(R.string.ui_zapustit),
                                 tint = MaterialTheme.colorScheme.tertiary
                             )
                         }
                         IconButton(onClick = { onEdit(workout.id) }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Редактировать")
+                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.ui_redaktirovat))
                         }
                         IconButton(onClick = { deleteId = workout.id }, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 Icons.Filled.Delete,
-                                contentDescription = "Удалить",
+                                contentDescription = stringResource(R.string.ui_udalit),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

@@ -260,7 +260,7 @@ fun WorkoutEditor(
             CompactField(
                 value = name,
                 onValueChange = { name = capitalizeFirst(it) },
-                placeholder = "Название тренировки",
+                placeholder = stringResource(R.string.ui_nazvanie_trenirovki),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next
@@ -699,7 +699,7 @@ private fun IntervalDraftCard(
                 IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Filled.Delete,
-                        contentDescription = "Удалить интервал",
+                        contentDescription = stringResource(R.string.ui_udalit_interval),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -724,7 +724,7 @@ private fun IntervalDraftCard(
                             keyboardType = KeyboardType.Ascii,
                             imeAction = ImeAction.Next
                         ),
-                        contentDescription = "Длительность интервала, минуты и секунды",
+                        contentDescription = stringResource(R.string.ui_dlitelnost_intervala_minuty_i_sekundy),
                         modifier = Modifier.weight(1f)
                     )
                 } else {

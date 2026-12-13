@@ -188,7 +188,7 @@ internal fun HistoryGraph(
         ) {
             ZoomButton(
                 icon = Icons.Filled.Remove,
-                description = "Уменьшить график",
+                description = stringResource(R.string.ui_umenshit_grafik),
                 enabled = viewport.durationMs < fullEndMs,
                 onClick = { onChange(state.copy(viewport = viewport.zoom(fullEndMs, 0.5))) }
             )
@@ -199,7 +199,7 @@ internal fun HistoryGraph(
             ) { Text(stringResource(R.string.ui_ishodnyy_masshtab)) }
             ZoomButton(
                 icon = Icons.Filled.Add,
-                description = "Увеличить график",
+                description = stringResource(R.string.ui_uvelichit_grafik),
                 enabled = viewport.durationMs > minOf(5_000L, fullEndMs),
                 onClick = { onChange(state.copy(viewport = viewport.zoom(fullEndMs, 2.0))) }
             )

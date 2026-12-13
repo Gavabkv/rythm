@@ -1,5 +1,8 @@
 package com.example.pulse.ui
 
+import androidx.compose.ui.res.stringResource
+import com.example.pulse.R
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -138,7 +141,7 @@ fun MonitorLive(
             ) {
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    label = "Пульс",
+                    label = stringResource(R.string.ui_puls),
                     value = bpm?.toString() ?: "—",
                     unit = "уд/мин",
                     active = showHr,
@@ -146,7 +149,7 @@ fun MonitorLive(
                 ) { PulsingHeart(bpm, showHr) }
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    label = "Каденс",
+                    label = stringResource(R.string.ui_kadens),
                     value = cadence?.toString() ?: "—",
                     unit = "шаг/мин",
                     active = showCadence,
@@ -161,7 +164,7 @@ fun MonitorLive(
                 }
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    label = "Темп",
+                    label = stringResource(R.string.ui_temp),
                     value = PaceFormat.paceValue(speed?.paceSecPerKm),
                     unit = "мин/км",
                     active = showPace,
@@ -176,7 +179,7 @@ fun MonitorLive(
                 }
                 MetricTile(
                     modifier = Modifier.weight(1f),
-                    label = "Скорость",
+                    label = stringResource(R.string.ui_skorost),
                     value = PaceFormat.speedValue(speed?.speedKmh),
                     unit = "км/ч",
                     active = showSpeed,
@@ -241,7 +244,7 @@ private fun SensorStatusRow(connection: ConnectionState, ambientTemp: Float?) {
         Spacer(Modifier.width(8.dp))
         Icon(
             imageVector = Icons.Filled.Thermostat,
-            contentDescription = "Температура воздуха",
+            contentDescription = stringResource(R.string.ui_temperatura_vozduha),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp)
         )

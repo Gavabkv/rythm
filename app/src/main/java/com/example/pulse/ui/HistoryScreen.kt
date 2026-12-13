@@ -406,7 +406,7 @@ private fun HistoryDetail(
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_nazad))
                 }
                 Spacer(Modifier.width(4.dp))
                 Text(entry.workoutName, style = MaterialTheme.typography.titleLarge)
@@ -656,7 +656,7 @@ private fun DetailContent(
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_nazad))
             }
             Spacer(Modifier.width(4.dp))
             Text(entry.workoutName, style = MaterialTheme.typography.titleLarge)
@@ -681,7 +681,7 @@ private fun DetailContent(
             if (mapBitmap != null) {
                 Image(
                     bitmap = mapBitmap,
-                    contentDescription = "Маршрут",
+                    contentDescription = stringResource(R.string.ui_marshrut),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
