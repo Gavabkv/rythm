@@ -65,6 +65,14 @@ fun WorkoutRunner(
     val guidancePhrases = androidx.compose.runtime.remember(appLanguage) {
         pulseViewModel.settings.guidancePhrases()
     }
+    val intervalGoalPhrases = androidx.compose.runtime.remember(appLanguage) {
+        pulseViewModel.settings.intervalGoalPhrases()
+    }
+    val durationLabelTemplate = stringResource(R.string.duration_label_format)
+    val untilButtonText = stringResource(R.string.editor_until_button)
+    val bpmUnitText = stringResource(R.string.unit_bpm)
+    val paceUnitText = stringResource(R.string.unit_pace)
+    val speedUnitText = stringResource(R.string.unit_kmh)
 
     var showFinishDialog by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -213,8 +221,19 @@ fun WorkoutRunner(
                     Text(interval.name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (excludedFromStats) interval.durationDescription()
-                        else listOfNotNull(interval.goal?.describe(), interval.durationDescription()).joinToString(" · "),
+                        if (excludedFromStats) {
+                            interval.durationDescription(durationLabelTemplate, untilButtonText)
+                        } else {
+                            listOfNotNull(
+                                interval.goal?.describe(
+                                    phrases = intervalGoalPhrases,
+                                    hrUnit = " $bpmUnitText",
+                                    paceUnit = " $paceUnitText",
+                                    speedUnit = " $speedUnitText"
+                                ),
+                                interval.durationDescription(durationLabelTemplate, untilButtonText)
+                            ).joinToString(" · ")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

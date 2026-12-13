@@ -286,6 +286,17 @@ fun formatDistance(meters: Double, kmUnit: String = "км"): String =
     "${PaceFormat.decimal(meters / 1000.0, 2)} $kmUnit"
 
 @Composable
+fun localizedZoneName(number: Int): String = stringResource(
+    when (number) {
+        1 -> R.string.zone_name_1
+        2 -> R.string.zone_name_2
+        3 -> R.string.zone_name_3
+        4 -> R.string.zone_name_4
+        else -> R.string.zone_name_5
+    }
+)
+
+@Composable
 fun ZoneTimesCard(zoneTimes: List<ZoneTime>) {
     val max = zoneTimes.maxOf { it.seconds }.coerceAtLeast(1L)
     Card(
@@ -299,7 +310,7 @@ fun ZoneTimesCard(zoneTimes: List<ZoneTime>) {
                 Column(Modifier.padding(vertical = 3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "${zt.zone.number} — ${zt.zone.name} (${zt.zone.minBpm}-${zt.zone.maxBpm})",
+                            "${zt.zone.number} — ${localizedZoneName(zt.zone.number)} (${zt.zone.minBpm}-${zt.zone.maxBpm})",
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )

@@ -1626,7 +1626,7 @@ private fun HrZonesSection(viewModel: PulseViewModel) {
     } else {
         zones.forEach { zone ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                Text("${zone.number} · ${zone.name}", style = MaterialTheme.typography.bodySmall,
+                Text("${zone.number} · ${localizedZoneName(zone.number)}", style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f))
                 Text("${zone.minBpm}–${zone.maxBpm}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

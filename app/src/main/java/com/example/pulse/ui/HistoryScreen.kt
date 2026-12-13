@@ -116,7 +116,8 @@ fun HistoryScreen(
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
     mapDimPercent: Int = 0,
-    praiseWords: String = ""
+    praiseWords: String = "",
+    highlightPhrases: com.example.pulse.workout.HighlightPhrases = com.example.pulse.workout.HighlightPhrases()
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val entriesLoaded by viewModel.loaded.collectAsStateWithLifecycle()
@@ -153,6 +154,7 @@ fun HistoryScreen(
             entry = entry,
             entries = entries,
             praiseWords = effectivePraiseWords,
+            highlightPhrases = highlightPhrases,
             viewModel = viewModel,
             hrZones = hrZones,
             trackStyle = trackStyle,
@@ -356,15 +358,16 @@ private fun computeDetailDerived(
     entry: HistoryEntry,
     praiseWords: String,
     hrZones: List<HrZone>,
-    trackStyle: TrackStyle
+    trackStyle: TrackStyle,
+    highlightPhrases: com.example.pulse.workout.HighlightPhrases
 ): DetailDerived {
     val highlightText = run {
         val current = entry.toHighlightWorkout()
         val others = entries
             .filter { it.file.name != entry.file.name }
             .map { it.toHighlightWorkout() }
-        WorkoutHighlights.detect(current, others, ZoneId.systemDefault())
-            ?.let { WorkoutHighlights.describe(it, pickRandomWord(praiseWords)) }
+        WorkoutHighlights.detect(current, others, ZoneId.systemDefault(), highlightPhrases)
+            ?.let { WorkoutHighlights.describe(it, pickRandomWord(praiseWords), highlightPhrases) }
     }
     val track = rec.samples.mapNotNull { sample ->
         val lat = sample.latitude ?: return@mapNotNull null
@@ -398,6 +401,7 @@ private fun HistoryDetail(
     hrZones: List<HrZone>,
     trackStyle: TrackStyle,
     mapDimPercent: Int,
+    highlightPhrases: com.example.pulse.workout.HighlightPhrases,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -415,10 +419,10 @@ private fun HistoryDetail(
     }
     // Тяжёлые производные (трек, зоны, серии, рекорд) считаем в фоне:
     // в композиции на длинной записи это фризило открытие детали.
-    LaunchedEffect(recording, hrZones, entries, praiseWords, trackStyle) {
+    LaunchedEffect(recording, hrZones, entries, praiseWords, trackStyle, highlightPhrases) {
         val r = recording ?: return@LaunchedEffect
         derived = withContext(Dispatchers.Default) {
-            computeDetailDerived(r, entries, entry, praiseWords, hrZones, trackStyle)
+            computeDetailDerived(r, entries, entry, praiseWords, hrZones, trackStyle, highlightPhrases)
         }
     }
 

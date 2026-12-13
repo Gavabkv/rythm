@@ -10,6 +10,7 @@ import com.example.pulse.voice.VoiceCoachConfig
 import com.example.pulse.voice.KilometerAnnouncementConfig
 import com.example.pulse.workout.GpxExportOptions
 import com.example.pulse.workout.GuidancePhrases
+import com.example.pulse.workout.HighlightPhrases
 import com.example.pulse.workout.HrZone
 import com.example.pulse.workout.HrZones
 import com.example.pulse.workout.IntervalGoalPhrases
@@ -66,6 +67,28 @@ class AppSettings(private val context: Context) {
         currentHrTemplate = localizedString(R.string.recovery_hr),
         currentPaceTemplate = localizedString(R.string.recovery_pace),
         currentSpeedTemplate = localizedString(R.string.recovery_speed)
+    )
+
+    fun highlightPhrases() = HighlightPhrases(
+        distanceTemplate = localizedString(R.string.highlight_distance),
+        timeTemplate = localizedString(R.string.highlight_time),
+        avgPaceTemplate = localizedString(R.string.highlight_avg_pace),
+        avgSpeedTemplate = localizedString(R.string.highlight_avg_speed),
+        maxSpeedTemplate = localizedString(R.string.highlight_max_speed),
+        avgHrTemplate = localizedString(R.string.highlight_avg_hr),
+        kmPaceTemplate = localizedString(R.string.highlight_km_pace),
+        kmSpeedTemplate = localizedString(R.string.highlight_km_speed),
+        kmHrTemplate = localizedString(R.string.highlight_km_hr),
+        scopePrefixTemplate = localizedString(R.string.highlight_scope_prefix),
+        scopeYear = localizedString(R.string.highlight_scope_year),
+        scopeMonth = localizedString(R.string.highlight_scope_month),
+        scopeWeek = localizedString(R.string.highlight_scope_week),
+        kmLabelTemplate = localizedString(R.string.highlight_km_label),
+        kmUnit = localizedString(R.string.unit_km),
+        paceUnit = localizedString(R.string.unit_pace),
+        speedUnit = localizedString(R.string.unit_kmh),
+        bpmUnit = localizedString(R.string.unit_bpm),
+        minuteUnit = localizedString(R.string.unit_minute_short)
     )
 
     fun kilometerPhrases() = com.example.pulse.voice.KilometerPhrases(

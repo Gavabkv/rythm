@@ -134,8 +134,11 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val quickRecordingName = stringResource(R.string.quick_recording_name)
+    val quickRecordingIntervalName = stringResource(R.string.quick_recording_interval)
+
     fun startQuickRecording() {
-        workoutsViewModel.start(quickRecordingWorkout())
+        workoutsViewModel.start(quickRecordingWorkout(quickRecordingName, quickRecordingIntervalName))
         tab = 1
     }
 
@@ -278,15 +281,20 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                 2 -> {
                     val ageForZones by pulseViewModel.settings.age.collectAsStateWithLifecycle()
                     val manualZones by pulseViewModel.settings.hrZonesManual.collectAsStateWithLifecycle()
+                    val appLanguage by pulseViewModel.settings.appLanguage.collectAsStateWithLifecycle()
                     val hrZones = remember(ageForZones, manualZones) {
                         pulseViewModel.settings.hrZones()
+                    }
+                    val highlightPhrases = remember(appLanguage) {
+                        pulseViewModel.settings.highlightPhrases()
                     }
                     HistoryScreen(
                         viewModel = historyViewModel,
                         hrZones = hrZones,
                         trackStyle = trackStyle,
                         mapDimPercent = mapDimPercent,
-                        praiseWords = praiseWords
+                        praiseWords = praiseWords,
+                        highlightPhrases = highlightPhrases
                     )
                 }
                 else -> settingsStateHolder.SaveableStateProvider("settings") {

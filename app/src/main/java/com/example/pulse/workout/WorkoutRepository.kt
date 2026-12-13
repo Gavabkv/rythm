@@ -20,7 +20,37 @@ import java.util.concurrent.CountDownLatch
 
 class WorkoutRepository(context: Context) {
 
+    private val appContext = context
+
+    /** Строка в эффективной локали приложения (для демо-плана и ошибок сохранения). */
+    private fun localizedString(resId: Int, vararg args: Any?): String = try {
+        val prefs = appContext.getSharedPreferences("pulse_settings", Context.MODE_PRIVATE)
+        val code = prefs.getString("app_language", com.example.pulse.settings.AppLanguage.SYSTEM)
+        val resolved = com.example.pulse.settings.AppLanguage.resolve(
+            code, java.util.Locale.getDefault().language
+        )
+        val config = android.content.res.Configuration(appContext.resources.configuration)
+        config.setLocale(com.example.pulse.settings.AppLanguage.localeFor(resolved))
+        appContext.createConfigurationContext(config).getString(resId, *args)
+    } catch (_: Exception) {
+        try {
+            appContext.getString(resId, *args)
+        } catch (_: Exception) {
+            // Юнит-тесты с фейковым контекстом без ресурсов: русские дефолты демо-плана.
+            RUSSIAN_FALLBACKS[resId] ?: ""
+        }
+    }
+
     private companion object {
+        val RUSSIAN_FALLBACKS = mapOf(
+            com.example.pulse.R.string.sample_workout_name to "Интервальная тренировка",
+            com.example.pulse.R.string.sample_interval_warmup to "Разминка",
+            com.example.pulse.R.string.sample_interval_tempo to "Темповый отрезок",
+            com.example.pulse.R.string.sample_interval_hr_zone to "Пульсовая зона",
+            com.example.pulse.R.string.sample_interval_cooldown to "Заминка",
+            com.example.pulse.R.string.plans_save_failed to
+                "Не удалось сохранить планы тренировок. Проверьте свободное место."
+        )
         const val MAX_REPEAT = 99
         const val MAX_BLOCKS = 1000
         const val MAX_INTERVALS_PER_BLOCK = 1000
@@ -107,7 +137,7 @@ class WorkoutRepository(context: Context) {
                     throw error
                 }
             }
-            _saveError.value = "Не удалось сохранить планы тренировок. Проверьте свободное место."
+            _saveError.value = localizedString(com.example.pulse.R.string.plans_save_failed)
             if (error.suppressed.isNotEmpty()) throw error
             false
         } finally {
@@ -125,7 +155,7 @@ class WorkoutRepository(context: Context) {
         ioScope.launch {
             synchronized(this@WorkoutRepository) {
                 _saveError.value = runCatching { atomicWrite(file, encode(_workouts.value)) }
-                    .exceptionOrNull()?.let { "Не удалось сохранить планы тренировок. Проверьте свободное место." }
+                    .exceptionOrNull()?.let { localizedString(com.example.pulse.R.string.plans_save_failed) }
             }
             latch.countDown()
         }
@@ -268,15 +298,31 @@ class WorkoutRepository(context: Context) {
 
     private fun sampleWorkout(): Workout = Workout(
         id = UUID.randomUUID().toString(),
-        name = "Интервальная тренировка",
+        name = localizedString(com.example.pulse.R.string.sample_workout_name),
         blocks = listOf(
             WorkoutBlock(
                 repeat = 1,
                 intervals = listOf(
-                    Interval(UUID.randomUUID().toString(), "Разминка", 60, null),
-                    Interval(UUID.randomUUID().toString(), "Темповый отрезок", null, Goal.Pace(300, 360)),
-                    Interval(UUID.randomUUID().toString(), "Пульсовая зона", null, Goal.HeartRate(130, 150)),
-                    Interval(UUID.randomUUID().toString(), "Заминка", null, null)
+                    Interval(
+                        UUID.randomUUID().toString(),
+                        localizedString(com.example.pulse.R.string.sample_interval_warmup),
+                        60, null
+                    ),
+                    Interval(
+                        UUID.randomUUID().toString(),
+                        localizedString(com.example.pulse.R.string.sample_interval_tempo),
+                        null, Goal.Pace(300, 360)
+                    ),
+                    Interval(
+                        UUID.randomUUID().toString(),
+                        localizedString(com.example.pulse.R.string.sample_interval_hr_zone),
+                        null, Goal.HeartRate(130, 150)
+                    ),
+                    Interval(
+                        UUID.randomUUID().toString(),
+                        localizedString(com.example.pulse.R.string.sample_interval_cooldown),
+                        null, null
+                    )
                 )
             )
         )

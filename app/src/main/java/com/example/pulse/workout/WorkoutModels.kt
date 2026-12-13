@@ -89,13 +89,16 @@ data class Interval(
  * Тренировка для кнопки «Начать запись» на мониторе: один блок, один интервал
  * без ограничения по времени и без цели — запись идёт, пока её не остановят.
  */
-fun quickRecordingWorkout(): Workout = Workout(
+fun quickRecordingWorkout(
+    name: String = "Свободная запись",
+    intervalName: String = "Запись"
+): Workout = Workout(
     id = QUICK_RECORDING_ID,
-    name = "Свободная запись",
+    name = name,
     blocks = listOf(
         WorkoutBlock(
             repeat = 1,
-            intervals = listOf(Interval(QUICK_RECORDING_ID + "-0", "Запись", null, null))
+            intervals = listOf(Interval(QUICK_RECORDING_ID + "-0", intervalName, null, null))
         )
     )
 )
@@ -108,22 +111,39 @@ sealed interface Goal {
     data class Speed(val minKmh: Float, val maxKmh: Float) : Goal
 }
 
-fun Goal.describe(withUnits: Boolean = true): String {
+fun Goal.describe(
+    withUnits: Boolean = true,
+    phrases: IntervalGoalPhrases = IntervalGoalPhrases(),
+    hrUnit: String = " уд/мин",
+    paceUnit: String = " /км",
+    speedUnit: String = " км/ч"
+): String {
+    val locale = java.util.Locale.getDefault()
     val base = when (this) {
-        is Goal.HeartRate -> "Пульс $minBpm–$maxBpm"
-        is Goal.Pace -> "Темп ${PaceFormat.format(minSecPerKm)}–${PaceFormat.format(maxSecPerKm)}"
-        is Goal.Speed -> "Скорость ${PaceFormat.decimal(minKmh, 1)}–${PaceFormat.decimal(maxKmh, 1)}"
+        is Goal.HeartRate -> String.format(locale, phrases.fallbackHrTemplate, minBpm, maxBpm)
+        is Goal.Pace -> String.format(
+            locale, phrases.fallbackPaceTemplate,
+            PaceFormat.format(minSecPerKm), PaceFormat.format(maxSecPerKm)
+        )
+        is Goal.Speed -> String.format(
+            locale, phrases.fallbackSpeedTemplate,
+            PaceFormat.decimal(minKmh, 1), PaceFormat.decimal(maxKmh, 1)
+        )
     }
     if (!withUnits) return base
     return base + when (this) {
-        is Goal.HeartRate -> " уд/мин"
-        is Goal.Pace -> " /км"
-        is Goal.Speed -> " км/ч"
+        is Goal.HeartRate -> hrUnit
+        is Goal.Pace -> paceUnit
+        is Goal.Speed -> speedUnit
     }
 }
 
-fun Interval.durationDescription(): String =
-    durationSeconds?.let { "Длительность ${PaceFormat.format(it)}" } ?: "До нажатия кнопки"
+fun Interval.durationDescription(
+    durationTemplate: String = "Длительность %1\$s",
+    untilButton: String = "До нажатия кнопки"
+): String = durationSeconds?.let {
+    String.format(java.util.Locale.getDefault(), durationTemplate, PaceFormat.format(it))
+} ?: untilButton
 
 /**
  * Можно ли переключить флаг «не учитывать» у блока [index].
