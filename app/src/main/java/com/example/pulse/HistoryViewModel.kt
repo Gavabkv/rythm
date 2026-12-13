@@ -96,7 +96,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val intent = withContext(Dispatchers.IO) {
                 val recording = store.load(entry.file) ?: return@withContext null
-                val gpx = GpxExport.toGpx(recording, settings.gpxExportOptions()) ?: return@withContext null
+                val gpx = GpxExport.toGpx(recording, settings.gpxExportOptions(), settings.localizedString(com.example.pulse.R.string.app_name)) ?: return@withContext null
                 runCatching {
                     share(entry, "gpx", "application/gpx+xml") { it.writeText(gpx) }
                 }.getOrNull()
@@ -144,7 +144,10 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         val app = getApplication<Application>()
         val dir = File(app.cacheDir, "exports").apply { mkdirs() }
         pruneExports(dir)
-        val file = File(dir, ExportNaming.fileName(entry.workoutName, entry.startedAt, extension))
+        val file = File(dir, ExportNaming.fileName(
+                entry.workoutName, entry.startedAt, extension,
+                settings.localizedString(com.example.pulse.R.string.ui_trenirovka)
+            ))
         write(file)
         val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
         return Intent(Intent.ACTION_SEND).apply {

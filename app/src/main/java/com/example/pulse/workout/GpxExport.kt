@@ -17,7 +17,11 @@ data class GpxExportOptions(
 
 object GpxExport {
 
-    fun toGpx(recording: SavedRecording, options: GpxExportOptions = GpxExportOptions()): String? {
+    fun toGpx(
+        recording: SavedRecording,
+        options: GpxExportOptions = GpxExportOptions(),
+        creatorName: String = "Ритм"
+    ): String? {
         val segments = trackSegments(recording.samples)
         if (segments.isEmpty()) return null
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
@@ -26,7 +30,7 @@ object GpxExport {
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         sb.append(
-            "<gpx version=\"1.1\" creator=\"Ритм\" xmlns=\"http://www.topografix.com/GPX/1/1\" " +
+            "<gpx version=\"1.1\" creator=\"$creatorName\" xmlns=\"http://www.topografix.com/GPX/1/1\" " +
                 "xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n"
         )
         sb.append("  <trk>\n    <name>")

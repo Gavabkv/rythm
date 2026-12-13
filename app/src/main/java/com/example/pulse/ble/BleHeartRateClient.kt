@@ -14,6 +14,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -33,6 +34,19 @@ class BleHeartRateClient(context: Context) {
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private fun localizedString(resId: Int, vararg args: Any?): String = try {
+        val prefs = appContext.getSharedPreferences("pulse_settings", Context.MODE_PRIVATE)
+        val code = prefs.getString("app_language", com.example.pulse.settings.AppLanguage.SYSTEM)
+        val resolved = com.example.pulse.settings.AppLanguage.resolve(
+            code, java.util.Locale.getDefault().language
+        )
+        val config = Configuration(appContext.resources.configuration)
+        config.setLocale(com.example.pulse.settings.AppLanguage.localeFor(resolved))
+        appContext.createConfigurationContext(config).getString(resId, *args)
+    } catch (_: Exception) {
+        ""
+    }
 
     private val _devices = MutableStateFlow<List<HrDevice>>(emptyList())
     val devices: StateFlow<List<HrDevice>> = _devices.asStateFlow()
@@ -138,7 +152,7 @@ class BleHeartRateClient(context: Context) {
     fun connect(address: String) {
         val adapter = bluetoothManager.adapter ?: return
         if (!canConnect()) {
-            _connection.value = ConnectionState.Failed("Нет разрешения на подключение Bluetooth")
+            _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_no_permission))
             return
         }
         stopScan()
@@ -146,7 +160,7 @@ class BleHeartRateClient(context: Context) {
         val device = try {
             adapter.getRemoteDevice(address)
         } catch (e: IllegalArgumentException) {
-            _connection.value = ConnectionState.Failed("Некорректный адрес датчика")
+            _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_bad_address))
             return
         }
         _connection.value = ConnectionState.Connecting(
@@ -155,13 +169,13 @@ class BleHeartRateClient(context: Context) {
         gatt = try {
             device.connectGatt(appContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         } catch (e: SecurityException) {
-            _connection.value = ConnectionState.Failed("Нет разрешения на подключение Bluetooth")
+            _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_no_permission))
             return
         }
         val timeout = Runnable {
             if (_connection.value is ConnectionState.Connecting) {
                 closeGatt()
-                _connection.value = ConnectionState.Failed("Датчик не отвечает — таймаут подключения")
+                _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_connect_timeout))
             }
         }
         connectTimeout = timeout
@@ -201,7 +215,7 @@ class BleHeartRateClient(context: Context) {
         try {
             g.close()
         } catch (_: SecurityException) {
-            _connection.value = ConnectionState.Failed("Разрешение Bluetooth отозвано")
+            _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_permission_revoked))
         }
     }
 
@@ -213,7 +227,7 @@ class BleHeartRateClient(context: Context) {
 
     private fun permissionRevoked() {
         closeGatt()
-        _connection.value = ConnectionState.Failed("Разрешение Bluetooth отозвано")
+        _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_permission_revoked))
     }
 
     private val gattCallback = object : BluetoothGattCallback() {
@@ -229,13 +243,13 @@ class BleHeartRateClient(context: Context) {
                         gatt = null
                         cancelConnectTimeout()
                         closeNow(g)
-                        _connection.value = ConnectionState.Failed("Ошибка подключения (код $status)")
+                        _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_connect_error_code, status))
                     }
                     newState == BluetoothProfile.STATE_CONNECTED -> {
                         try {
                             if (!g.discoverServices()) {
                                 closeGatt()
-                                _connection.value = ConnectionState.Failed("Не удалось запросить сервисы датчика")
+                                _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_services_failed))
                             }
                         } catch (_: SecurityException) {
                             permissionRevoked()
@@ -262,19 +276,19 @@ class BleHeartRateClient(context: Context) {
                 val characteristic = g.getService(HR_SERVICE_UUID)?.getCharacteristic(HR_MEASUREMENT_UUID)
                 if (status != BluetoothGatt.GATT_SUCCESS || characteristic == null) {
                     closeGatt()
-                    _connection.value = ConnectionState.Failed("Устройство не поддерживает стандартный профиль пульса (0x180D)")
+                    _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_profile_unsupported))
                     return@post
                 }
                 try {
                     if (!g.setCharacteristicNotification(characteristic, true)) {
                         closeGatt()
-                        _connection.value = ConnectionState.Failed("Не удалось включить измерения пульса")
+                        _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_enable_measure_failed))
                         return@post
                     }
                     val cccd = characteristic.getDescriptor(CCCD_UUID)
                     if (cccd == null) {
                         closeGatt()
-                        _connection.value = ConnectionState.Failed("Не удалось подписаться на измерения пульса")
+                        _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_subscribe_failed))
                         return@post
                     }
                     @Suppress("DEPRECATION")
@@ -283,7 +297,7 @@ class BleHeartRateClient(context: Context) {
                     val subscribed = g.writeDescriptor(cccd)
                     if (!subscribed) {
                         closeGatt()
-                        _connection.value = ConnectionState.Failed("Не удалось подписаться на измерения пульса")
+                        _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_subscribe_failed))
                     }
                 } catch (_: SecurityException) {
                     permissionRevoked()
@@ -306,7 +320,7 @@ class BleHeartRateClient(context: Context) {
                     )
                 } else {
                     closeGatt()
-                    _connection.value = ConnectionState.Failed("Не удалось подписаться на измерения пульса")
+                    _connection.value = ConnectionState.Failed(localizedString(com.example.pulse.R.string.ble_subscribe_failed))
                 }
             }
         }

@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 class WorkoutService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private val settings get() = (application as com.example.pulse.PulseApplication).pulseEngine.settings
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var updateJob: Job? = null
 
@@ -141,14 +142,17 @@ class WorkoutService : Service() {
         val distanceKm = PaceFormat.decimal(stats.distanceMeters / 1000.0, 2)
         val interval = runner?.workout?.intervals?.getOrNull(runner.index)
         val intervalLabel = if (runner != null && interval != null) {
-            "Интервал ${runner.index + 1}/${runner.workout.intervals.size}"
+            settings.localizedString(
+                    com.example.pulse.R.string.svc_interval_format,
+                    runner.index + 1, runner.workout.intervals.size
+                )
         } else {
             null
         }
         val text = buildList {
-            if (paused) add("Пауза")
+            if (paused) add(settings.localizedString(com.example.pulse.R.string.ui_pauza))
             add(PaceFormat.format(elapsedSec))
-            add("$distanceKm км")
+            add(settings.localizedString(com.example.pulse.R.string.km_value_format, distanceKm))
             intervalLabel?.let(::add)
         }.joinToString(" · ")
 
@@ -165,7 +169,7 @@ class WorkoutService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(runner?.workout?.name ?: "Тренировка идёт")
+            .setContentTitle(runner?.workout?.name ?: settings.localizedString(com.example.pulse.R.string.svc_workout_running))
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setOngoing(true)
@@ -179,10 +183,10 @@ class WorkoutService : Service() {
             )
             .addAction(
                 if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
-                if (paused) "Продолжить" else "Пауза",
+                if (paused) settings.localizedString(com.example.pulse.R.string.btn_resume) else settings.localizedString(com.example.pulse.R.string.ui_pauza),
                 toggle
             )
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Завершить", finish)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, settings.localizedString(com.example.pulse.R.string.ui_zavershit), finish)
             .build()
     }
 
@@ -204,7 +208,7 @@ class WorkoutService : Service() {
     private fun createChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Тренировка", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, settings.localizedString(com.example.pulse.R.string.ui_trenirovka), NotificationManager.IMPORTANCE_LOW)
         )
     }
 

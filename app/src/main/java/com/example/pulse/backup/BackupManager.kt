@@ -46,16 +46,16 @@ class BackupManager(
         } catch (_: OutOfMemoryError) {
             // Большая/распакованная с высоким сжатием копия: честная ошибка вместо падения.
             null
-        } ?: return RestoreResult(false, 0, "Файл не является резервной копией Ритм")
+        } ?: return RestoreResult(false, 0, settings.localizedString(com.example.pulse.R.string.backup_err_not_ritm))
         val workouts = content.workouts
         if (workouts != null && !repository.validateJson(workouts)) {
-            return RestoreResult(false, 0, "Планы тренировок в копии повреждены — ничего не изменено")
+            return RestoreResult(false, 0, settings.localizedString(com.example.pulse.R.string.backup_err_workouts_damaged))
         }
         if (content.settings?.let { !settings.validateJson(it) } == true) {
-            return RestoreResult(false, 0, "Настройки в копии повреждены — ничего не изменено")
+            return RestoreResult(false, 0, settings.localizedString(com.example.pulse.R.string.backup_err_settings_damaged))
         }
         if (content.recordings.any { !store.validateImport(it.name, it.text) }) {
-            return RestoreResult(false, 0, "Записи истории в копии повреждены — ничего не изменено")
+            return RestoreResult(false, 0, settings.localizedString(com.example.pulse.R.string.backup_err_history_damaged))
         }
         return try {
             val added = store.importFiles(
@@ -64,7 +64,7 @@ class BackupManager(
                 if (workouts != null) {
                     check(repository.importJson(workouts) {
                         content.settings?.let { settings.importJson(it) }
-                    }) { "Не удалось сохранить восстановленные данные" }
+                    }) { settings.localizedString(com.example.pulse.R.string.backup_err_apply_failed) }
                 } else {
                     content.settings?.let { settings.importJson(it) }
                 }
@@ -74,9 +74,9 @@ class BackupManager(
             RestoreResult(true, added, scope = content.scope)
         } catch (error: Exception) {
             val message = if (error.suppressed.isEmpty()) {
-                "Не удалось восстановить копию. Проверьте свободное место; изменения отменены."
+                settings.localizedString(com.example.pulse.R.string.backup_err_restore_failed)
             } else {
-                "Восстановление прервано; не все изменения удалось отменить. Исходная копия не изменена."
+                settings.localizedString(com.example.pulse.R.string.backup_err_restore_partial)
             }
             RestoreResult(false, 0, message)
         }

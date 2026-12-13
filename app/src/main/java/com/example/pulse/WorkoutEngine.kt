@@ -125,10 +125,10 @@ class WorkoutEngine(
     fun restoreBackup(input: InputStream): BackupManager.RestoreResult {
         synchronized(restoring) {
             if (restoring.get()) {
-                return BackupManager.RestoreResult(false, 0, "Восстановление уже выполняется")
+                return BackupManager.RestoreResult(false, 0, pulse.settings.localizedString(com.example.pulse.R.string.engine_restore_in_progress))
             }
             if (_runner.value?.finished == false || _saving.value) {
-                return BackupManager.RestoreResult(false, 0, "Сначала завершите и сохраните текущую тренировку")
+                return BackupManager.RestoreResult(false, 0, pulse.settings.localizedString(com.example.pulse.R.string.engine_finish_first))
             }
             restoring.set(true)
         }
@@ -145,6 +145,7 @@ class WorkoutEngine(
     private val _recordingError = MutableStateFlow<String?>(null)
     val recordingError: StateFlow<String?> = _recordingError.asStateFlow()
     val plansSaveError get() = repository.saveError
+    val settings get() = pulse.settings
     private var exitAfterSave = false
 
     @Volatile
@@ -167,7 +168,7 @@ class WorkoutEngine(
         if (journalErrorReported) return
         journalErrorReported = true
         _recordingError.value =
-            "Не удалось записать журнал тренировки на диск. Запись продолжится в памяти; при убийстве приложения она может потеряться."
+            pulse.settings.localizedString(com.example.pulse.R.string.engine_journal_error)
     }
 
     /** Сырые отсчёты акселерометра копятся здесь и пачкой уходят в журнал. */
@@ -676,7 +677,7 @@ class WorkoutEngine(
             if (file == null) {
                 exitAfterSave = false
                 _recording.value = RecordingState.Prompt(snapshot.size)
-                _recordingError.value = "Не удалось сохранить тренировку. Проверьте свободное место и повторите попытку."
+                _recordingError.value = pulse.settings.localizedString(com.example.pulse.R.string.engine_save_failed)
                 return@launch
             }
             journal = null

@@ -105,7 +105,7 @@ class WorkoutsViewModel(
                     val dir = File(app.cacheDir, "exports").apply { mkdirs() }
                     val cutoff = System.currentTimeMillis() - EXPORT_TTL_MS
                     dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
-                    val file = File(dir, ExportNaming.planFileName(workout.name))
+                    val file = File(dir, ExportNaming.planFileName(workout.name, engine.settings.localizedString(com.example.pulse.R.string.ui_trenirovka)))
                     file.writeText(engine.exportWorkoutJson(workout))
                     val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
                     Intent(Intent.ACTION_SEND).apply {
@@ -175,14 +175,14 @@ class WorkoutsViewModel(
     fun restoreBackup(input: InputStream, onDone: (BackupManager.RestoreResult) -> Unit) {
         if (_backupBusy.value) {
             runCatching { input.close() }
-            onDone(BackupManager.RestoreResult(false, 0, "Другая операция уже выполняется"))
+            onDone(BackupManager.RestoreResult(false, 0, engine.settings.localizedString(com.example.pulse.R.string.vm_operation_busy)))
             return
         }
         _backupBusy.value = true
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { input.use { engine.restoreBackup(it) } }
-                    .getOrElse { BackupManager.RestoreResult(false, 0, "Не удалось восстановить копию: файл повреждён") }
+                    .getOrElse { BackupManager.RestoreResult(false, 0, engine.settings.localizedString(com.example.pulse.R.string.vm_restore_corrupt)) }
             }
             _backupBusy.value = false
             onDone(result)

@@ -172,13 +172,19 @@ class AppSettings(private val context: Context) {
     private val _metronomeDuck = MutableStateFlow(prefs.getBoolean(KEY_METRONOME_DUCK, false))
     val metronomeDuck: StateFlow<Boolean> = _metronomeDuck.asStateFlow()
 
-    private val _voiceFasterWord = MutableStateFlow(prefs.getString(KEY_VOICE_FASTER_WORD, "быстрее")!!)
+    private val _voiceFasterWord = MutableStateFlow(
+        prefs.getString(KEY_VOICE_FASTER_WORD, null) ?: localizedString(R.string.default_faster_word)
+    )
     val voiceFasterWord: StateFlow<String> = _voiceFasterWord.asStateFlow()
 
-    private val _voiceSlowerWord = MutableStateFlow(prefs.getString(KEY_VOICE_SLOWER_WORD, "тише")!!)
+    private val _voiceSlowerWord = MutableStateFlow(
+        prefs.getString(KEY_VOICE_SLOWER_WORD, null) ?: localizedString(R.string.default_slower_word)
+    )
     val voiceSlowerWord: StateFlow<String> = _voiceSlowerWord.asStateFlow()
 
-    private val _voicePraiseWord = MutableStateFlow(prefs.getString(KEY_VOICE_PRAISE_WORD, "вы молодец")!!)
+    private val _voicePraiseWord = MutableStateFlow(
+        prefs.getString(KEY_VOICE_PRAISE_WORD, null) ?: localizedString(R.string.default_praise_word)
+    )
     val voicePraiseWord: StateFlow<String> = _voicePraiseWord.asStateFlow()
 
     private val _voiceStartDelaySec = MutableStateFlow(prefs.getInt(KEY_VOICE_START_DELAY_SEC, 20))
@@ -204,7 +210,7 @@ class AppSettings(private val context: Context) {
 
     /** Итоговый язык приложения (явный выбор или системный) и его локаль. */
     fun effectiveLanguageCode(systemLanguage: String = java.util.Locale.getDefault().language): String =
-        AppLanguage.resolve(_appLanguage.value, systemLanguage)
+        AppLanguage.resolve(prefs.getString(KEY_APP_LANGUAGE, AppLanguage.SYSTEM), systemLanguage)
 
     fun effectiveLocale(): java.util.Locale =
         AppLanguage.localeFor(effectiveLanguageCode())
