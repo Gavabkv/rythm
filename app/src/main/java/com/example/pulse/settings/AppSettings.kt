@@ -84,6 +84,16 @@ class AppSettings(context: Context) {
     private val _voiceRecoverySec = MutableStateFlow(prefs.getInt(KEY_VOICE_RECOVERY_SEC, 10))
     val voiceRecoverySec: StateFlow<Int> = _voiceRecoverySec.asStateFlow()
 
+    private val _appLanguage = MutableStateFlow(prefs.getString(KEY_APP_LANGUAGE, AppLanguage.SYSTEM) ?: AppLanguage.SYSTEM)
+    val appLanguage: StateFlow<String> = _appLanguage.asStateFlow()
+
+    /** Итоговый язык приложения (явный выбор или системный) и его локаль. */
+    fun effectiveLanguageCode(systemLanguage: String = java.util.Locale.getDefault().language): String =
+        AppLanguage.resolve(_appLanguage.value, systemLanguage)
+
+    fun effectiveLocale(): java.util.Locale =
+        AppLanguage.localeFor(effectiveLanguageCode())
+
     private val _kilometerAnnouncementConfig = MutableStateFlow(
         KilometerAnnouncementConfig(
             paceEnabled = prefs.getBoolean(KEY_KM_PACE_ENABLED, true),
@@ -375,6 +385,12 @@ class AppSettings(context: Context) {
         _voiceRecoverySec.value = value
     }
 
+    fun setAppLanguage(code: String) {
+        val allowed = if (AppLanguage.isAllowed(code)) code else AppLanguage.SYSTEM
+        prefs.edit().putString(KEY_APP_LANGUAGE, allowed).apply()
+        _appLanguage.value = allowed
+    }
+
     fun setKmPaceEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_KM_PACE_ENABLED, value).apply()
         _kilometerAnnouncementConfig.update { it.copy(paceEnabled = value) }
@@ -603,6 +619,7 @@ class AppSettings(context: Context) {
             .put(KEY_VOICE_TARGET_DELAY_SEC, _voiceTargetDelaySec.value)
             .put(KEY_VOICE_OUT_OF_ZONE_SEC, _voiceOutOfZoneSec.value)
             .put(KEY_VOICE_RECOVERY_SEC, _voiceRecoverySec.value)
+            .put(KEY_APP_LANGUAGE, _appLanguage.value)
             .put(KEY_VOICE_COUNTDOWN_ENABLED, _voiceCountdownEnabled.value)
             .put(KEY_GPS_QUALITY_ENABLED, _gpsQualityEnabled.value)
             .put(KEY_GPS_MAX_ACCURACY_M, _gpsMaxAccuracyM.value)
@@ -738,6 +755,9 @@ class AppSettings(context: Context) {
         values.put(KEY_VOICE_TARGET_DELAY_SEC, values.getInt(KEY_VOICE_TARGET_DELAY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
         values.put(KEY_VOICE_OUT_OF_ZONE_SEC, values.getInt(KEY_VOICE_OUT_OF_ZONE_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
         values.put(KEY_VOICE_RECOVERY_SEC, values.getInt(KEY_VOICE_RECOVERY_SEC).coerceIn(0, MAX_VOICE_DELAY_SEC))
+        if (values.has(KEY_APP_LANGUAGE) && !AppLanguage.isAllowed(values.getString(KEY_APP_LANGUAGE))) {
+            values.put(KEY_APP_LANGUAGE, AppLanguage.SYSTEM)
+        }
         return values
     }
 
@@ -794,6 +814,7 @@ class AppSettings(context: Context) {
         _voiceTargetDelaySec.value = values.getInt(KEY_VOICE_TARGET_DELAY_SEC)
         _voiceOutOfZoneSec.value = values.getInt(KEY_VOICE_OUT_OF_ZONE_SEC)
         _voiceRecoverySec.value = values.getInt(KEY_VOICE_RECOVERY_SEC)
+        _appLanguage.value = values.getString(KEY_APP_LANGUAGE)
         _voiceCountdownEnabled.value = values.getBoolean(KEY_VOICE_COUNTDOWN_ENABLED)
         _gpsQualityEnabled.value = values.getBoolean(KEY_GPS_QUALITY_ENABLED)
         _gpsMaxAccuracyM.value = values.getInt(KEY_GPS_MAX_ACCURACY_M)
@@ -862,6 +883,7 @@ class AppSettings(context: Context) {
         const val KEY_VOICE_TARGET_DELAY_SEC = "voice_target_delay_sec"
         const val KEY_VOICE_OUT_OF_ZONE_SEC = "voice_out_of_zone_sec"
         const val KEY_VOICE_RECOVERY_SEC = "voice_recovery_sec"
+        const val KEY_APP_LANGUAGE = "app_language"
         const val KEY_SHOW_HR = "show_hr"
         const val KEY_SHOW_CADENCE = "show_cadence"
         const val KEY_SHOW_SPEED = "show_speed"

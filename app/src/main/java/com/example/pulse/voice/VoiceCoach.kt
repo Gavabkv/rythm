@@ -14,11 +14,25 @@ import java.util.Locale
 
 enum class TtsStatus { INITIALIZING, READY, MISSING_RU_DATA, FAILED }
 
-class VoiceCoach(context: Context) {
+class VoiceCoach(
+    context: Context,
+    initialLanguage: Locale = Locale("ru")
+) {
 
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val lock = Any()
+
+    @Volatile
+    private var requestedLanguage: Locale = initialLanguage
+
+    /** Сменить язык синтеза: применится сразу, если TTS уже готов, иначе — при инициализации. */
+    fun setLanguage(locale: Locale) {
+        requestedLanguage = locale
+        synchronized(lock) {
+            if (ready) tts?.setLanguage(locale)
+        }
+    }
 
     @Volatile
     private var ready = false
@@ -61,7 +75,7 @@ class VoiceCoach(context: Context) {
 
                     override fun onError(utteranceId: String?, errorCode: Int) = utteranceFinished(utteranceId)
                 })
-                val result = tts?.setLanguage(Locale("ru"))
+                val result = tts?.setLanguage(requestedLanguage)
                 synchronized(lock) {
                     ready = result != null &&
                         result != TextToSpeech.LANG_MISSING_DATA &&

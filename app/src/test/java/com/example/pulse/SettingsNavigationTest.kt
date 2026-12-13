@@ -1,5 +1,6 @@
 package com.example.pulse
 
+import com.example.pulse.R
 import com.example.pulse.ui.SettingsPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +18,7 @@ class SettingsNavigationTest {
                 SettingsPage.HR_ZONES,
                 SettingsPage.TRAINING,
                 SettingsPage.DISPLAY,
+                SettingsPage.LANGUAGE,
                 SettingsPage.ABOUT
             ),
             SettingsPage.ROOT.children
@@ -26,13 +28,13 @@ class SettingsNavigationTest {
     @Test
     fun volumeLivesInsideVoiceAssistant() {
         assertEquals(SettingsPage.VOICE, SettingsPage.VOLUME.parent)
-        assertEquals("Громкость", SettingsPage.VOLUME.title)
+        assertEquals(R.string.settings_page_volume_title, SettingsPage.VOLUME.titleRes)
         assertTrue(SettingsPage.VOLUME.children.isEmpty())
     }
 
     @Test
     fun trainingGroupsAutoPauseAndMetronome() {
-        assertEquals("Тренировка", SettingsPage.TRAINING.title)
+        assertEquals(R.string.settings_page_training_title, SettingsPage.TRAINING.titleRes)
         assertEquals(listOf(SettingsPage.METRONOME), SettingsPage.TRAINING.children)
         assertEquals(SettingsPage.TRAINING, SettingsPage.METRONOME.parent)
     }
@@ -90,8 +92,8 @@ class SettingsNavigationTest {
     @Test
     fun allPagesHaveTitlesAndDescriptions() {
         for (page in SettingsPage.entries) {
-            assertTrue(page.title.isNotBlank())
-            assertTrue(page.description.isNotBlank())
+            assertTrue(page.titleRes != 0)
+            assertTrue(page.descriptionRes != 0)
         }
     }
 

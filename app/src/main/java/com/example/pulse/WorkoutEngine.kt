@@ -76,7 +76,7 @@ class WorkoutEngine(
     val now: StateFlow<Long> = _now.asStateFlow()
 
     private var ticker: Job? = null
-    private val voice = VoiceCoach(app)
+    private val voice = VoiceCoach(app, pulse.settings.effectiveLocale())
     private val voiceLogic = VoiceCoachLogic { pulse.settings.voiceCoachConfig() }
     private val praiseLogic = InZonePraiseLogic { pulse.settings.voiceCoachConfig() }
     private val recoveryLogic = com.example.pulse.voice.GoalRecoveryLogic { pulse.settings.voiceCoachConfig() }
@@ -187,6 +187,9 @@ class WorkoutEngine(
         }
         // на время любой фразы помощника метроном приглушается и возвращается после речи
         scope.launch { voice.speechActive.collect { metronome.setSuppressed(it) } }
+        scope.launch {
+            pulse.settings.appLanguage.collect { voice.setLanguage(pulse.settings.effectiveLocale()) }
+        }
         // метроном приглушает фоновую музыку только если включено в настройках (по умолчанию выкл.)
         scope.launch { pulse.settings.metronomeDuck.collect { metronome.setDuckOthers(it) } }
         scope.launch { pulse.settings.metronomeClickMode.collect { metronome.setClickMode(it) } }

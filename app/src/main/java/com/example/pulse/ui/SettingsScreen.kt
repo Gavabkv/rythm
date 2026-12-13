@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +54,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MusicNote
@@ -72,6 +75,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -125,25 +129,26 @@ import kotlin.math.roundToInt
 private const val DEMO_TAPS_REQUIRED = 10
 private const val DEMO_TAP_GAP_MS = 1000L
 
-internal enum class SettingsPage(val title: String, val description: String, val parent: SettingsPage?) {
-    ROOT("Настройки", "Выберите раздел, который хотите настроить", null),
-    SENSORS("Датчики и GPS", "Подключение датчика и обработка показателей", ROOT),
-    HEART_RATE_SENSOR("Датчик пульса", "Bluetooth, разрешения и поиск устройств", SENSORS),
-    MEASUREMENTS("Измерения и сглаживание", "Частота записи, каденс, скорость и темп", SENSORS),
-    GPS("Качество GPS", "Точность, потеря сигнала и подмена координат", SENSORS),
-    VOICE("Голосовой помощник", "Голос, громкость, анонсы интервалов и подсказки", ROOT),
-    VOICE_WORDS("Фразы помощника", "Слова для ускорения, замедления и похвалы", VOICE),
-    VOICE_TIMING("Частота и детали подсказок", "Когда говорить и какие значения произносить", VOICE),
-    VOICE_KILOMETERS("Каждый километр", "Расстояние, средний темп, пульс и лучшие результаты", VOICE),
-    VOLUME("Громкость", "Подсказки, километры, остальные сообщения и метроном", VOICE),
-    HR_ZONES("Пульсовые зоны", "Расчёт по возрасту или ручные границы", ROOT),
-    TRAINING("Тренировка", "Автопауза и метроном каденса", ROOT),
-    METRONOME("Метроном каденса", "Ритм шагов для достижения цели интервала", TRAINING),
-    DISPLAY("Экран", "Графики, линия трека, карта и постоянная подсветка", ROOT),
-    TRACK("Линия трека", "Толщина, прозрачность и цвет на карте монитора и сохранённой тренировки", DISPLAY),
-    MAP("Карта", "Затемнение подложки, чтобы линия трека оставалась яркой", DISPLAY),
-    ABOUT("О приложении", "Версия, работа в фоне и резервная копия", ROOT),
-    BACKUP("Резервная копия", "Сохранение и восстановление тренировок и настроек", ABOUT);
+internal enum class SettingsPage(val titleRes: Int, val descriptionRes: Int, val parent: SettingsPage?) {
+    ROOT(R.string.settings_page_root_title, R.string.settings_page_root_desc, null),
+    SENSORS(R.string.settings_page_sensors_title, R.string.settings_page_sensors_desc, ROOT),
+    HEART_RATE_SENSOR(R.string.settings_page_heart_rate_sensor_title, R.string.settings_page_heart_rate_sensor_desc, SENSORS),
+    MEASUREMENTS(R.string.settings_page_measurements_title, R.string.settings_page_measurements_desc, SENSORS),
+    GPS(R.string.settings_page_gps_title, R.string.settings_page_gps_desc, SENSORS),
+    VOICE(R.string.settings_page_voice_title, R.string.settings_page_voice_desc, ROOT),
+    VOICE_WORDS(R.string.settings_page_voice_words_title, R.string.settings_page_voice_words_desc, VOICE),
+    VOICE_TIMING(R.string.settings_page_voice_timing_title, R.string.settings_page_voice_timing_desc, VOICE),
+    VOICE_KILOMETERS(R.string.settings_page_voice_kilometers_title, R.string.settings_page_voice_kilometers_desc, VOICE),
+    VOLUME(R.string.settings_page_volume_title, R.string.settings_page_volume_desc, VOICE),
+    HR_ZONES(R.string.settings_page_hr_zones_title, R.string.settings_page_hr_zones_desc, ROOT),
+    TRAINING(R.string.settings_page_training_title, R.string.settings_page_training_desc, ROOT),
+    METRONOME(R.string.settings_page_metronome_title, R.string.settings_page_metronome_desc, TRAINING),
+    DISPLAY(R.string.settings_page_display_title, R.string.settings_page_display_desc, ROOT),
+    TRACK(R.string.settings_page_track_title, R.string.settings_page_track_desc, DISPLAY),
+    MAP(R.string.settings_page_map_title, R.string.settings_page_map_desc, DISPLAY),
+    LANGUAGE(R.string.settings_page_language_title, R.string.settings_page_language_desc, ROOT),
+    ABOUT(R.string.settings_page_about_title, R.string.settings_page_about_desc, ROOT),
+    BACKUP(R.string.settings_page_backup_title, R.string.settings_page_backup_desc, ABOUT);
 
     val children: List<SettingsPage>
         get() = entries.filter { it.parent == this }
@@ -173,16 +178,16 @@ fun SettingsScreen(
         ) {
             page.parent?.let { parent ->
                 IconButton(onClick = { navigate(parent) }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад: ${parent.title}")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(parent.titleRes))
                 }
                 Spacer(Modifier.width(4.dp))
             }
             Column(Modifier.weight(1f)) {
                 page.parent?.let { parent ->
-                    Text(parent.title, style = MaterialTheme.typography.labelMedium,
+                    Text(stringResource(parent.titleRes), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(page.title, style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(page.titleRes), style = MaterialTheme.typography.headlineSmall)
             }
         }
         pageStates.SaveableStateProvider(page.name) {
@@ -190,7 +195,7 @@ fun SettingsScreen(
                 Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    page.description,
+                    stringResource(page.descriptionRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -218,6 +223,7 @@ fun SettingsScreen(
                     SettingsPage.DISPLAY -> DisplaySettings(viewModel)
                     SettingsPage.TRACK -> TrackSettings(viewModel)
                     SettingsPage.MAP -> MapSettings(viewModel)
+                    SettingsPage.LANGUAGE -> LanguageSettings(viewModel)
                     SettingsPage.BACKUP -> BackupSettings(viewModel, workoutsViewModel, onRestored)
                     SettingsPage.ABOUT -> {
                         AboutSettings(viewModel)
@@ -255,6 +261,7 @@ private fun SettingsCategoryCard(page: SettingsPage, onClick: () -> Unit) {
         SettingsPage.TRACK -> Icons.Filled.Route
         SettingsPage.MAP -> Icons.Filled.Map
         SettingsPage.BACKUP -> Icons.Filled.Backup
+        SettingsPage.LANGUAGE -> Icons.Filled.Language
         SettingsPage.ABOUT -> Icons.Filled.Info
     }
     Card(
@@ -266,8 +273,8 @@ private fun SettingsCategoryCard(page: SettingsPage, onClick: () -> Unit) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(page.title, style = MaterialTheme.typography.titleSmall)
-                Text(page.description, style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(page.titleRes), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(page.descriptionRes), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(8.dp))
@@ -819,6 +826,40 @@ private fun TrainingSettings(viewModel: PulseViewModel) {
         checked = autoPause,
         onCheckedChange = viewModel.settings::setAutoPauseEnabled
     )
+}
+
+@Composable
+private fun LanguageSettings(viewModel: PulseViewModel) {
+    val context = LocalContext.current
+    val current by viewModel.settings.appLanguage.collectAsStateWithLifecycle()
+    val options = listOf(com.example.pulse.settings.AppLanguage.SYSTEM) +
+        com.example.pulse.settings.AppLanguage.SUPPORTED
+    Column(Modifier.selectableGroup()) {
+        options.forEach { code ->
+            val label = if (code == com.example.pulse.settings.AppLanguage.SYSTEM) {
+                stringResource(R.string.language_system)
+            } else {
+                com.example.pulse.settings.AppLanguage.LABELS.getValue(code)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .selectable(selected = code == current, role = Role.RadioButton) {
+                        if (code != current) {
+                            viewModel.settings.setAppLanguage(code)
+                            (context as? android.app.Activity)?.recreate()
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = code == current, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
 }
 
 @Composable
