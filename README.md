@@ -1,5 +1,7 @@
 # Ритм
 
+[Русский](README.md) · [English](README.en.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md)
+
 Android-приложение для бега и ходьбы: пульс с Bluetooth-датчика, каденс с акселерометра телефона,
 скорость и темп по GPS, интервальные тренировки с голосовым помощником и метрономом, история
 занятий с картой и графиками, экспорт в GPX и FIT.
@@ -318,7 +320,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ### Сборка из Android Studio
 
 1. Откройте каталог проекта в Android Studio (Koala Feature Drop 2024.1.2 или новее).
-2. Дождитесь синхронизации Gradle — SDK 34 подтянется автоматически.
+2. Дождитесь синхронизации Gradle — SDK 36 подтянется автоматически.
 3. Запустите конфигурацию `app` на устройстве с Android 8.0+.
 
 ---
@@ -354,7 +356,7 @@ gradlew.bat assembleDebug
 Другие полезные команды:
 
 ```bash
-gradlew.bat assembleRelease     # release-сборка (minify выключен, подпись не настроена)
+gradlew.bat assembleRelease     # release-сборка (R8 + shrink; подпись — из env KEYSTORE_*)
 gradlew.bat installDebug        # сборка и установка на подключённое устройство
 gradlew.bat clean               # очистка артефактов
 ```
