@@ -553,4 +553,5 @@
     <string name="vm_restore_corrupt">Impossible de restaurer la sauvegarde : fichier endommagé</string>
     <string name="default_faster_word">plus vite</string>
     <string name="default_slower_word">plus lentement</string>
+    <string name="about_github_title">GitHub</string>
 </resources>

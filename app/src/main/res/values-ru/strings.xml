@@ -553,4 +553,5 @@
     <string name="vm_restore_corrupt">Не удалось восстановить копию: файл повреждён</string>
     <string name="default_faster_word">быстрее</string>
     <string name="default_slower_word">тише</string>
+    <string name="about_github_title">GitHub</string>
 </resources>

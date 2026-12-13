@@ -553,4 +553,5 @@
     <string name="vm_restore_corrupt">Impossibile ripristinare il backup: file danneggiato</string>
     <string name="default_faster_word">più veloce</string>
     <string name="default_slower_word">più lento</string>
+    <string name="about_github_title">GitHub</string>
 </resources>

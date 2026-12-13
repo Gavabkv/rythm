@@ -553,4 +553,5 @@
     <string name="vm_restore_corrupt">No se pudo restaurar la copia: archivo dañado</string>
     <string name="default_faster_word">más rápido</string>
     <string name="default_slower_word">más lento</string>
+    <string name="about_github_title">GitHub</string>
 </resources>
