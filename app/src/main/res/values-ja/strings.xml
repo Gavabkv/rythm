@@ -554,4 +554,12 @@
     <string name="default_faster_word">速く</string>
     <string name="default_slower_word">遅く</string>
     <string name="about_github_title">GitHub</string>
+    <string name="update_available_title">バージョン %1$s が利用可能</string>
+    <string name="update_default_notes">バグ修正と改善。</string>
+    <string name="update_now">更新</string>
+    <string name="update_downloading_format">アップデートをダウンロード中… %1$d%%</string>
+    <string name="update_ready_title">アップデート %1$s の準備ができました</string>
+    <string name="update_install_hint">「インストール」をタップしてアップデートを完了してください。</string>
+    <string name="update_install">インストール</string>
+    <string name="update_failed_title">アップデートをダウンロードできませんでした。接続を確認して後でもう一度お試しください。</string>
 </resources>

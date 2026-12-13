@@ -554,4 +554,12 @@
     <string name="default_faster_word">mais rápido</string>
     <string name="default_slower_word">mais devagar</string>
     <string name="about_github_title">GitHub</string>
+    <string name="update_available_title">Versão %1$s disponível</string>
+    <string name="update_default_notes">Correções e melhorias.</string>
+    <string name="update_now">Atualizar</string>
+    <string name="update_downloading_format">Baixando atualização… %1$d%%</string>
+    <string name="update_ready_title">Atualização %1$s pronta</string>
+    <string name="update_install_hint">Toque em «Instalar» para concluir a atualização.</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_failed_title">Não foi possível baixar a atualização. Verifique sua conexão e tente novamente mais tarde.</string>
 </resources>

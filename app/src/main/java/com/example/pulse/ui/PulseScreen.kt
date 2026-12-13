@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -46,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pulse.HistoryViewModel
 import com.example.pulse.PulseViewModel
@@ -215,6 +217,76 @@ fun PulseApp(pulseViewModel: PulseViewModel = viewModel()) {
                 }
             }
         )
+    }
+
+    val updateController = (app as com.example.pulse.PulseApplication).updateController
+    val updateState by updateController.state.collectAsStateWithLifecycle()
+    val updateScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(Unit) { updateController.checkOnLaunch() }
+    when (val update = updateState) {
+        is com.example.pulse.update.UpdateState.Available -> AlertDialog(
+            onDismissRequest = { updateController.dismiss(update.info) },
+            title = { Text(stringResource(R.string.update_available_title, update.info.versionName)) },
+            text = {
+                Text(
+                    update.info.notes.ifBlank { stringResource(R.string.update_default_notes) },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    updateScope.launch { updateController.download(update.info) }
+                }) { Text(stringResource(R.string.update_now)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateController.dismiss(update.info) }) {
+                    Text(stringResource(R.string.ui_pozzhe))
+                }
+            }
+        )
+        is com.example.pulse.update.UpdateState.Downloading -> AlertDialog(
+            onDismissRequest = {},
+            title = {
+                Text(
+                    stringResource(
+                        R.string.update_downloading_format,
+                        ((update.fraction ?: 0f) * 100).toInt()
+                    )
+                )
+            },
+            text = {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { update.fraction ?: 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {}
+        )
+        is com.example.pulse.update.UpdateState.Downloaded -> AlertDialog(
+            onDismissRequest = { updateController.dismiss(update.info) },
+            title = { Text(stringResource(R.string.update_ready_title, update.info.versionName)) },
+            text = { Text(stringResource(R.string.update_install_hint)) },
+            confirmButton = {
+                TextButton(onClick = { updateController.install(update.file) }) {
+                    Text(stringResource(R.string.update_install))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { updateController.dismiss(update.info) }) {
+                    Text(stringResource(R.string.ui_pozzhe))
+                }
+            }
+        )
+        com.example.pulse.update.UpdateState.Failed -> AlertDialog(
+            onDismissRequest = { updateController.acknowledgeFailure() },
+            title = { Text(stringResource(R.string.update_failed_title)) },
+            confirmButton = {
+                TextButton(onClick = { updateController.acknowledgeFailure() }) {
+                    Text(stringResource(R.string.ui_ponyatno))
+                }
+            }
+        )
+        else -> Unit
     }
 
     BackHandler(enabled = tab != 0) { tab = 0 }
