@@ -81,7 +81,7 @@ fun WorkoutRunner(
         if (state.finished) {
             Spacer(Modifier.height(24.dp))
             Text(
-                "Тренировка завершена",
+                stringResource(R.string.workout_finished),
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
@@ -111,7 +111,7 @@ fun WorkoutRunner(
                             Text(stringResource(R.string.ui_sohranit_trenirovku), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Данные пульса и GPS: ${rec.samples} точек.",
+                                stringResource(R.string.runner_samples_info, rec.samples),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -132,14 +132,14 @@ fun WorkoutRunner(
                         }
                     }
                     RecordingState.Saved -> Text(
-                        "Тренировка сохранена",
+                        stringResource(R.string.runner_saved),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.tertiary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
                     RecordingState.Discarded -> Text(
-                        "Запись не сохранена",
+                        stringResource(R.string.runner_not_saved),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -167,7 +167,7 @@ fun WorkoutRunner(
         } else if (state.workout.intervals.getOrNull(state.index) == null) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Тренировка повреждена: интервал не найден.",
+                    stringResource(R.string.runner_damaged),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -197,9 +197,9 @@ fun WorkoutRunner(
                         val repeat = state.workout.repeatInfo(state.index)
                         Text(
                             if (repeat != null) {
-                                "Повтор ${repeat.first}/${repeat.second} · ${state.index + 1}/${state.workout.intervals.size}"
+                                stringResource(R.string.runner_repeat_format, repeat.first, repeat.second, state.index + 1, state.workout.intervals.size)
                             } else {
-                                "Интервал ${state.index + 1} из ${state.workout.intervals.size}"
+                                stringResource(R.string.runner_interval_format, state.index + 1, state.workout.intervals.size)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -226,7 +226,7 @@ fun WorkoutRunner(
                     val duration = interval.durationSeconds
                     HeaderTimer(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        if (duration != null) "До конца" else "Время",
+                        if (duration != null) stringResource(R.string.timer_remaining) else stringResource(R.string.stats_time),
                         PaceFormat.format(
                             if (duration != null) (duration - intervalElapsedSec).coerceAtLeast(0)
                             else intervalElapsedSec
@@ -242,18 +242,18 @@ fun WorkoutRunner(
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     HeaderTimer(
                         Modifier.weight(1f),
-                        "Время",
+                        stringResource(R.string.stats_time),
                         PaceFormat.format((stats.total.elapsedMs / 1000).toInt())
                     )
                     HeaderTimer(
                         Modifier.weight(1f),
-                        "Дистанция, км",
+                        stringResource(R.string.runner_distance_label),
                         PaceFormat.decimal(stats.total.distanceMeters / 1000.0, 2)
                     )
                     interval.durationSeconds?.let { duration ->
                         HeaderTimer(
                             Modifier.weight(1f),
-                            "До конца",
+                            stringResource(R.string.timer_remaining),
                             PaceFormat.format((duration - intervalElapsedSec).coerceAtLeast(0))
                         )
                     }
@@ -274,13 +274,13 @@ fun WorkoutRunner(
                 Spacer(Modifier.height(12.dp))
 
                 Row {
-                    MiniMetric(Modifier.weight(1f), "Пульс", bpm?.toString() ?: "—", "уд/мин")
+                    MiniMetric(Modifier.weight(1f), stringResource(R.string.ui_puls), bpm?.toString() ?: "—", stringResource(R.string.unit_bpm))
                     Spacer(Modifier.width(4.dp))
-                    MiniMetric(Modifier.weight(1f), "Каденс", cadence?.toString() ?: "—", "шаг/мин")
+                    MiniMetric(Modifier.weight(1f), stringResource(R.string.ui_kadens), cadence?.toString() ?: "—", stringResource(R.string.unit_spm))
                     Spacer(Modifier.width(4.dp))
-                    MiniMetric(Modifier.weight(1f), "Темп", PaceFormat.paceValue(freshPace), "мин/км")
+                    MiniMetric(Modifier.weight(1f), stringResource(R.string.ui_temp), PaceFormat.paceValue(freshPace), stringResource(R.string.unit_pace))
                     Spacer(Modifier.width(4.dp))
-                    MiniMetric(Modifier.weight(1f), "Скорость", PaceFormat.speedValue(freshSpeed?.speedKmh), "км/ч")
+                    MiniMetric(Modifier.weight(1f), stringResource(R.string.ui_skorost), PaceFormat.speedValue(freshSpeed?.speedKmh), stringResource(R.string.unit_kmh))
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -302,7 +302,7 @@ fun WorkoutRunner(
                     onClick = workoutsViewModel::togglePause,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (state.paused) "Продолжить" else "Пауза")
+                    Text(if (state.paused) stringResource(R.string.btn_resume) else stringResource(R.string.ui_pauza))
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(
@@ -432,13 +432,13 @@ private fun PauseBanner(auto: Boolean) {
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                if (auto) "Автопауза" else "Пауза",
+                if (auto) stringResource(R.string.pause_auto_title) else stringResource(R.string.ui_pauza),
                 style = MaterialTheme.typography.titleMedium,
                 color = accent
             )
             Text(
-                if (auto) "Вы остановились. Начните движение, чтобы продолжить автоматически."
-                else "Тренировка приостановлена. Нажмите «Продолжить», чтобы возобновить.",
+                if (auto) stringResource(R.string.pause_auto_text)
+                else stringResource(R.string.pause_manual_text),
                 style = MaterialTheme.typography.bodySmall,
                 color = accent
             )

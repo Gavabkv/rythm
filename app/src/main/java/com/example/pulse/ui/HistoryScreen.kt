@@ -182,6 +182,7 @@ private fun HistoryList(
     val paceUnit = stringResource(R.string.unit_pace)
     val speedUnit = stringResource(R.string.unit_kmh)
     val bpmUnit = stringResource(R.string.unit_bpm)
+    val kmUnit = stringResource(R.string.unit_km)
     LazyColumn(Modifier.fillMaxSize()) {
         item { StatsEntryCard(entries = entries, onClick = onOpenStats) }
         items(entries, key = { it.file.name }) { entry ->
@@ -196,7 +197,7 @@ private fun HistoryList(
                     EntryTitleRow(entry)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        metricsSummary(entry, minuteUnit, paceUnit, speedUnit, bpmUnit),
+                        metricsSummary(entry, minuteUnit, paceUnit, speedUnit, bpmUnit, kmUnit),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -324,11 +325,12 @@ private fun metricsSummary(
     minuteUnit: String,
     paceUnit: String,
     speedUnit: String,
-    bpmUnit: String
+    bpmUnit: String,
+    kmUnit: String
 ): String {
     val total = entry.stats.total
     return listOf(
-        formatDistance(total.distanceMeters),
+        formatDistance(total.distanceMeters, kmUnit),
         "${PaceFormat.format((total.elapsedMs / 1000).toInt())} $minuteUnit",
         PaceFormat.paceText(total.avgPaceSecPerKm, paceUnit),
         PaceFormat.speedText(total.avgSpeedKmh, speedUnit),

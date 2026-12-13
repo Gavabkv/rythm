@@ -110,7 +110,7 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
             if (entries.isEmpty()) {
                 item {
                     Text(
-                        "Пока нет сохранённых тренировок — статистика появится после первой записи.",
+                        stringResource(R.string.stats_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -119,32 +119,32 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
             }
 
             item {
-            StatsSectionTitle("Всё время")
+            StatsSectionTitle(stringResource(R.string.stats_all_time))
             Row {
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Дистанция",
+                    stringResource(R.string.stats_distance),
                     PaceFormat.decimal(overall.distanceKm, 2),
-                    "км",
+                    stringResource(R.string.unit_km),
                     icon = Icons.Filled.Straighten
                 )
                 Spacer(Modifier.width(8.dp))
-                val time = durationTile(overall.elapsedMs)
-                MiniMetric(Modifier.weight(1f), "Время", time.first, time.second, icon = Icons.Filled.Timer)
+                val time = durationTile(overall.elapsedMs, stringResource(R.string.unit_minute_short))
+                MiniMetric(Modifier.weight(1f), stringResource(R.string.stats_time), time.first, time.second, icon = Icons.Filled.Timer)
                 Spacer(Modifier.width(8.dp))
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Тренировки",
+                    stringResource(R.string.stats_workouts),
                     overall.workouts.toString(),
-                    "шт",
+                    stringResource(R.string.unit_pieces),
                     icon = Icons.Filled.FitnessCenter
                 )
                 Spacer(Modifier.width(8.dp))
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Темп",
+                    stringResource(R.string.ui_temp),
                     PaceFormat.paceValue(overall.avgPaceSecPerKm),
-                    "мин/км",
+                    stringResource(R.string.unit_pace),
                     icon = Icons.Filled.AvTimer
                 )
             }
@@ -152,53 +152,53 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
             Row {
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Скорость",
+                    stringResource(R.string.ui_skorost),
                     PaceFormat.speedValue(overall.avgSpeedKmh),
-                    "км/ч",
+                    stringResource(R.string.unit_kmh),
                     icon = Icons.Filled.Speed
                 )
                 Spacer(Modifier.width(8.dp))
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Пульс",
+                    stringResource(R.string.ui_puls),
                     overall.avgHr?.toString() ?: "—",
-                    if (overall.avgHr != null) "уд/мин" else null,
+                    if (overall.avgHr != null) stringResource(R.string.unit_bpm) else null,
                     icon = Icons.Filled.Favorite
                 )
                 Spacer(Modifier.width(8.dp))
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Каденс",
+                    stringResource(R.string.ui_kadens),
                     overall.avgCadence?.toString() ?: "—",
-                    if (overall.avgCadence != null) "шаг/мин" else null,
+                    if (overall.avgCadence != null) stringResource(R.string.unit_spm) else null,
                     icon = Icons.AutoMirrored.Filled.DirectionsRun
                 )
                 Spacer(Modifier.width(8.dp))
                 MiniMetric(
                     Modifier.weight(1f),
-                    "Ср. дист.",
+                    stringResource(R.string.stats_avg_distance),
                     overall.avgDistanceKm?.let { PaceFormat.decimal(it, 2) } ?: "—",
-                    if (overall.avgDistanceKm != null) "км" else null,
+                    if (overall.avgDistanceKm != null) stringResource(R.string.unit_km) else null,
                     icon = Icons.Filled.Route
                 )
             }
         }
 
         item {
-            StatsSectionTitle("Этот месяц — ${monthTitle(months.first().year, months.first().month)}")
+            StatsSectionTitle(stringResource(R.string.stats_this_month, monthTitle(months.first().year, months.first().month)))
             PeriodTiles(monthProgress.current)
             Spacer(Modifier.height(6.dp))
-            ProgressComparison(monthProgress, "Прошлый месяц")
+            ProgressComparison(monthProgress, stringResource(R.string.stats_last_month))
         }
 
         item {
-            StatsSectionTitle("Этот год — ${months.first().year}")
+            StatsSectionTitle(stringResource(R.string.stats_this_year, months.first().year))
             PeriodTiles(yearProgress.current)
             Spacer(Modifier.height(6.dp))
-            ProgressComparison(yearProgress, "Прошлый год")
+            ProgressComparison(yearProgress, stringResource(R.string.stats_last_year))
         }
 
-        item { StatsSectionTitle("По месяцам") }
+        item { StatsSectionTitle(stringResource(R.string.stats_by_months)) }
         itemsIndexed(visibleMonths, key = { _, month -> "m${month.year}-${month.month}" }) { index, month ->
             PeriodRow(
                 title = monthTitle(month.year, month.month),
@@ -208,7 +208,7 @@ fun HistoryStatsScreen(entries: List<HistoryEntry>, onBack: () -> Unit) {
             )
         }
 
-        item { StatsSectionTitle("По годам") }
+        item { StatsSectionTitle(stringResource(R.string.stats_by_years)) }
         itemsIndexed(visibleYears, key = { _, year -> "y${year.year}" }) { index, year ->
             PeriodRow(
                 title = year.year.toString(),
@@ -235,28 +235,28 @@ private fun PeriodTiles(totals: PeriodTotals) {
     Row {
         MiniMetric(
             Modifier.weight(1f),
-            "Дистанция",
+            stringResource(R.string.stats_distance),
             PaceFormat.decimal(totals.distanceKm, 2),
-            "км",
+            stringResource(R.string.unit_km),
             icon = Icons.Filled.Straighten
         )
         Spacer(Modifier.width(8.dp))
-        val time = durationTile(totals.elapsedMs)
-        MiniMetric(Modifier.weight(1f), "Время", time.first, time.second, icon = Icons.Filled.Timer)
+        val time = durationTile(totals.elapsedMs, stringResource(R.string.unit_minute_short))
+        MiniMetric(Modifier.weight(1f), stringResource(R.string.stats_time), time.first, time.second, icon = Icons.Filled.Timer)
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Тренировки",
+            stringResource(R.string.stats_workouts),
             totals.workouts.toString(),
-            "шт",
+            stringResource(R.string.unit_pieces),
             icon = Icons.Filled.FitnessCenter
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Темп",
+            stringResource(R.string.ui_temp),
             PaceFormat.paceValue(totals.avgPaceSecPerKm),
-            "мин/км",
+            stringResource(R.string.unit_pace),
             icon = Icons.Filled.AvTimer
         )
     }
@@ -266,10 +266,20 @@ private fun PeriodTiles(totals: PeriodTotals) {
 private fun ProgressComparison(progress: PeriodProgress, previousLabel: String) {
     val previous = progress.previous
     val previousText = if (previous.workouts == 0) {
-        "$previousLabel: тренировок не было"
+        stringResource(R.string.stats_prev_none, previousLabel)
     } else {
-        "$previousLabel: ${PaceFormat.decimal(previous.distanceKm, 2)} км · " +
-            "${workoutsLabel(previous.workouts)} · ${PaceFormat.paceText(previous.avgPaceSecPerKm)}"
+        stringResource(
+            R.string.stats_prev_format,
+            previousLabel,
+            PaceFormat.decimal(previous.distanceKm, 2),
+            workoutsLabel(
+                previous.workouts,
+                stringResource(R.string.workout_word_one),
+                stringResource(R.string.workout_word_few),
+                stringResource(R.string.workout_word_many)
+            ),
+            PaceFormat.paceText(previous.avgPaceSecPerKm, stringResource(R.string.unit_pace))
+        )
     }
     Text(
         previousText,
@@ -283,7 +293,7 @@ private fun ProgressComparison(progress: PeriodProgress, previousLabel: String) 
     val paceDelta = progress.paceDeltaSec
     if (distanceDelta == null && paceDelta == null) {
         Text(
-            "Динамику сравним, когда появятся данные за предыдущий период",
+            stringResource(R.string.stats_no_dynamics),
             style = MaterialTheme.typography.bodySmall,
             color = neutralColor
         )
@@ -296,9 +306,9 @@ private fun ProgressComparison(progress: PeriodProgress, previousLabel: String) 
         }
         distanceDelta?.let { d ->
             val label = when {
-                d > 0 -> "+$d % дистанции"
-                d < 0 -> "$d % дистанции"
-                else -> "дистанция без изменений"
+                d > 0 -> stringResource(R.string.stats_distance_up, d)
+                d < 0 -> stringResource(R.string.stats_distance_down, d)
+                else -> stringResource(R.string.stats_distance_same)
             }
             part(label, when {
                 d > 0 -> positiveColor
@@ -308,9 +318,9 @@ private fun ProgressComparison(progress: PeriodProgress, previousLabel: String) 
         }
         paceDelta?.let { p ->
             val label = when {
-                p > 0 -> "темп быстрее на $p с/км"
-                p < 0 -> "темп медленнее на ${-p} с/км"
-                else -> "темп без изменений"
+                p > 0 -> stringResource(R.string.stats_pace_faster, p)
+                p < 0 -> stringResource(R.string.stats_pace_slower, -p)
+                else -> stringResource(R.string.stats_pace_same)
             }
             part(label, when {
                 p > 0 -> positiveColor
@@ -352,7 +362,7 @@ private fun PeriodRow(
                     )
                 } else {
                     Text(
-                        "${PaceFormat.decimal(totals.distanceKm, 2)} км",
+                        stringResource(R.string.km_value_format, PaceFormat.decimal(totals.distanceKm, 2)),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -373,10 +383,19 @@ private fun PeriodRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 if (totals.workouts == 0) {
-                    "Тренировок нет"
+                    stringResource(R.string.stats_no_workouts)
                 } else {
-                    "${workoutsLabel(totals.workouts)} · ${durationText(totals.elapsedMs)} · " +
-                        PaceFormat.paceText(totals.avgPaceSecPerKm)
+                    stringResource(
+                        R.string.period_subtitle_format,
+                        workoutsLabel(
+                            totals.workouts,
+                            stringResource(R.string.workout_word_one),
+                            stringResource(R.string.workout_word_few),
+                            stringResource(R.string.workout_word_many)
+                        ),
+                        durationText(totals.elapsedMs, stringResource(R.string.unit_minute_short)),
+                        PaceFormat.paceText(totals.avgPaceSecPerKm, stringResource(R.string.unit_pace))
+                    )
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -412,8 +431,8 @@ private fun deltaTo(current: PeriodTotals, previous: PeriodTotals?): Int? {
 }
 
 private fun monthTitle(year: Int, month: Int): String {
-    val name = Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, RussianLocale)
-    return name.replaceFirstChar { it.titlecase(RussianLocale) } + " " + year
+    val name = Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, java.util.Locale.getDefault())
+    return name.replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) } + " " + year
 }
 
 internal fun workoutsLabel(

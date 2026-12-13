@@ -51,32 +51,32 @@ fun TotalsRow(segment: SegmentView) {
     Row {
         MiniMetric(
             Modifier.weight(1f),
-            "Время",
+            stringResource(R.string.stats_time),
             PaceFormat.format((segment.elapsedMs / 1000).toInt()),
             icon = Icons.Filled.Timer
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Дистанция",
+            stringResource(R.string.stats_distance),
             PaceFormat.decimal(segment.distanceMeters / 1000.0, 2),
-            "км",
+            stringResource(R.string.unit_km),
             icon = Icons.Filled.Straighten
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Темп",
+            stringResource(R.string.ui_temp),
             PaceFormat.paceValue(segment.avgPaceSecPerKm),
-            "мин/км",
+            stringResource(R.string.unit_pace),
             icon = Icons.Filled.AvTimer
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Скорость",
+            stringResource(R.string.ui_skorost),
             PaceFormat.speedValue(segment.avgSpeedKmh),
-            "км/ч",
+            stringResource(R.string.unit_kmh),
             icon = Icons.Filled.Speed
         )
     }
@@ -87,33 +87,33 @@ fun AverageMetrics(segment: SegmentView) {
     Row {
         MiniMetric(
             Modifier.weight(1f),
-            "Ср. пульс",
+            stringResource(R.string.stats_avg_hr),
             segment.avgHr?.toString() ?: "—",
-            if (segment.avgHr != null) "уд/мин" else null,
+            if (segment.avgHr != null) stringResource(R.string.unit_bpm) else null,
             icon = Icons.Filled.Favorite
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Ср. каденс",
+            stringResource(R.string.stats_avg_cadence),
             segment.avgCadence?.toString() ?: "—",
-            if (segment.avgCadence != null) "шаг/мин" else null,
+            if (segment.avgCadence != null) stringResource(R.string.unit_spm) else null,
             icon = Icons.AutoMirrored.Filled.DirectionsRun
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "Макс",
+            stringResource(R.string.stats_max),
             PaceFormat.speedValue(segment.maxSpeedKmh),
-            "км/ч",
+            stringResource(R.string.unit_kmh),
             icon = Icons.Filled.Bolt
         )
         Spacer(Modifier.width(8.dp))
         MiniMetric(
             Modifier.weight(1f),
-            "ССД",
+            stringResource(R.string.stats_moving_avg),
             PaceFormat.speedValue(segment.avgMovingSpeedKmh),
-            "км/ч",
+            stringResource(R.string.unit_kmh),
             icon = Icons.Filled.TrendingUp
         )
     }
@@ -123,14 +123,14 @@ fun AverageMetrics(segment: SegmentView) {
 fun SplitsTable(stats: WorkoutStatsSnapshot, live: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Километры",
+            stringResource(R.string.splits_title),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.weight(1f))
         if (live) {
             Text(
-                "км ${stats.currentKmNumber}: ${stats.currentKm.distanceMeters.toInt()} м",
+                stringResource(R.string.current_km_format, stats.currentKmNumber, stats.currentKm.distanceMeters.toInt()),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -142,7 +142,15 @@ fun SplitsTable(stats: WorkoutStatsSnapshot, live: Boolean) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(Modifier.padding(8.dp)) {
-            SplitRow("Км", "Время", "Пульс", "Каденс", "Темп", "Скорость", header = true)
+            SplitRow(
+                stringResource(R.string.split_km_header),
+                stringResource(R.string.stats_time),
+                stringResource(R.string.ui_puls),
+                stringResource(R.string.ui_kadens),
+                stringResource(R.string.ui_temp),
+                stringResource(R.string.ui_skorost),
+                header = true
+            )
             val current = stats.currentKm
             if (current.elapsedMs > 0 || current.distanceMeters > 0) {
                 SplitRow(
@@ -274,7 +282,8 @@ fun MiniMetric(
     }
 }
 
-fun formatDistance(meters: Double): String = "${PaceFormat.decimal(meters / 1000.0, 2)} км"
+fun formatDistance(meters: Double, kmUnit: String = "км"): String =
+    "${PaceFormat.decimal(meters / 1000.0, 2)} $kmUnit"
 
 @Composable
 fun ZoneTimesCard(zoneTimes: List<ZoneTime>) {
