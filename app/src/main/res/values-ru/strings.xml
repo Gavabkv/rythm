@@ -401,4 +401,33 @@
     <string name="sensor_unknown_device">Неизвестное устройство</string>
     <string name="hr_zones_formula">Максимальный пульс = 205.8 − 0.685 × возраст. Зоны — проценты от него: 50–60, 60–70, 70–80, 80–90, 90–100</string>
     <string name="max_hr_format">МАКСЧСС ≈ %1$d уд/мин</string>
+    <string name="editor_duration_time">Время</string>
+    <string name="editor_duration_button">Кнопка</string>
+    <string name="editor_goal_none">Без цели</string>
+    <string name="editor_interval_name">Интервал %d</string>
+    <string name="editor_block_title">Блок %1$d</string>
+    <string name="editor_block_count">Считать блок %1$d</string>
+    <string name="editor_block_exclude">Не учитывать блок %1$d</string>
+    <string name="editor_repeat_decrease">Уменьшить повторы блока %1$d</string>
+    <string name="editor_repeat_count_label">Количество повторов блока %1$d</string>
+    <string name="editor_repeat_increase">Увеличить повторы блока %1$d</string>
+    <string name="editor_block_delete">Удалить блок %1$d</string>
+    <string name="editor_block_excluded_note">Блок не будет учтён в статистике и на карте</string>
+    <string name="editor_repeat_one">раз</string>
+    <string name="editor_repeat_few">раза</string>
+    <string name="editor_repeat_many">раз</string>
+    <string name="editor_interval_name_placeholder">Название интервала</string>
+    <string name="editor_until_button">До нажатия кнопки</string>
+    <string name="editor_goal_label">Цель</string>
+    <string name="unit_mmss">м:сс</string>
+    <string name="editor_err_name_required">Укажите название тренировки.</string>
+    <string name="editor_err_block_required">Добавьте хотя бы один блок интервалов.</string>
+    <string name="editor_err_repeat_invalid">Блок %1$d: повторы — целое число от 1 до 99.</string>
+    <string name="editor_err_interval_required">Блок %1$d: добавьте хотя бы один интервал.</string>
+    <string name="editor_err_block_interval_label">Блок %1$d, интервал %2$d</string>
+    <string name="editor_err_no_name">%1$s: нет названия.</string>
+    <string name="editor_err_bad_duration">%1$s: некорректная длительность (формат м:сс).</string>
+    <string name="editor_err_bad_hr">%1$s: некорректный диапазон пульса.</string>
+    <string name="editor_err_bad_pace">%1$s: некорректный темп (формат м:сс, от ≤ до).</string>
+    <string name="editor_err_bad_speed">%1$s: некорректный диапазон скорости (км/ч, от ≤ до).</string>
 </resources>

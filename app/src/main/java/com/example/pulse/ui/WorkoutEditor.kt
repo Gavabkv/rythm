@@ -102,20 +102,20 @@ private data class BlockDraft(
     val excludedFromStats: Boolean = false
 )
 
-private val durationTypes = listOf("Время", "Кнопка")
-private val goalTypes = listOf("Пульс", "Темп", "Скорость", "Без цели")
+private val durationTypeRes = listOf(R.string.editor_duration_time, R.string.editor_duration_button)
+private val goalTypeRes = listOf(R.string.ui_puls, R.string.ui_temp, R.string.ui_skorost, R.string.editor_goal_none)
 
 internal fun capitalizeFirst(value: String): String = value.replaceFirstChar { it.uppercaseChar() }
 
-private fun newBlockDraft() = BlockDraft(
+private fun newBlockDraft(nameTemplate: String) = BlockDraft(
     id = UUID.randomUUID().toString(),
     repeat = "1",
-    intervals = listOf(newDraft(1))
+    intervals = listOf(newDraft(1, nameTemplate))
 )
 
-private fun newDraft(index: Int) = Draft(
+private fun newDraft(index: Int, nameTemplate: String) = Draft(
     id = UUID.randomUUID().toString(),
-    name = "Интервал $index",
+    name = nameTemplate.replace("%d", index.toString()),
     timed = true,
     duration = "3:00",
     goalType = 3,
@@ -225,6 +225,7 @@ fun WorkoutEditor(
     onSave: (Workout) -> Unit,
     onCancel: () -> Unit
 ) {
+    val intervalNameTemplate = stringResource(R.string.editor_interval_name)
     var name by rememberSaveable(workout?.id ?: "new") { mutableStateOf(workout?.name ?: "") }
     val blocks = rememberSaveable(workout?.id ?: "new", saver = blocksSaver) {
         mutableStateListOf<BlockDraft>().apply {
@@ -238,11 +239,23 @@ fun WorkoutEditor(
                     )
                 })
             } else {
-                add(newBlockDraft())
+                add(newBlockDraft(intervalNameTemplate))
             }
         }
     }
     var error by remember { mutableStateOf<String?>(null) }
+    val validationStrings = EditorValidationStrings(
+        nameRequired = stringResource(R.string.editor_err_name_required),
+        blockRequired = stringResource(R.string.editor_err_block_required),
+        repeatInvalid = stringResource(R.string.editor_err_repeat_invalid),
+        intervalRequired = stringResource(R.string.editor_err_interval_required),
+        blockIntervalLabel = stringResource(R.string.editor_err_block_interval_label),
+        noName = stringResource(R.string.editor_err_no_name),
+        badDuration = stringResource(R.string.editor_err_bad_duration),
+        badHr = stringResource(R.string.editor_err_bad_hr),
+        badPace = stringResource(R.string.editor_err_bad_pace),
+        badSpeed = stringResource(R.string.editor_err_bad_speed)
+    )
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val scrollState = rememberScrollState()
@@ -250,7 +263,7 @@ fun WorkoutEditor(
     var pendingFocusId by remember { mutableStateOf<String?>(null) }
 
     fun addBlock(atIndex: Int) {
-        val nb = newBlockDraft()
+        val nb = newBlockDraft(intervalNameTemplate)
         blocks.add(atIndex.coerceIn(0, blocks.size), nb)
         pendingFocusId = nb.intervals.first().id
     }
@@ -284,7 +297,7 @@ fun WorkoutEditor(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Блок ${blockIndex + 1}",
+                                    stringResource(R.string.editor_block_title, blockIndex + 1),
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 if (canToggleExclusion(exclusionFlags, blockIndex)) {
@@ -301,8 +314,8 @@ fun WorkoutEditor(
                                     ) {
                                         Icon(
                                             Icons.Filled.Block,
-                                            contentDescription = if (block.excludedFromStats) "Считать блок ${blockIndex + 1}"
-                                                else "Не учитывать блок ${blockIndex + 1}",
+                                            contentDescription = if (block.excludedFromStats) stringResource(R.string.editor_block_count, blockIndex + 1)
+                                                else stringResource(R.string.editor_block_exclude, blockIndex + 1),
                                             tint = if (block.excludedFromStats) MaterialTheme.colorScheme.primary
                                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -316,7 +329,7 @@ fun WorkoutEditor(
                                 ) {
                                     Icon(
                                         Icons.Filled.Remove,
-                                        contentDescription = "Уменьшить повторы блока ${blockIndex + 1}"
+                                        contentDescription = stringResource(R.string.editor_repeat_decrease, blockIndex + 1)
                                     )
                                 }
                                 CompactField(
@@ -332,11 +345,16 @@ fun WorkoutEditor(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Next
                                     ),
-                                    contentDescription = "Количество повторов блока ${blockIndex + 1}",
+                                    contentDescription = stringResource(R.string.editor_repeat_count_label, blockIndex + 1),
                                     modifier = Modifier.width(40.dp)
                                 )
                                 Text(
-                                    repeatWord(block.repeat.toIntOrNull() ?: 1),
+                                    repeatWord(
+                                block.repeat.toIntOrNull() ?: 1,
+                                stringResource(R.string.editor_repeat_one),
+                                stringResource(R.string.editor_repeat_few),
+                                stringResource(R.string.editor_repeat_many)
+                            ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 4.dp)
@@ -348,7 +366,7 @@ fun WorkoutEditor(
                                 ) {
                                     Icon(
                                         Icons.Filled.Add,
-                                        contentDescription = "Увеличить повторы блока ${blockIndex + 1}"
+                                        contentDescription = stringResource(R.string.editor_repeat_increase, blockIndex + 1)
                                     )
                                 }
                                 IconButton(
@@ -360,7 +378,7 @@ fun WorkoutEditor(
                                 ) {
                                     Icon(
                                         Icons.Filled.Delete,
-                                        contentDescription = "Удалить блок ${blockIndex + 1}",
+                                        contentDescription = stringResource(R.string.editor_block_delete, blockIndex + 1),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -369,7 +387,7 @@ fun WorkoutEditor(
                             // включённая пометка — пояснение, что блок не будет учтён
                             if (block.excludedFromStats) {
                                 Text(
-                                    "Блок не будет учтён в статистике и на карте",
+                                    stringResource(R.string.editor_block_excluded_note),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
@@ -419,7 +437,7 @@ fun WorkoutEditor(
                                 onClick = {
                                     val bIdx = blocks.indexOfFirst { it.id == block.id }
                                     if (bIdx >= 0) {
-                                        val nd = newDraft(blocks[bIdx].intervals.size + 1)
+                                        val nd = newDraft(blocks[bIdx].intervals.size + 1, intervalNameTemplate)
                                         blocks[bIdx] = blocks[bIdx].copy(
                                             intervals = blocks[bIdx].intervals + nd
                                         )
@@ -454,7 +472,7 @@ fun WorkoutEditor(
         ) {
             Button(
                 onClick = {
-                    val result = buildWorkout(workout?.id, name, blocks)
+                    val result = buildWorkout(workout?.id, name, blocks, validationStrings)
                     if (result.first != null) {
                         focusManager.clearFocus()
                         keyboard?.hide()
@@ -490,8 +508,12 @@ private fun AddBlockButton(onClick: () -> Unit) {
     }
 }
 
-private fun repeatWord(value: Int): String =
-    com.example.pulse.workout.RuNumerals.pluralForm(value, "раз", "раза", "раз")
+private fun repeatWord(
+    value: Int,
+    one: String = "раз",
+    few: String = "раза",
+    many: String = "раз"
+): String = com.example.pulse.workout.RuNumerals.pluralForm(value, one, few, many)
 
 /**
  * Поле «Название интервала». При autoFocusAndSelect прокручивается к полю,
@@ -558,7 +580,7 @@ private fun IntervalNameField(
                 Box(Modifier.weight(1f)) {
                     if (field.text.isEmpty()) {
                         Text(
-                            "Название интервала",
+                            stringResource(R.string.editor_interval_name_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -708,18 +730,18 @@ private fun IntervalDraftCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                durationTypes.forEachIndexed { typeIndex, label ->
+                durationTypeRes.forEachIndexed { typeIndex, labelRes ->
                     FilterChip(
                         selected = draft.timed == (typeIndex == 0),
                         onClick = { onChange(draft.copy(timed = typeIndex == 0)) },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) }
                     )
                 }
                 if (draft.timed) {
                     UnitField(
                         value = draft.duration,
                         onValueChange = { onChange(draft.copy(duration = it)) },
-                        unit = "м:сс",
+                        unit = stringResource(R.string.unit_mmss),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Ascii,
                             imeAction = ImeAction.Next
@@ -729,7 +751,7 @@ private fun IntervalDraftCard(
                     )
                 } else {
                     Text(
-                        "До нажатия кнопки",
+                        stringResource(R.string.editor_until_button),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
@@ -745,7 +767,7 @@ private fun IntervalDraftCard(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 Text(
-                    "Цель",
+                    stringResource(R.string.editor_goal_label),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp)
@@ -759,11 +781,11 @@ private fun IntervalDraftCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                goalTypes.forEachIndexed { typeIndex, label ->
+                goalTypeRes.forEachIndexed { typeIndex, labelRes ->
                     FilterChip(
                         selected = draft.goalType == typeIndex,
                         onClick = { onChange(draft.copy(goalType = typeIndex)) },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) }
                     )
                 }
             }
@@ -772,8 +794,8 @@ private fun IntervalDraftCard(
                     UnitField(
                         value = draft.hrMin,
                         onValueChange = { onChange(draft.copy(hrMin = it)) },
-                        prefix = "от",
-                        unit = "уд/мин",
+                        prefix = stringResource(R.string.ui_ot),
+                        unit = stringResource(R.string.unit_bpm),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
@@ -781,8 +803,8 @@ private fun IntervalDraftCard(
                     UnitField(
                         value = draft.hrMax,
                         onValueChange = { onChange(draft.copy(hrMax = it)) },
-                        prefix = "до",
-                        unit = "уд/мин",
+                        prefix = stringResource(R.string.ui_do),
+                        unit = stringResource(R.string.unit_bpm),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
@@ -791,8 +813,8 @@ private fun IntervalDraftCard(
                     UnitField(
                         value = draft.paceFrom,
                         onValueChange = { onChange(draft.copy(paceFrom = it)) },
-                        prefix = "от",
-                        unit = "м:сс",
+                        prefix = stringResource(R.string.ui_ot),
+                        unit = stringResource(R.string.unit_mmss),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
@@ -800,8 +822,8 @@ private fun IntervalDraftCard(
                     UnitField(
                         value = draft.paceTo,
                         onValueChange = { onChange(draft.copy(paceTo = it)) },
-                        prefix = "до",
-                        unit = "м:сс",
+                        prefix = stringResource(R.string.ui_do),
+                        unit = stringResource(R.string.unit_mmss),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
@@ -810,8 +832,8 @@ private fun IntervalDraftCard(
                     UnitField(
                         value = draft.speedFrom,
                         onValueChange = { onChange(draft.copy(speedFrom = it)) },
-                        prefix = "от",
-                        unit = "км/ч",
+                        prefix = stringResource(R.string.ui_ot),
+                        unit = stringResource(R.string.unit_kmh),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
@@ -819,8 +841,8 @@ private fun IntervalDraftCard(
                     UnitField(
                         value = draft.speedTo,
                         onValueChange = { onChange(draft.copy(speedTo = it)) },
-                        prefix = "до",
-                        unit = "км/ч",
+                        prefix = stringResource(R.string.ui_do),
+                        unit = stringResource(R.string.unit_kmh),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
                     )
@@ -830,32 +852,46 @@ private fun IntervalDraftCard(
     }
 }
 
+private data class EditorValidationStrings(
+    val nameRequired: String,
+    val blockRequired: String,
+    val repeatInvalid: String,
+    val intervalRequired: String,
+    val blockIntervalLabel: String,
+    val noName: String,
+    val badDuration: String,
+    val badHr: String,
+    val badPace: String,
+    val badSpeed: String
+)
+
 private fun buildWorkout(
     id: String?,
     name: String,
-    blocks: List<BlockDraft>
+    blocks: List<BlockDraft>,
+    strings: EditorValidationStrings
 ): Pair<Workout?, String?> {
-    if (name.isBlank()) return null to "Укажите название тренировки."
-    if (blocks.isEmpty()) return null to "Добавьте хотя бы один блок интервалов."
+    if (name.isBlank()) return null to strings.nameRequired
+    if (blocks.isEmpty()) return null to strings.blockRequired
 
     val resultBlocks = mutableListOf<WorkoutBlock>()
     blocks.forEachIndexed { blockIndex, block ->
         val blockNumber = blockIndex + 1
         val repeat = block.repeat.toIntOrNull()
         if (repeat == null || repeat < 1 || repeat > 99) {
-            return null to "Блок $blockNumber: повторы — целое число от 1 до 99."
+            return null to String.format(java.util.Locale.getDefault(), strings.repeatInvalid, blockNumber)
         }
         if (block.intervals.isEmpty()) {
-            return null to "Блок $blockNumber: добавьте хотя бы один интервал."
+            return null to String.format(java.util.Locale.getDefault(), strings.intervalRequired, blockNumber)
         }
         val intervals = mutableListOf<Interval>()
         block.intervals.forEachIndexed { index, draft ->
-            val label = "Блок $blockNumber, интервал ${index + 1}"
-            if (draft.name.isBlank()) return null to "$label: нет названия."
+            val label = String.format(java.util.Locale.getDefault(), strings.blockIntervalLabel, blockNumber, index + 1)
+            if (draft.name.isBlank()) return null to String.format(java.util.Locale.getDefault(), strings.noName, label)
             val durationSeconds = if (draft.timed) {
                 val seconds = PaceFormat.parse(draft.duration)
                 if (seconds == null || seconds <= 0) {
-                    return null to "$label: некорректная длительность (формат м:сс)."
+                    return null to String.format(java.util.Locale.getDefault(), strings.badDuration, label)
                 }
                 seconds
             } else {
@@ -866,7 +902,7 @@ private fun buildWorkout(
                     val min = draft.hrMin.toIntOrNull()
                     val max = draft.hrMax.toIntOrNull()
                     if (min == null || max == null || min < 30 || max > 230 || min > max) {
-                        return null to "$label: некорректный диапазон пульса."
+                        return null to String.format(java.util.Locale.getDefault(), strings.badHr, label)
                     }
                     Goal.HeartRate(min, max)
                 }
@@ -874,7 +910,7 @@ private fun buildWorkout(
                     val min = PaceFormat.parse(draft.paceFrom)
                     val max = PaceFormat.parse(draft.paceTo)
                     if (min == null || max == null || !PaceFormat.isValidGoalRange(min, max)) {
-                        return null to "$label: некорректный темп (формат м:сс, от ≤ до)."
+                        return null to String.format(java.util.Locale.getDefault(), strings.badPace, label)
                     }
                     Goal.Pace(min, max)
                 }
@@ -882,7 +918,7 @@ private fun buildWorkout(
                     val min = draft.speedFrom.replace(',', '.').toFloatOrNull()
                     val max = draft.speedTo.replace(',', '.').toFloatOrNull()
                     if (min == null || max == null || !min.isFinite() || !max.isFinite() || min <= 0f || max > 60f || min > max) {
-                        return null to "$label: некорректный диапазон скорости (км/ч, от ≤ до)."
+                        return null to String.format(java.util.Locale.getDefault(), strings.badSpeed, label)
                     }
                     Goal.Speed(min, max)
                 }

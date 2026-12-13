@@ -401,4 +401,33 @@
     <string name="sensor_unknown_device">Dispositivo desconocido</string>
     <string name="hr_zones_formula">Frecuencia cardíaca máxima = 205,8 − 0,685 × edad. Las zonas son porcentajes: 50–60, 60–70, 70–80, 80–90, 90–100</string>
     <string name="max_hr_format">FC máx. ≈ %1$d lpm</string>
+    <string name="editor_duration_time">Tiempo</string>
+    <string name="editor_duration_button">Botón</string>
+    <string name="editor_goal_none">Sin objetivo</string>
+    <string name="editor_interval_name">Intervalo %d</string>
+    <string name="editor_block_title">Bloque %1$d</string>
+    <string name="editor_block_count">Contar bloque %1$d</string>
+    <string name="editor_block_exclude">Excluir bloque %1$d</string>
+    <string name="editor_repeat_decrease">Reducir repeticiones del bloque %1$d</string>
+    <string name="editor_repeat_count_label">Repeticiones del bloque %1$d</string>
+    <string name="editor_repeat_increase">Aumentar repeticiones del bloque %1$d</string>
+    <string name="editor_block_delete">Eliminar bloque %1$d</string>
+    <string name="editor_block_excluded_note">El bloque no contará en las estadísticas ni en el mapa</string>
+    <string name="editor_repeat_one">vez</string>
+    <string name="editor_repeat_few">veces</string>
+    <string name="editor_repeat_many">veces</string>
+    <string name="editor_interval_name_placeholder">Nombre del intervalo</string>
+    <string name="editor_until_button">Hasta pulsar el botón</string>
+    <string name="editor_goal_label">Objetivo</string>
+    <string name="unit_mmss">m:ss</string>
+    <string name="editor_err_name_required">Indica el nombre del entrenamiento.</string>
+    <string name="editor_err_block_required">Añade al menos un bloque de intervalos.</string>
+    <string name="editor_err_repeat_invalid">Bloque %1$d: las repeticiones deben ser un entero entre 1 y 99.</string>
+    <string name="editor_err_interval_required">Bloque %1$d: añade al menos un intervalo.</string>
+    <string name="editor_err_block_interval_label">Bloque %1$d, intervalo %2$d</string>
+    <string name="editor_err_no_name">%1$s: sin nombre.</string>
+    <string name="editor_err_bad_duration">%1$s: duración no válida (formato m:ss).</string>
+    <string name="editor_err_bad_hr">%1$s: rango de pulso no válido.</string>
+    <string name="editor_err_bad_pace">%1$s: ritmo no válido (formato m:ss, desde ≤ hasta).</string>
+    <string name="editor_err_bad_speed">%1$s: rango de velocidad no válido (km/h, desde ≤ hasta).</string>
 </resources>

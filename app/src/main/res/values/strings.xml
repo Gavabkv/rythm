@@ -401,4 +401,33 @@
     <string name="sensor_unknown_device">Unknown device</string>
     <string name="hr_zones_formula">Maximum heart rate = 205.8 − 0.685 × age. Zones are percentages of it: 50–60, 60–70, 70–80, 80–90, 90–100</string>
     <string name="max_hr_format">MAX HR ≈ %1$d bpm</string>
+    <string name="editor_duration_time">Time</string>
+    <string name="editor_duration_button">Button</string>
+    <string name="editor_goal_none">No target</string>
+    <string name="editor_interval_name">Interval %d</string>
+    <string name="editor_block_title">Block %1$d</string>
+    <string name="editor_block_count">Count block %1$d</string>
+    <string name="editor_block_exclude">Exclude block %1$d</string>
+    <string name="editor_repeat_decrease">Decrease repeats of block %1$d</string>
+    <string name="editor_repeat_count_label">Repeats of block %1$d</string>
+    <string name="editor_repeat_increase">Increase repeats of block %1$d</string>
+    <string name="editor_block_delete">Delete block %1$d</string>
+    <string name="editor_block_excluded_note">Block will not count in statistics or on the map</string>
+    <string name="editor_repeat_one">time</string>
+    <string name="editor_repeat_few">times</string>
+    <string name="editor_repeat_many">times</string>
+    <string name="editor_interval_name_placeholder">Interval name</string>
+    <string name="editor_until_button">Until button press</string>
+    <string name="editor_goal_label">Target</string>
+    <string name="unit_mmss">m:ss</string>
+    <string name="editor_err_name_required">Enter a workout name.</string>
+    <string name="editor_err_block_required">Add at least one interval block.</string>
+    <string name="editor_err_repeat_invalid">Block %1$d: repeats must be a whole number from 1 to 99.</string>
+    <string name="editor_err_interval_required">Block %1$d: add at least one interval.</string>
+    <string name="editor_err_block_interval_label">Block %1$d, interval %2$d</string>
+    <string name="editor_err_no_name">%1$s: no name.</string>
+    <string name="editor_err_bad_duration">%1$s: invalid duration (m:ss format).</string>
+    <string name="editor_err_bad_hr">%1$s: invalid heart rate range.</string>
+    <string name="editor_err_bad_pace">%1$s: invalid pace (m:ss format, from ≤ to).</string>
+    <string name="editor_err_bad_speed">%1$s: invalid speed range (km/h, from ≤ to).</string>
 </resources>
