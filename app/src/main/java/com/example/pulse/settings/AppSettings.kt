@@ -33,7 +33,11 @@ class AppSettings(private val context: Context) {
     fun localizedString(resId: Int, vararg args: Any): String = try {
         val config = Configuration(context.resources.configuration)
         config.setLocale(effectiveLocale())
-        context.createConfigurationContext(config).getString(resId, *args)
+        val localized = context.createConfigurationContext(config)
+        // Строки-шаблоны (%1$s…) запрашиваются без аргументов и форматируются вызывающим кодом:
+        // getString(resId, *emptyArray()) бросает MissingFormatArgumentException, и шаблон
+        // молча превращался в пустую строку (пустые километровые/отсчётные фразы).
+        if (args.isEmpty()) localized.getString(resId) else localized.getString(resId, *args)
     } catch (_: Exception) {
         ""
     }

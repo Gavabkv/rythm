@@ -11,7 +11,7 @@ Tous les entraînements, réglages et enregistrements restent sur l'appareil.
 
 - **Nom :** Rythme
 - **Paquet :** `com.example.pulse`
-- **Version :** 1.2 (versionCode 3)
+- **Version :** 1.2.1 (versionCode 4)
 - **Android minimum :** 8.0 (API 26)
 - **Android cible :** 16 (API 36)
 - **Langues de l'interface :** russe, anglais, espagnol, allemand, japonais, français, portugais, italien (Réglages → Langue ; langue du système par défaut)

@@ -99,6 +99,8 @@ class VoiceCoach(
 
     fun speak(text: String, volume: Float, duck: Boolean = true) {
         if (volume <= 0f) return
+        // Пустые/меточные фразы («.») TTS читает как «точка» или обрывает очередь.
+        if (text.none { it.isLetterOrDigit() }) return
         val utterance = Utterance(text, volume.coerceIn(0f, 1f), duck)
         synchronized(lock) {
             if (!ready) {

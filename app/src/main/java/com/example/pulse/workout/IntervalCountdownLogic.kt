@@ -32,13 +32,19 @@ class IntervalCountdownLogic(
     ): String? {
         if (durationSeconds == null) return null
         val remainingSec = durationSeconds - ((nowMs - intervalStartedAt) / 1000).toInt()
+        // Пороги идут от больших к малым. Объявляем ближайший достигнутый порог
+        // (самый маленький, ещё не объявленный и не больший остатка времени) и отмечаем
+        // только его: большой прыжок времени не должен съедать все пороги сразу.
         var announceSeconds: Int? = null
-        for (step in STEP_SECONDS) {
+        for (step in STEP_SECONDS.asReversed()) {
             if (step >= durationSeconds) continue
-            if (remainingSec <= step && fired.add(step) && announceSeconds == null) {
+            if (step !in fired && remainingSec <= step) {
                 announceSeconds = step
+                break
             }
         }
+        if (announceSeconds == null) return null
+        fired.add(announceSeconds)
         val step = announceSeconds ?: return null
         val phrases = phrasesProvider()
         val label = phrases.labels.getOrElse(STEP_SECONDS.indexOf(step)) {

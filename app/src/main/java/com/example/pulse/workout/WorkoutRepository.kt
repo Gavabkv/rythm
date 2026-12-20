@@ -31,10 +31,12 @@ class WorkoutRepository(context: Context) {
         )
         val config = android.content.res.Configuration(appContext.resources.configuration)
         config.setLocale(com.example.pulse.settings.AppLanguage.localeFor(resolved))
-        appContext.createConfigurationContext(config).getString(resId, *args)
+        val localized = appContext.createConfigurationContext(config)
+        // Шаблоны без аргументов не форматируем — иначе MissingFormatArgumentException → пустая строка.
+        if (args.isEmpty()) localized.getString(resId) else localized.getString(resId, *args)
     } catch (_: Exception) {
         try {
-            appContext.getString(resId, *args)
+            if (args.isEmpty()) appContext.getString(resId) else appContext.getString(resId, *args)
         } catch (_: Exception) {
             // Юнит-тесты с фейковым контекстом без ресурсов: русские дефолты демо-плана.
             RUSSIAN_FALLBACKS[resId] ?: ""

@@ -62,10 +62,12 @@ class IntervalCountdownLogicTest {
     }
 
     @Test
-    fun bigJumpAnnouncesLargestStepOnly() {
+    fun bigJumpAnnouncesNearestStepOnly() {
+        // Большой прыжок: на первом тике объявляется ближайший порог (30 с), а не все
+        // пройденные сразу; меньшие пороги остаются на следующие тики подряд.
         val logic = IntervalCountdownLogic()
-        assertEquals("До конца интервала 1 час", logic.onTick(3_680_000, 0, 3700))
-        assertNull(logic.onTick(3_681_000, 0, 3700))
+        assertEquals("До конца интервала 30 секунд", logic.onTick(3_680_000, 0, 3700))
+        assertEquals("До конца интервала 1 минута", logic.onTick(3_681_000, 0, 3700))
     }
 
     @Test
@@ -135,6 +137,18 @@ class IntervalCountdownLogicTest {
         val logic = IntervalCountdownLogic { phrases }
         assertEquals("Left: 30 seconds. Next: Fast", logic.onTick(15_000, 0, 45, "Fast"))
         assertEquals("Left: 30 seconds. Next: Fast (2 of 5)", IntervalCountdownLogic { phrases }.onTick(15_000, 0, 45, "Fast", "2 of 5"))
+    }
+
+    @Test
+    fun bigJumpLeavesSmallerStepsForLaterTicks() {
+        // Первый тик глубоко в интервале: объявляется ближайший порог (30 с), а не все сразу.
+        val logic = IntervalCountdownLogic()
+        assertEquals(
+            "До конца интервала 30 секунд. Следующий интервал Следующий",
+            logic.onTick(3_670_000, 0, 3700, "Следующий")
+        )
+        assertEquals("пятнадцать", logic.onTick(3_685_000, 0, 3700))
+        assertEquals("десять", logic.onTick(3_690_000, 0, 3700))
     }
 
     @Test

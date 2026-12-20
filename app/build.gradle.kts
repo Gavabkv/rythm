@@ -27,8 +27,8 @@ android {
         applicationId = "com.example.pulse"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Android Test Orchestrator: каждый тест в чистом состоянии (приложение очищается между тестами)
         testInstrumentationRunnerArguments["clearPackageData"] = "true"

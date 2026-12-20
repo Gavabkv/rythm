@@ -330,8 +330,12 @@ class WorkoutEngine(
                             now, guidance.kind, interval.goal,
                             pulse.bpm.value, pace, speedKmh
                         )?.let { say(it, duck = pulse.settings.duckPraise.value) }
-                        announceNewKm()
                     }
+                    // Километр объявляем, как только достигнута граница, — и в последние 15 секунд
+                    // интервала (лучше поздно, чем никогда), но не в исключённых блоках разминки/заминки,
+                    // где дистанция в статистику не входит. Иначе «залипший» необъявленный километр
+                    // терялся при паузе/следующем исключённом блоке.
+                    if (!excludedFromStats) announceNewKm()
                     if (pulse.settings.voiceCountdownEnabled.value) {
                         val nextName = state.workout.intervals.getOrNull(state.index + 1)?.name
                         val nextRepeat = if (pulse.settings.effectiveLanguageCode() == "ru") {

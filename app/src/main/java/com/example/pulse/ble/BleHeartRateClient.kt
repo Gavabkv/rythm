@@ -43,7 +43,9 @@ class BleHeartRateClient(context: Context) {
         )
         val config = Configuration(appContext.resources.configuration)
         config.setLocale(com.example.pulse.settings.AppLanguage.localeFor(resolved))
-        appContext.createConfigurationContext(config).getString(resId, *args)
+        val localized = appContext.createConfigurationContext(config)
+        // Шаблоны без аргументов не форматируем — иначе MissingFormatArgumentException → пустая строка.
+        if (args.isEmpty()) localized.getString(resId) else localized.getString(resId, *args)
     } catch (_: Exception) {
         ""
     }
