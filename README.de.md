@@ -11,7 +11,7 @@ Alle Trainings, Einstellungen und Aufzeichnungen bleiben auf dem Gerät.
 
 - **Name:** Rhythmus
 - **Paket:** `com.example.pulse`
-- **Version:** 1.2.1 (versionCode 4)
+- **Version:** 1.2.2 (versionCode 5)
 - **Mindest-Android:** 8.0 (API 26)
 - **Ziel-Android:** 16 (API 36)
 - **Oberflächensprachen:** Russisch, Englisch, Spanisch, Deutsch, Japanisch, Französisch, Portugiesisch, Italienisch (Einstellungen → Sprache; standardmäßig Systemsprache)

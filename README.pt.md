@@ -11,7 +11,7 @@ Todos os treinos, configurações e gravações ficam no dispositivo.
 
 - **Nome:** Ritmo
 - **Pacote:** `com.example.pulse`
-- **Versão:** 1.2.1 (versionCode 4)
+- **Versão:** 1.2.2 (versionCode 5)
 - **Android mínimo:** 8.0 (API 26)
 - **Android alvo:** 16 (API 36)
 - **Idiomas da interface:** russo, inglês, espanhol, alemão, japonês, francês, português, italiano (Configurações → Idioma; idioma do sistema por padrão)

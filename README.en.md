@@ -11,7 +11,7 @@ All workouts, settings and recordings stay on the device.
 
 - **Name:** Ritm
 - **Package:** `com.example.pulse`
-- **Version:** 1.2.1 (versionCode 4)
+- **Version:** 1.2.2 (versionCode 5)
 - **Minimum Android:** 8.0 (API 26)
 - **Target Android:** 16 (API 36)
 - **Interface languages:** Russian, English, Spanish, German, Japanese, French, Portuguese, Italian (Settings → Language; system language by default)

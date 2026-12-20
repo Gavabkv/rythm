@@ -11,7 +11,7 @@ Tutti gli allenamenti, le impostazioni e le registrazioni restano sul dispositiv
 
 - **Nome:** Ritmo
 - **Pacchetto:** `com.example.pulse`
-- **Versione:** 1.2.1 (versionCode 4)
+- **Versione:** 1.2.2 (versionCode 5)
 - **Android minimo:** 8.0 (API 26)
 - **Android di destinazione:** 16 (API 36)
 - **Lingue dell'interfaccia:** russo, inglese, spagnolo, tedesco, giapponese, francese, portoghese, italiano (Impostazioni → Lingua; lingua di sistema per impostazione predefinita)
