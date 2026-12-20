@@ -47,10 +47,12 @@ object GpxExport {
                     .append(format.format(Date(sample.timestampMs ?: (recording.startedAt + sample.elapsedMs))))
                     .append("</time>\n")
                 val hr = sample.hr?.takeIf { options.hr && it in 0..255 }
-                // TPX хранит каденс в оборотах (как FIT): полный цикл шага = два шага.
+                // GPX TPX хранит каденс бега как есть — шаги/мин (Garmin-импортёры показывают
+                // именно это значение, не «обороты»). Деление пополам здесь — ошибка: 132 spm
+                // превращалось в 66. FIT — отдельный формат, там свой контракт (см. FitExport).
                 val cadence = sample.cadence
                     ?.takeIf { options.cadence && it >= 0 }
-                    ?.let { (it / 2f).roundToInt().coerceIn(0, 254) }
+                    ?.let { it.coerceIn(0, 254) }
                 val temperature = sample.tempC?.takeIf { options.temperature && it.isFinite() }
                 val speed = sample.speedKmh?.takeIf { options.speed && it.isFinite() && it >= 0f }
                 if (hr != null || cadence != null || temperature != null || speed != null) {

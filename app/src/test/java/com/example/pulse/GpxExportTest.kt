@@ -36,8 +36,8 @@ class GpxExportTest {
         assertTrue(gpx.contains("<time>1970-01-01T00:00:00Z</time>"))
         assertTrue(gpx.contains("<time>1970-01-01T00:00:01Z</time>"))
         assertTrue(gpx.contains("<gpxtpx:hr>120</gpxtpx:hr>"))
-        // TPX хранит каденс в оборотах: 160 шагов/мин = 80 об/мин.
-        assertTrue(gpx.contains("<gpxtpx:cad>80</gpxtpx:cad>"))
+        // TPX хранит каденс бега как есть — шаги/мин, без деления пополам.
+        assertTrue(gpx.contains("<gpxtpx:cad>160</gpxtpx:cad>"))
         assertEquals(2, Regex("<trkpt ").findAll(gpx).count())
     }
 
@@ -123,7 +123,7 @@ class GpxExportTest {
         val gpx = GpxExport.toGpx(recording(listOf(sample)))!!
         assertTrue(gpx.contains("<ele>123.4</ele>"))
         assertTrue(gpx.contains("<gpxtpx:hr>150</gpxtpx:hr>"))
-        assertTrue(gpx.contains("<gpxtpx:cad>85</gpxtpx:cad>"))
+        assertTrue(gpx.contains("<gpxtpx:cad>170</gpxtpx:cad>"))
         assertTrue(gpx.contains("<gpxtpx:atemp>21.5</gpxtpx:atemp>"))
         // Скорость в TPX — в м/с: 12.5 км/ч = 3.47 м/с.
         assertTrue(gpx.contains("<gpxtpx:spd>3.47</gpxtpx:spd>"))

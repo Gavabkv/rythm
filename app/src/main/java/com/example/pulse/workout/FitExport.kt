@@ -109,10 +109,11 @@ object FitExport {
             val latRaw = if (lat == null) INVALID_S32 else (lat * SEMICIRCLES_PER_DEG).roundToInt()
             val lonRaw = if (lon == null) INVALID_S32 else (lon * SEMICIRCLES_PER_DEG).roundToInt()
             val hrRaw = sample.hr?.takeIf { it in 0..255 }?.coerceIn(0, 254) ?: INVALID_U8
-            // FIT хранит каденс бега в оборотах (полный цикл = два шага), приложения умножают на 2.
+            // FIT record.cadence — шаги/мин (не обороты): пишется как есть.
+            // Деление пополам из «цикла в два шага» было ошибкой — каденс в FIT/Garmin вдвое занижался.
             val cadRaw = sample.cadence
                 ?.takeIf { it >= 0 }
-                ?.let { (it / 2f).roundToInt().coerceIn(0, 254) } ?: INVALID_U8
+                ?.let { it.coerceIn(0, 254) } ?: INVALID_U8
             val speedRaw = sample.speedKmh
                 ?.takeIf { it.isFinite() && it >= 0f }
                 ?.let { (it / 3.6f * 1000f).roundToInt().coerceIn(0, 0xFFFE) }
@@ -140,7 +141,7 @@ object FitExport {
         val weightedHr = weightedAverage(samples, recording.periodMs) { it.hr }
         val weightedCadence = weightedAverage(samples, recording.periodMs) { it.cadence }
         val avgHr = weightedHr?.let { it.roundToInt().coerceIn(0, 254) } ?: INVALID_U8
-        val avgCad = weightedCadence?.let { (it / 2).roundToInt().coerceIn(0, 254) } ?: INVALID_U8
+        val avgCad = weightedCadence?.let { it.roundToInt().coerceIn(0, 254) } ?: INVALID_U8
         val avgSpeed = if (timerSec <= 0) {
             INVALID_U16
         } else {

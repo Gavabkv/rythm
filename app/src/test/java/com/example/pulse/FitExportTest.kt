@@ -49,7 +49,7 @@ class FitExportTest {
         assertEquals((55.7 * 2147483648.0 / 180.0).toInt().toLong() and 0xFFFFFFFFL, records[0][0])
         assertEquals((37.6 * 2147483648.0 / 180.0).toInt().toLong() and 0xFFFFFFFFL, records[0][1])
         assertEquals(120L, records[0][3])
-        assertEquals(85L, records[0][4])
+        assertEquals(170L, records[0][4])
         assertEquals(0L, records[0][5])
         assertEquals(2778L, records[0][6])
         // Высота: (120 + 500) * 5, температура — как есть.
@@ -67,7 +67,7 @@ class FitExportTest {
         assertEquals(0x7FFFFFFFL, records[2][0])
         assertEquals(0x7FFFFFFFL, records[2][1])
         assertEquals(140L, records[2][3])
-        assertEquals(90L, records[2][4])
+        assertEquals(180L, records[2][4])
         assertEquals(0xFFFFL, records[2][6])
         assertEquals(0xFFFFL, records[2][2])
         assertEquals(0x7FL, records[2][13])
@@ -83,7 +83,8 @@ class FitExportTest {
         assertEquals(3000L, lap[7])
         assertEquals(2000L, lap[8])
         assertEquals(130L, lap[15])
-        assertEquals(88L, lap[17])
+        // Средневзвешенный каденс по длительности: (170*1с + 180*1с)/2с = 175 спм.
+        assertEquals(175L, lap[17])
         // Средняя скорость — 12.76 м пути за 2 с работы таймера.
         assertEquals(6382L, lap[13])
         assertEquals(1L, lap[25])
@@ -93,7 +94,7 @@ class FitExportTest {
         assertEquals(3000L, session[7])
         assertEquals(2000L, session[8])
         assertEquals(130L, session[16])
-        assertEquals(88L, session[18])
+        assertEquals(175L, session[18])
         assertEquals(1L, session[26])
 
         val activity = messages.first { it.first == 34 }.second
@@ -200,8 +201,8 @@ class FitExportTest {
         val lap = parse(FitExport.toFit(recording(samples))!!).first { it.first == 19 }.second
         // Пульс: (100*1 + 100*10 + 200*1) / 12 = 108.3 -> 108.
         assertEquals(108L, lap[15])
-        // Каденс: (160*1 + 160*10 + 190*1) / 12 = 162.5 спм -> 81 об/мин.
-        assertEquals(81L, lap[17])
+        // Каденс: (160*1 + 160*10 + 190*1) / 12 = 162.5 спм -> 163.
+        assertEquals(163L, lap[17])
     }
 
     @Test
