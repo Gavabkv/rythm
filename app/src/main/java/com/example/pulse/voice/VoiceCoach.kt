@@ -7,6 +7,8 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.content.pm.ApplicationInfo
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,6 +103,10 @@ class VoiceCoach(
         if (volume <= 0f) return
         // Пустые/меточные фразы («.») TTS читает как «точка» или обрывает очередь.
         if (text.none { it.isLetterOrDigit() }) return
+        // Диагностика в logcat: видно, какие фразы реально уходят в TTS (debug-сборки).
+        if (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.i(TAG, "speak(${text.length}): $text")
+        }
         val utterance = Utterance(text, volume.coerceIn(0f, 1f), duck)
         synchronized(lock) {
             if (!ready) {
@@ -172,5 +178,6 @@ class VoiceCoach(
 
     private companion object {
         const val MAX_PENDING = 8
+        const val TAG = "VoiceCoach"
     }
 }
